@@ -3,12 +3,13 @@
     import { goto } from "$app/navigation";
     import {
         cityWalkingSeconds,
-        activityRunning,activityBlocks,type ActivityStatusSnapshot,
+        activityRunning,activityBlocks,
         type CityOverviewSnapshot,
         type CityPointOfInterest,
     } from "@the-pall/game-core";
     import CityMapViewport from "./CityMapViewport.svelte";
     import ActivityProgress from "./ActivityProgress.svelte";
+    import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from "./activity-clock";
     import {createActivitySync} from "./activity-sync";
     import { cityMapAssets as assets } from "./city-map-assets";
     import { createCityMapAudio } from "./city-map-audio";
@@ -16,7 +17,7 @@
     let {
         characterId,
         onReviewAnnouncement,onActivityStatus,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:ActivityStatusSnapshot|null)=>void } = $props();
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -26,6 +27,7 @@
         pending = $state(false);
     let time = $state(0),
         requestInFlight = $state(false);
+    let activityTimeSample=$state<ActivityClockSample|null>(null);
     let clockBase = 0,
         clockAt = 0,
         disposed = false;
@@ -101,11 +103,13 @@
         const previous = city;
         clockBase = Date.parse(snapshot.serverNow);
         clockAt = performance.now();
+        const clock=sampleActivityClock(snapshot.serverNow,clockAt);
+        activityTimeSample=clock;
         time = clockBase;
         const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
         activitySync?.update(snapshot.serverNow,deadline);
         city = snapshot;
-        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,notifications:snapshot.notifications,stamina:snapshot.stamina});
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina});
         status = "ready";
         errorMessage = "";
         if (
@@ -147,6 +151,7 @@
                 [401, 403, 404, 409].includes(response.status)
             ) {
                 city = null;
+                activityTimeSample=null;
                 onActivityStatus?.(null);
                 activitySync?.update(undefined,null);
                 audio?.set(null);
@@ -359,7 +364,7 @@
                     <div class="journey" aria-label="Current activity">
                         <small>CURRENT ACTIVITY</small>
                         <h3>{city.activity.label}{city.activity.location?' · '+city.activity.location:''}</h3>
-                        <ActivityProgress activity={city.activity} serverNow={city.serverNow}/>
+                        {#if activityTimeSample}<ActivityProgress activity={city.activity} clock={activityTimeSample}/>{/if}
                         {#if activityBlocks(city.activity,'travel')}<p>Travel is unavailable during this activity.</p>{/if}
                     </div>
                 {/if}

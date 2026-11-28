@@ -1,10 +1,8 @@
 <script lang="ts">
-  import {activityClock} from './activity-clock';
+  import {activityClock,activityNow,type ActivityClockSample} from './activity-clock';
   import {activityRemainingSeconds, activityProgress, type ActivityRun} from '@the-pall/game-core';
-  let {activity, serverNow, compact=false}: {activity: ActivityRun; serverNow: string;compact?:boolean} = $props();
-  let anchor=$state(0);
-  $effect(()=>{void serverNow;anchor=performance.now();});
-  const now=$derived(Date.parse(serverNow)+Math.max(0,$activityClock-anchor));
+  let {activity, clock, compact=false}: {activity: ActivityRun; clock:ActivityClockSample;compact?:boolean} = $props();
+  const now=$derived(activityNow(clock,$activityClock));
   const remaining = $derived(activityRemainingSeconds(activity, now));
   const progress = $derived(activityProgress(activity, now));
 </script>

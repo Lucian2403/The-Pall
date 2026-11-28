@@ -1,6 +1,6 @@
 <script lang="ts">
   import {page} from '$app/state';
-  import type {ActivityStatusSnapshot} from '@the-pall/game-core';
+  import type {TimedActivityStatus} from '$lib/activity-clock';
   import TutorialShell from '$lib/TutorialShell.svelte';
   import FreePlayAnnouncement from '$lib/FreePlayAnnouncement.svelte';
   import CityOverview from '$lib/CityOverview.svelte';
@@ -20,7 +20,7 @@
   let status=$state<'loading'|'ready'|'login'|'missing'|'locked'|'schema'|'error'>('loading');
   let message=$state('');
   let reviewOpen=$state(false);
-  let activityStatus=$state<ActivityStatusSnapshot|null>(null);
+  let activityStatus=$state<TimedActivityStatus|null>(null);
   let requestGeneration=0;
   async function refresh(requestedId:string){
     const generation=++requestGeneration;

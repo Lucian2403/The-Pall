@@ -171,6 +171,21 @@ try{
   const runningCounts=await evalJS("({...window.homeCounts})");
   await delay(3200);
   assert.ok(await evalJS("document.querySelector('.rest-dialogue .activity-progress progress').value")>before,'Countdown advances locally');
+  // The HUD stays mounted while the room dialogue is replaced. Both must
+  // retain the same server clock sample when a rest panel mounts again.
+  const readProgress=()=>evalJS("(()=>{const read=s=>{const p=document.querySelector(s+' .activity-progress');return {value:p.querySelector('progress').value,text:p.querySelector('p').textContent}};return {hud:read('.hud-activity'),room:read('.rest-dialogue')}})()");
+  for(const [hotspot,close] of [['.hotspot.kitchen','Continue'],['.hotspot.notice-object','Close notice']]){
+    const beforeSwitch=await readProgress();
+    await evalJS("document.querySelector("+JSON.stringify(hotspot)+").click()");
+    await until(()=>evalJS("!document.querySelector('.rest-dialogue .activity-progress')"),3000,'Inspection replaces rest panel');
+    await delay(850);
+    await evalJS("[...document.querySelectorAll('.home-dialogue button')].find(b=>b.textContent.trim()==="+JSON.stringify(close)+").click()");
+    await until(()=>evalJS("!!document.querySelector('.rest-dialogue .activity-progress progress')"),3000,'Rest panel reopened');
+    const reopened=await readProgress();
+    assert.ok(reopened.room.value>=beforeSwitch.room.value-1,'Reopened panel must not lose elapsed progress');
+    assert.ok(Math.abs(reopened.room.value-reopened.hud.value)<2,'Room and HUD share elapsed progress');
+    assert.equal(reopened.room.text,reopened.hud.text,'Room and HUD show the same countdown');
+  }
   assert.deepEqual(await evalJS("({...window.homeCounts})"),runningCounts,'No polling, journal reload or rewind request during countdown');
   assert.equal(await evalJS("window.savedJournal===document.querySelector('#personal-journal')&&window.savedRoom===document.querySelector('.home-artwork')"),true,'Room and journal stay mounted');
   await until(()=>evalJS("document.querySelector('.rest-dialogue h1')?.textContent==='Rest complete'"),22000,'Deadline completion');

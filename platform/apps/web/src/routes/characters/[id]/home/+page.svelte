@@ -8,6 +8,7 @@
   import ActivityConfirmation from '$lib/ActivityConfirmation.svelte';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
+  import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from '$lib/activity-clock';
   import TutorialShell from '$lib/TutorialShell.svelte';
   import {openGameWindow,closeContextWindows} from '$lib/game-window-state';
   import ActivityLayout from '$lib/ActivityLayout.svelte';
@@ -35,12 +36,14 @@
   let pending=$state(false),errorMessage=$state(''),restMessage=$state('');
   let restAnimating=$state(false);
   const activityBusy=$derived(activityRunning(home?.activity));
-  const statusSnapshot=$derived(home?.completed&&home.serverNow?{activity:home.activity??null,serverNow:home.serverNow,notifications:home.notifications,stamina:home.condition.stamina}:null);
+  let homeClock=$state<ActivityClockSample|null>(null);
+  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina}:null);
   let restConfirmation=$state<ActivityOffer|null>(null);
   let activitySync:ReturnType<typeof createActivitySync>|undefined;
   const REST_RESULT='Stamina and Composure restored. Fatigue and Stress cleared.';
   function syncClock(saved:Home){
-    activitySync?.update(saved.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null);
+    homeClock=sampleActivityClock(saved.serverNow??saved.activity?.startedAt??new Date().toISOString());
+    activitySync?.update(homeClock.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   let noticeExpanded=$state(false);
@@ -71,7 +74,7 @@
     const generation=++requestGeneration;
     const requestedApi='/api/characters/'+encodeURIComponent(requestedId)+'/tutorial/home';
     const current=()=>generation===requestGeneration&&requestedId===id;
-    character=null;home=null;status='loading';pending=false;
+    character=null;home=null;homeClock=null;status='loading';pending=false;
     errorMessage='';restMessage='';restAnimating=false;retryKey=null;retryId=null;
     noticeExpanded=false;kitchenOpen=false;restConfirmation=null;activitySync?.update(undefined,null);
     closeContextWindows();
@@ -152,7 +155,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home)syncClock(home);
+    if(home&&homeClock)sync.update(homeClock.serverNow,activityRunning(home.activity)?home.activity?.endsAt:null);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action):Promise<boolean>{
@@ -289,7 +292,7 @@
             <p class="eyebrow">BED · REST</p>
             <h1>Resting</h1>
             <p class="narration">You are resting in bed.</p>
-            <ActivityProgress activity={home.activity} serverNow={home.serverNow??home.activity.startedAt}/>
+            {#if homeClock}<ActivityProgress activity={home.activity} clock={homeClock}/>{/if}
             <p class="instruction">You can leave this page. Rest continues until the allotted time has elapsed.</p>
           </aside>
         {:else if restMessage&&!noticeExpanded&&!kitchenOpen}

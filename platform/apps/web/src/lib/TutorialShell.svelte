@@ -4,6 +4,7 @@
   import {activityRunning,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
+  import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
   import NotificationCenter from '$lib/NotificationCenter.svelte';
   import {SCENE_JOURNAL_CONTEXT,type SceneJournalController,type SceneJournalRecord,type SceneJournalRegistrar} from '$lib/scene-journal';
   import {isFinaleOrigin,clinicHref} from '$lib/shared-finale-origins';
@@ -71,7 +72,7 @@
     /** The current activity forbids travel (e.g. an encounter in progress). */
     travelLocked?:boolean;
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
-    activityStatus?:ActivityStatusSnapshot|null;
+    activityStatus?:TimedActivityStatus|null;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -106,7 +107,7 @@
   // current activity, AND a real map route has been supplied.
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
   const freePlayView=$derived(activePage==='overview');
-  let fallbackStatus=$state<ActivityStatusSnapshot|null>(null);
+  let fallbackStatus=$state<TimedActivityStatus|null>(null);
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
   const currentActivity=$derived(currentStatus?.activity??null);
@@ -123,7 +124,7 @@
         if(!response.ok||disposed)return false;
         const snapshot=await response.json() as ActivityStatusSnapshot;
         if(disposed)return false;
-        fallbackStatus=snapshot;
+        fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
         sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
         return true;
       }catch{return false;}
@@ -578,7 +579,7 @@
       {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
         <div class="hud-activity" aria-label="Current activity">
           <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
-          <ActivityProgress activity={currentActivity} serverNow={currentStatus.serverNow} compact/>
+          <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
         </div>
       {/if}
       <div class="scene-journal-bar" aria-label="Personal journal controls">

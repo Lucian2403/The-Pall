@@ -403,3 +403,17 @@ test('Activity restrictions apply only to physical mutations, with a strict over
  const inventory=source('apps/api/src/inventory-routes.ts');
  assert.ok(inventory.includes("activityBlocks(activity.activity,cmd.kind==='equip'?'inventory.equip':'inventory.transfer')"));
 });
+
+test('Activity progress uses the snapshot clock, not a new anchor on component mount',()=>{
+ const clock=source('apps/web/src/lib/activity-clock.ts');
+ const progress=source('apps/web/src/lib/ActivityProgress.svelte');
+ const home=source('apps/web/src/routes/characters/[id]/home/+page.svelte');
+ const shell=source('apps/web/src/lib/TutorialShell.svelte');
+ const city=source('apps/web/src/lib/CityOverview.svelte');
+ assert.ok(clock.includes('monotonicNow-sample.receivedAt'));
+ assert.ok(progress.includes('activityNow(clock,$activityClock)'));
+ assert.ok(!progress.includes('performance.now()')&&!progress.includes('$effect('));
+ assert.ok(home.includes('clock:homeClock')&&home.includes('clock={homeClock}'));
+ assert.ok(shell.includes('clock={currentStatus.clock}'));
+ assert.ok(city.includes('clock={activityTimeSample}')&&city.includes('serverNow:snapshot.serverNow,clock,'));
+});
