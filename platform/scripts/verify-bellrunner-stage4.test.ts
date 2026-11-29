@@ -252,7 +252,7 @@ test('Bellrunner and Millhand share one Journal reader with no duplicated scene 
  const shared=readFileSync(new URL('../apps/web/src/lib/PersonalJournal.svelte',import.meta.url),'utf8');
  const shell=readFileSync(new URL('../apps/web/src/lib/TutorialShell.svelte',import.meta.url),'utf8');
  assert.ok(scene.includes('entries:journal')&&millhand.includes('entries:journal'));
- assert.ok(shell.includes('<PersonalJournal characterId={character.id}')&&
+ assert.ok(shell.includes('const rewindCharacterId=$derived(character.id)')&&shell.includes('<PersonalJournal characterId={rewindCharacterId}')&&
    shared.includes('class="reading-area journal-reading"')&&
    shared.includes("tab==='current'?currentTitle:selected?.title"));
  for(const component of [scene,millhand])
