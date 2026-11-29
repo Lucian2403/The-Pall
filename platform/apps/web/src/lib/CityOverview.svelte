@@ -3,17 +3,21 @@
     import { goto } from "$app/navigation";
     import {
         cityWalkingSeconds,
+        activityRunning,activityBlocks,
         type CityOverviewSnapshot,
         type CityPointOfInterest,
     } from "@the-pall/game-core";
     import CityMapViewport from "./CityMapViewport.svelte";
+    import ActivityProgress from "./ActivityProgress.svelte";
+    import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from "./activity-clock";
+    import {createActivitySync} from "./activity-sync";
     import { cityMapAssets as assets } from "./city-map-assets";
     import { createCityMapAudio } from "./city-map-audio";
 
     let {
         characterId,
-        onReviewAnnouncement,
-    }: { characterId: string; onReviewAnnouncement: () => void } = $props();
+        onReviewAnnouncement,onActivityStatus,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -23,10 +27,12 @@
         pending = $state(false);
     let time = $state(0),
         requestInFlight = $state(false);
+    let activityTimeSample=$state<ActivityClockSample|null>(null);
     let clockBase = 0,
         clockAt = 0,
         disposed = false;
     let controller: AbortController | undefined;
+    let activitySync:ReturnType<typeof createActivitySync>|undefined;
     let audio: ReturnType<typeof createCityMapAudio> | undefined;
     let failedIcons = $state<Record<string, boolean>>({});
     const base = $derived(
@@ -46,6 +52,7 @@
         ),
     );
     const selected = $derived(points.find((p) => p.id === selectedId));
+    const activityBusy = $derived(activityRunning(city?.activity));
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -96,8 +103,13 @@
         const previous = city;
         clockBase = Date.parse(snapshot.serverNow);
         clockAt = performance.now();
+        const clock=sampleActivityClock(snapshot.serverNow,clockAt);
+        activityTimeSample=clock;
         time = clockBase;
+        const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+        activitySync?.update(snapshot.serverNow,deadline);
         city = snapshot;
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina});
         status = "ready";
         errorMessage = "";
         if (
@@ -125,8 +137,8 @@
             }
         }
     }
-    async function load() {
-        if (requestInFlight || pending || disposed) return;
+    async function load():Promise<boolean> {
+        if (requestInFlight || pending || disposed) return false;
         requestInFlight = true;
         controller = new AbortController();
         try {
@@ -139,6 +151,9 @@
                 [401, 403, 404, 409].includes(response.status)
             ) {
                 city = null;
+                activityTimeSample=null;
+                onActivityStatus?.(null);
+                activitySync?.update(undefined,null);
                 audio?.set(null);
             }
             if (!response.ok)
@@ -150,7 +165,7 @@
                           : "City destinations could not be loaded.",
                 );
             const snapshot = (await response.json()) as CityOverviewSnapshot;
-            if (disposed) return;
+            if (disposed) return false;
             if (
                 snapshot.cityId !== "grand-cylinder-city" ||
                 !Array.isArray(snapshot.pointsOfInterest) ||
@@ -159,6 +174,7 @@
             )
                 throw Error("City data unavailable");
             await apply(snapshot);
+            return true;
         } catch (error) {
             if (!disposed) {
                 errorMessage =
@@ -167,6 +183,7 @@
                         : "City destinations could not be loaded.";
                 status = city ? "ready" : "error";
             }
+            return false;
         } finally {
             requestInFlight = false;
         }
@@ -186,6 +203,7 @@
             if (destination) await goto(destination);
             return;
         }
+        if (activityBlocks(city.activity,'travel')) return;
         pending = true;
         errorMessage = "";
         controller = new AbortController();
@@ -205,7 +223,9 @@
                 throw Error(
                     result.error === "travel_in_progress"
                         ? "Travel is already in progress."
-                        : result.error === "destination_unavailable"
+                        : result.error === "activity_in_progress"
+                          ? "An activity is already in progress."
+                          : result.error === "destination_unavailable"
                           ? "Destination unavailable."
                           : "Travel request could not be confirmed.",
                 );
@@ -225,28 +245,15 @@
     onMount(() => {
         audio = createCityMapAudio();
         void load();
-        let lastPoll = 0;
+        activitySync=createActivitySync(load);
         const timer = window.setInterval(() => {
-            if (city) {
-                time = clockBase + performance.now() - clockAt;
-                const interval = city.journey ? 1000 : 5000;
-                if (performance.now() - lastPoll >= interval) {
-                    lastPoll = performance.now();
-                    void load();
-                }
-            }
+            if (city?.journey) time = clockBase + performance.now() - clockAt;
         }, 250);
-        const resume = () => {
-            if (!document.hidden) void load();
-        };
-        document.addEventListener("visibilitychange", resume);
-        window.addEventListener("focus", resume);
         return () => {
             disposed = true;
             controller?.abort();
             clearInterval(timer);
-            document.removeEventListener("visibilitychange", resume);
-            window.removeEventListener("focus", resume);
+            activitySync?.dispose();
             audio?.dispose();
         };
     });
@@ -353,6 +360,14 @@
                 onSelect={select}
             />
             <aside class="details panel" aria-label="Selected location">
+                {#if city.activity&&activityBusy}
+                    <div class="journey" aria-label="Current activity">
+                        <small>CURRENT ACTIVITY</small>
+                        <h3>{city.activity.label}{city.activity.location?' · '+city.activity.location:''}</h3>
+                        {#if activityTimeSample}<ActivityProgress activity={city.activity} clock={activityTimeSample}/>{/if}
+                        {#if activityBlocks(city.activity,'travel')}<p>Travel is unavailable during this activity.</p>{/if}
+                    </div>
+                {/if}
                 {#if city.journey}
                     <div class="journey" role="status">
                         <strong
@@ -386,6 +401,7 @@
                         disabled={pending ||
                             requestInFlight ||
                             !!city.journey ||
+                            (activityBlocks(city.activity,'travel') && selected.id !== city.currentLocationId) ||
                             selected.availability !== "available"}
                         onclick={() => {
                             void walk();
@@ -803,4 +819,6 @@
             padding: 7px;
         }
     }
+    .journey h3{font-size:20px;margin:5px 0 10px;line-height:1.2}
+    .journey small{font-size:11px;letter-spacing:.08em;color:#ead1a7}
 </style>
