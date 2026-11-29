@@ -8,7 +8,8 @@ Use the subject indexes rather than old version-by-version prototype reports.
 | Turn-based combat | [Combat specification index](combat/README.md) |
 | Spoken and interaction writing rules | [Game-wide dialogue style guide](interactions/dialogue-style-guide.md) |
 | Generated interactions | [Interaction generation](interactions/interaction-generation.md) |
-| Jobs and time | [Jobs and time](jobs/jobs-and-time.md) |
+| Ordinary employment | [Job System Design v0.1](jobs/job-system-design-v0-1.md) |
+| Jobs and time / earlier guidance | [Jobs and time](jobs/jobs-and-time.md) |
 | Crafting workflow | [Crafting](crafting/crafting-workflow.md) |
 | Trade and markets | [Market and trade](economy/market-and-trade.md) |
 | Player employment and ownership | [Player-owned industry](economy/player-owned-industry.md) |
