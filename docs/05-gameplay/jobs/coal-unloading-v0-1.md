@@ -1,6 +1,6 @@
 # Coal Unloading — Procedural Job Family v0.1
 
-**Status (2026-11-30):** Procedural variables, preparation/work mechanics, and incident rules approved by the owner in design chat. Character influence, calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
+**Status (2026-11-30):** Procedural variables, preparation/work mechanics, incident rules and character influence approved by the owner in design chat. Calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
 
 ## Identity and lifecycle
 
@@ -76,8 +76,24 @@ The incident concepts and possibility of follow-up opportunities are agreed; pre
 
 Outcomes can be immediate, unlock employment, or unlock discoveries. Not every dark incident requires a quest. Supernatural facts and exact lore remain subject to approval.
 
+## Approved character influence
+
+| Factor | Effect |
+| --- | --- |
+| Strength (STR) | Unlocks heavier/more demanding work; novice work remains accessible. |
+| Industry (Major Skill, 0–100; current display baseline 1) | Reduces duration and Stamina cost. |
+| Hauling (specialization ranks I–IV) | Reduces avoidable ordinary complications and unlocks better incident resolutions. |
+| Stamina | Determines whether the character can sustain the workload. |
+| Fatigue | Increases accident risk. |
+| Hunger | Uses existing character-wide rules. |
+| Relevant injuries | Reduce working capability. |
+
+DEX, INT and RES have no direct Coal Unloading modifiers in v0.1. Ordinary city Thirst is maintained automatically. Do not introduce job-specific condition systems, separate Hauling XP bars, automatic wage bonuses solely for skill level, guaranteed success, or job-specific attribute growth formulas. Experienced characters still encounter external ordinary problems; skill does not prevent torn sacks or equipment faults from existing. The 5% base dark incident chance is unaffected by skill, subject to eligibility and cooldowns. Industry XP diminishes for work below the character's competence.
+
+Hauling ranks are documented but their persistence/training rules are not yet implemented per the reviewed skill specification. Do not treat origin starting-rank previews as saved rank progression. Exact thresholds, modifiers and XP calculation are pending.
+
 ## Outstanding design
 
-Character influence (STR, Industry, Hauling rank, condition and equipment); costs, duration, wages, performance and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
+Costs, duration, wages, performance and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
 
 See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../01-player/skills-progression.md).
