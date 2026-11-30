@@ -52,20 +52,33 @@ Valid shapes include:
 
 Exact values remain balance data rather than hard-coded rules.
 
-## Food variety
+## Food variety — v0.1 owner direction (2026-11-30)
 
-A simple rule based only on consecutive identical meals is easy to exploit.
+Track recent consumption per character and individual recipe, not merely consecutive meals or broad ingredient families. The same recipe purchased at the Inn or cooked at home counts as the same meal. Diminishing returns apply to recovery benefits, not Hunger restoration or Fullness.
 
-Instead, the game remembers a recent meal window. Repeating the same food or food family within that window progressively reduces its recovery benefit.
+The owner's revised tuning values replace the previous placeholders:
 
-Initial tuning placeholders:
+| Consumption of the same recipe since reset | Recovery effectiveness |
+| --- | ---: |
+| First | 100% |
+| Second | 100% |
+| Third | 85% |
+| Fourth | 70% |
+| Fifth and subsequent | 45% |
 
-- first occurrence: 100%;
-- second: 85%;
-- third: 65%;
-- fourth and later: 45%.
+A recipe's effectiveness can reset through dietary variety or elapsed real time. Owner direction: four different meals or a real-time cooldown. Proposed exact interpretation (pending approval): consume four distinct other recipes since the most recent consumption of the target recipe, OR eight real-world hours elapse since that most recent consumption, including offline time. Repeated portions of another recipe do not count as distinct. Reset returns the next consumption to 100%. Track successful consumption only; existing Fullness restrictions still apply. Exact cooldown length, qualifying meals and reset bookkeeping remain subject to approval/playtesting.
 
-The exact window size and whether memory applies by recipe or food family remain tunable.
+Food recovery bonuses do not stack. Exact replacement rules for an active food effect and the mathematical application of effectiveness to the recovery multiplier remain to be specified; penalties must not reduce natural recovery below its unbuffed rate. Food remains a consumable purchased for coins or cooked from ingredients with a time cost.
+
+## Stamina recovery states — approved principles (2026-11-30)
+
+- Passive recovery during idle time and non-physical activities, including ordinary shopping, NPC interaction and non-physical employment.
+- Bed Rest provides faster recovery and replaces, rather than stacks with, passive recovery.
+- Suspend natural recovery during travel, combat and physical work that consumes Stamina. Food accelerates eligible recovery; it does not reduce the actual Stamina cost of such work.
+- Eligible recovery continues offline. Food effect time elapses in real time, including offline, and recovery cannot exceed the Stamina maximum.
+- Recovering Stamina does not automatically remove Fatigue; food multipliers do not automatically accelerate Fatigue recovery.
+
+Provisional balance rates: passive +2 Stamina/minute; Bed Rest +10/minute; suspended 0/minute, before food effects. These are test settings, not final balance or an instruction to alter existing implemented rest. Fatigue, Composure and Stress recovery require separate balancing. Cooking is an eligible passive activity only when it is non-physical under the eventual activity definition. Food prices, duration and multipliers must be balanced with wages and cooking costs.
 
 ## City versus expedition survival
 
