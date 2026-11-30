@@ -31,7 +31,7 @@ Display expected duration, resource cost and risks before confirmation. Actual e
 
 ## Approved incident design
 
-One incident at most per novice job; uneventful shifts are valid. Base distribution: 55% uneventful, 40% ordinary, 5% dark. Character competence may reduce ordinary complications; narrative discovery chance is not reduced by skill. Ineligible or cooldown-blocked incident probability goes to uneventful work, not another dark incident. Only compatible incidents are eligible. Mandatory prompts occur within the first two minutes; elapsed world time continues and unresolved required interactions block completion. Once mandatory interactions are resolved, work can finish offline.
+One incident at most per novice job; uneventful shifts are valid. Base distribution: 55% uneventful, 40% ordinary, 5% dark. Character competence may reduce ordinary complications; narrative discovery chance is not reduced by skill. Ineligible or cooldown-blocked incident probability goes to uneventful work, not another dark incident. Only compatible incidents are eligible. Mandatory prompts occur within the first two minutes; elapsed world time continues, but unresolved required interactions suspend work progress and block completion. Once mandatory interactions are resolved, work can finish offline.
 
 Cooldowns are character-specific, measured in completed jobs across professions:
 - Ordinary incident: 2 completed jobs for that incident.
@@ -145,9 +145,13 @@ Hauling and condition affect physical resolutions; Strength may affect moving ob
 
 ## Approved employment Stamina consumption
 
-Use a hybrid model: base physical workload consumes Stamina progressively as work is performed; additional incident-resolution costs are applied immediately upon committing the action. Natural Stamina recovery is suspended during physical employment (see [Food and Survival Economy](../survival/food-survival.md)). Low Stamina alone does not prohibit starting or continuing work; communicate the foreseeable overexertion consequences before confirmation. Relevant exertion reaching 20 Stamina or less generates Fatigue under the existing approved condition principles. Abandonment does not refund consumed Stamina. Online and offline work use identical authoritative rules.
+Use a hybrid model: base physical workload consumes Stamina progressively as work is performed; additional incident-resolution costs are applied immediately upon committing the action. Natural Stamina recovery is suspended during actual physical work and physical incident resolution, not during eligible inactivity within employment (see [Food and Survival Economy](../survival/food-survival.md)). Low Stamina alone does not prohibit starting or continuing work; communicate the foreseeable overexertion consequences before confirmation. Relevant exertion reaching 20 Stamina or less generates Fatigue under the existing approved condition principles. Abandonment does not refund consumed Stamina. Online and offline work use identical authoritative rules.
 
-Exact deduction granularity, workload accounting while a mandatory interaction is unresolved, behavior at zero Stamina, Fatigue accumulation rates and injury consequences remain pending. Continuous world time and the mandatory completion barrier are unchanged. Sample workload costs (12/20/30) and incident costs in the simulator are provisional, not finalized balance values. No runtime implementation authorized.
+Exact deduction granularity, behavior at zero Stamina, Fatigue accumulation rates and injury consequences remain pending. Continuous world time and the mandatory completion barrier are unchanged. Sample workload costs (12/20/30) and incident costs in the simulator are provisional, not finalized balance values. No runtime implementation authorized.
+
+## Approved work breaks and recovery
+
+Follow the revised [employment timing model](jobs-and-time.md#employment-timing--approved-revision-2026-11-30). Allow voluntary Take a Break / Resume Work and passive recovery while a blocking incident awaits a decision. During these eligible inactive states, actual work progress and workload Stamina consumption stop, no work training accrues, Stamina recovers with active food bonuses and Fatigue recovers more slowly (rate TBD). Physical resolutions suspend Stamina recovery. World time, deadlines and food-effect duration continue; a break extends elapsed completion time rather than satisfying the remaining workload. Resume from actual saved work progress. Online and offline rules are identical. No automatic completion through a pending decision or break. Exact transition rules and early-interaction scheduling during breaks remain framework-design questions.
 
 ## Outstanding design
 
