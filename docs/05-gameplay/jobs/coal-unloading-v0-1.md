@@ -153,6 +153,20 @@ Exact deduction granularity, behavior at zero Stamina, Fatigue accumulation rate
 
 Follow the revised [employment timing model](jobs-and-time.md#employment-timing--approved-revision-2026-11-30). Allow voluntary Take a Break / Resume Work and passive recovery while a blocking incident awaits a decision. During these eligible inactive states, actual work progress and workload Stamina consumption stop, no work training accrues, Stamina recovers with active food bonuses and Fatigue recovers more slowly (rate TBD). Physical resolutions suspend Stamina recovery. World time, deadlines and food-effect duration continue; a break extends elapsed completion time rather than satisfying the remaining workload. Resume from actual saved work progress. Online and offline rules are identical. No automatic completion through a pending decision or break. Exact transition rules and early-interaction scheduling during breaks remain framework-design questions.
 
+## Approved equipment efficiency and deferred wages (2026-11-30)
+
+Use fixed equipment modifiers relative to manual carrying, independent of workload.
+
+| Employer equipment | Duration modifier | Stamina modifier |
+| --- | ---: | ---: |
+| Manual carrying | 0% | 0% |
+| Wheelbarrow | -15% | -25% |
+| Handcart | -25% | -40% |
+
+Better equipment is intentionally more efficient; not all equipment options need to be equally competitive. The procedural contract determines available employer equipment; players select only among available options. Retain the existing compatible-incident catalogue and rules. Do not add workload-dependent equipment matrices, artificial handcart risk penalties, extra equipment-specific incident variants or a separate equipment-balancing subsystem. No personal inventory or ownership changes. Modifier values are approved initial tuning, subject to playtesting; composition with other modifiers and rounding remain open.
+
+Defer absolute wages, economic profitability and final payment balancing until the wider economy (including food, treatment and equipment prices) is designed. Existing coin examples and performance wage multipliers are provisional illustrations, not final economic values. Continue designing the job using workload, productive duration, Stamina, objectives and outcomes without requiring a final coin scale.
+
 ## Outstanding design
 
 Costs, duration, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
