@@ -66,9 +66,21 @@ The owner's revised tuning values replace the previous placeholders:
 | Fourth | 70% |
 | Fifth and subsequent | 45% |
 
-A recipe's effectiveness can reset through dietary variety or elapsed real time. Owner direction: four different meals or a real-time cooldown. Proposed exact interpretation (pending approval): consume four distinct other recipes since the most recent consumption of the target recipe, OR eight real-world hours elapse since that most recent consumption, including offline time. Repeated portions of another recipe do not count as distinct. Reset returns the next consumption to 100%. Track successful consumption only; existing Fullness restrictions still apply. Exact cooldown length, qualifying meals and reset bookkeeping remain subject to approval/playtesting.
+## Food tiers and recipe reset — approved design (2026-11-30)
 
-Food recovery bonuses do not stack. Exact replacement rules for an active food effect and the mathematical application of effectiveness to the recovery multiplier remain to be specified; penalties must not reduce natural recovery below its unbuffed rate. Food remains a consumable purchased for coins or cooked from ingredients with a time cost.
+Three food tiers: I (basic provisions), II (proper meals), III (special meals). Tiers describe food category and intended value, not necessarily effect duration. Recipe assignments remain to be designed. Quality variants and Inn/home-cooked versions of the same recipe share its identity for diminishing returns.
+
+A qualifying meal is a distinct other recipe of equal or higher tier, successfully consumed since the last consumption of the target recipe. Repeated portions of one other recipe count only once. Lower-tier food does not qualify. Apply the following to the target recipe's NEXT consumption state:
+
+| Distinct qualifying recipes | Effect |
+| --- | --- |
+| 0–1 | No improvement |
+| 2 | Restore to at least the third-consumption state (85%); never worsen an already better state |
+| 3 | Full reset to the first-consumption state (100%) |
+
+Alternatively, eight real-world hours without consuming the target recipe fully resets it, including offline time. A full reset restores both initial 100% consumptions. After consuming the target recipe again, begin a new distinct-meal count for that recipe; further consumption advances the effectiveness ladder normally. Existing Fullness restrictions apply. The timing and thresholds are configurable balance defaults, subject to playtesting. The reset affects future consumption, not an already active bonus.
+
+Food recovery bonuses do not stack. A newly consumed meal replaces the previous recovery bonus, with a warning if weaker. Effectiveness scales only the additional recovery bonus: effective multiplier = 1 + (original multiplier − 1) × effectiveness (as a fraction). Hunger restoration, Fullness and effect duration are unaffected. Penalties never reduce natural recovery below its unbuffed rate. Food remains a consumable purchased for coins or cooked from ingredients with a time cost.
 
 ## Stamina recovery states — approved principles (2026-11-30)
 
