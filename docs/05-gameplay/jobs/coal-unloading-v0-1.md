@@ -1,6 +1,6 @@
 # Coal Unloading — Procedural Job Family v0.1
 
-**Status (2026-11-30):** Procedural variables, preparation/work mechanics, incident rules and character influence approved by the owner in design chat. Calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
+**Status (2026-11-30):** Procedural variables, preparation/work mechanics, incident rules, character influence and objective-based performance evaluation approved by the owner in design chat. Calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
 
 ## Identity and lifecycle
 
@@ -92,8 +92,26 @@ DEX, INT and RES have no direct Coal Unloading modifiers in v0.1. Ordinary city 
 
 Hauling ranks are documented but their persistence/training rules are not yet implemented per the reviewed skill specification. Do not treat origin starting-rank previews as saved rank progression. Higher ranks improve existing resolution options; bespoke rank-exclusive interactions are optional, not mandatory per rank or incident. Repeated predictable employment diminishes Hauling learning potential; relevant practical training outside employment remains valid. See deferred progression notes in the Skills and Progression document. Exact thresholds, modifiers and XP calculation are pending.
 
+## Approved performance evaluation
+
+Use explicit contract objectives and actual outcomes rather than a hidden aggregate performance score. The primary objective and any bonus objective must be visible before acceptance.
+
+| Outcome | Evaluation | Provisional wage multiplier |
+| --- | --- | --- |
+| Excellent | Contract fulfilled and stated bonus objective achieved | 110% |
+| Satisfactory | Contract fulfilled, bonus not achieved or absent | 100% |
+| Poor | Work completed with minor contractual violations or avoidable losses | 80% |
+| Failed | Major violation or inability to complete essential work | 0–50%, depending on partial work and outcome |
+| Abandoned | Player voluntarily stops running work | 0% |
+
+Standard delivery: unload the shipment; candidate bonus is finishing ahead of schedule. Urgent delivery: meet the stated deadline; candidate bonus is finishing substantially earlier. Careful handling: remain within acceptable cargo loss; candidate bonus is zero additional loss. Exact deadlines, tolerances, severity boundaries, rounding and partial-pay calculation are balance decisions still pending.
+
+An incident occurring does not itself penalize performance. Pre-existing damage/shortages are not attributed to the worker; successful incident handling preserves contractual performance unless actual objectives are missed. Missing a bonus alone is not poor work. Skills and equipment improve the ability to meet objectives, not the rating directly. Communicate risks and consequences before a choice. Balance time bonuses against effort and risk so rushing does not dominate every contract.
+
+Illustrative examples (not approved numeric balance): a 20-coin urgent delivery completed intact before the bonus deadline pays 22; a torn sack resolved by collecting spillage, with all cargo delivered but bonus missed, pays 20; avoidable minor cargo loss beyond a careful-handling tolerance pays 16; an injury preventing completion after 40% of work may pay 8. The last example is not a universal partial-pay formula. Major versus minor violation thresholds still need definition.
+
 ## Outstanding design
 
-Costs, duration, wages, performance and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
+Costs, duration, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
 
 See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../01-player/skills-progression.md).
