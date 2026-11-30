@@ -121,11 +121,27 @@ Damaged Handcart reference example (skill associations approved; costs illustrat
 | Action | Relevant primary skill | Supporting skill | Illustrative cost/consequence |
 | --- | --- | --- | --- |
 | Inspect damage | Mechanics / Industrial Machinery | Scholarship / Engineering Theory | Better diagnosis and risk information |
-| Repair wheel | Mechanics / Industrial Machinery | Industry / Hauling | +30 sec, 4 Stamina; safe basic resolution |
+| Repair wheel | Mechanics / Industrial Machinery | Industry / Hauling | +30 sec, 4 Stamina; novice-accessible skill-dependent resolution (see outcome model) |
 | Request replacement | Commerce / Negotiation if meaningful negotiation occurs | — | +60 sec, no additional Stamina; safe |
 | Continue manually | Industry / Hauling | — | +20 sec, 10 Stamina; overexertion risk |
 
 Ordinary replacement requests need no Negotiation rank and do not automatically award Commerce XP. Repair is novice-accessible. Industrial Machinery may improve repair efficiency and reliability; Engineering Theory may improve diagnosis; Hauling may improve manual transport. Exact supporting modifiers, progression attribution and incident costs remain open.
+
+## Approved incident outcome model
+
+Resolution options fall into three categories: guaranteed (known consequences, not necessarily favorable), skill-dependent (uncertainty affected by relevant competence), and risky (explicitly accepted uncertainty with meaningful consequences). Every novice incident must retain an accessible guaranteed safe resolution. Safe guaranteed options deliver their stated result if available and their costs are met. Routine skill-dependent tasks may become guaranteed at sufficient competence; genuinely hazardous actions can retain risk even for experts. Display expected costs and outcome probability or risk before confirmation. A failed resolution produces a defined consequence or fallback, not a new randomly generated incident; preserve the one-incident limit. Exact probability curves, rounding, skill thresholds and condition modifiers remain pending.
+
+Illustrative reference options (not final numerical balance):
+
+| Incident | Guaranteed safe option | Skill-dependent or risky option | Other consequence / fallback |
+| --- | --- | --- | --- |
+| Damaged handcart | Request replacement (+60 sec) | Repair wheel (80%); manual carrying (90%) | Failed repair: replacement required; manual carrying: overexertion/injury risk |
+| Torn sack | Collect spillage (+45 sec, 5 Stamina) | Repack (+20 sec, 2 Stamina, 85%) | Failed repack requires cleanup; leaving spillage guarantees cargo loss |
+| Obstructed passage | Alternative route (+60 sec, 3 Stamina) or assistance (+40 sec) | Move crate alone (+15 sec, 8 Stamina, 80%) | Wasted effort, delay or minor injury |
+| Slippery pavement | Spread sand (+30 sec, 2 Stamina) or careful pace (+45 sec) | Maintain pace (75%) | Fall, cargo loss or injury |
+| Incorrect delivery quantity | Recount and report (+60 sec) | Examine manifest (+20 sec, 80%) | Failed examination requires recount; accepting responsibility may penalize performance |
+
+Hauling and condition affect physical resolutions; Strength may affect moving obstructions. Commerce / Contracts and Scholarship / Investigation are relevant to manifest examination. Skill attribution requires meaningful practice, not simply selecting an option. Pre-existing shortages are not attributed to the player unless they knowingly assume responsibility; exact consequence logic is deferred. All sample costs, probabilities and specific skill associations remain illustrative until balancing and final content specification.
 
 ## Outstanding design
 
