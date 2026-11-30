@@ -110,6 +110,23 @@ An incident occurring does not itself penalize performance. Pre-existing damage/
 
 Illustrative examples (not approved numeric balance): a 20-coin urgent delivery completed intact before the bonus deadline pays 22; a torn sack resolved by collecting spillage, with all cargo delivered but bonus missed, pays 20; avoidable minor cargo loss beyond a careful-handling tolerance pays 16; an injury preventing completion after 40% of work may pay 8. The last example is not a universal partial-pay formula. Major versus minor violation thresholds still need definition.
 
+## Approved incident resolution and cross-skill principles
+
+Use four shared consequence categories: time, resources, contractual performance, and character condition. Show expected costs and risks before confirmation. Every novice incident has at least one safe accessible resolution; advanced skills are not mandatory. Time penalties extend nominal duration without pausing elapsed world time. Ranks improve existing options; risky choices may cause injury, cargo loss or reduced performance. No bespoke minigames.
+
+The job determines the primary skill practised; actual selected actions may practise additional relevant skills. Do not award supporting skill progression for merely viewing an option or selecting an action without meaningful practice. Trivial actions diminish in educational value. No separate employment XP pool or automatic XP for every listed supporting skill.
+
+Damaged Handcart reference example (skill associations approved; costs illustrative):
+
+| Action | Relevant primary skill | Supporting skill | Illustrative cost/consequence |
+| --- | --- | --- | --- |
+| Inspect damage | Mechanics / Industrial Machinery | Scholarship / Engineering Theory | Better diagnosis and risk information |
+| Repair wheel | Mechanics / Industrial Machinery | Industry / Hauling | +30 sec, 4 Stamina; safe basic resolution |
+| Request replacement | Commerce / Negotiation if meaningful negotiation occurs | — | +60 sec, no additional Stamina; safe |
+| Continue manually | Industry / Hauling | — | +20 sec, 10 Stamina; overexertion risk |
+
+Ordinary replacement requests need no Negotiation rank and do not automatically award Commerce XP. Repair is novice-accessible. Industrial Machinery may improve repair efficiency and reliability; Engineering Theory may improve diagnosis; Hauling may improve manual transport. Exact supporting modifiers, progression attribution and incident costs remain open.
+
 ## Outstanding design
 
 Costs, duration, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
