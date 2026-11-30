@@ -86,9 +86,9 @@ Food recovery bonuses do not stack. A newly consumed meal replaces the previous 
 
 - Passive recovery during idle time and non-physical activities, including ordinary shopping, NPC interaction and non-physical employment.
 - Bed Rest provides faster recovery and replaces, rather than stacks with, passive recovery.
-- Suspend natural recovery during travel, combat and physical work that consumes Stamina. Food accelerates eligible recovery; it does not reduce the actual Stamina cost of such work.
+- Suspend natural recovery during travel, combat and actual physical work, including physical incident resolution. Within employment, voluntary breaks and non-exertional waiting for a blocking incident decision permit passive recovery while work progress is suspended. Food accelerates eligible recovery; it does not reduce the actual Stamina cost of physical work. World time, deadlines and food-effect duration continue during breaks. See [employment timing](../jobs/jobs-and-time.md#employment-timing--approved-revision-2026-11-30).
 - Eligible recovery continues offline. Food effect time elapses in real time, including offline, and recovery cannot exceed the Stamina maximum.
-- Recovering Stamina does not automatically remove Fatigue; food multipliers do not automatically accelerate Fatigue recovery.
+- Fatigue may recover during eligible inactivity, including employment breaks and non-exertional waiting, more slowly than Stamina. Recovering Stamina does not automatically remove Fatigue; food multipliers do not automatically accelerate Fatigue recovery. Exact Fatigue recovery rates remain undecided.
 
 Provisional balance rates: passive +2 Stamina/minute; Bed Rest +10/minute; suspended 0/minute, before food effects. These are test settings, not final balance or an instruction to alter existing implemented rest. Fatigue, Composure and Stress recovery require separate balancing. Cooking is an eligible passive activity only when it is non-physical under the eventual activity definition. Food prices, duration and multipliers must be balanced with wages and cooking costs.
 
