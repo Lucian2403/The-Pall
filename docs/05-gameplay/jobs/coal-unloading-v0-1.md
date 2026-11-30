@@ -147,7 +147,7 @@ Hauling and condition affect physical resolutions; Strength may affect moving ob
 
 Use a hybrid model: base physical workload consumes Stamina progressively as work is performed; additional incident-resolution costs are applied immediately upon committing the action. Natural Stamina recovery is suspended during actual physical work and physical incident resolution, not during eligible inactivity within employment (see [Food and Survival Economy](../survival/food-survival.md)). Low Stamina alone does not prohibit starting or continuing work; communicate the foreseeable overexertion consequences before confirmation. Relevant exertion reaching 20 Stamina or less generates Fatigue under the existing approved condition principles. Abandonment does not refund consumed Stamina. Online and offline work use identical authoritative rules.
 
-Exact deduction granularity, behavior at zero Stamina, Fatigue accumulation rates and injury consequences remain pending. Continuous world time and the mandatory completion barrier are unchanged. Sample workload costs (12/20/30) and incident costs in the simulator are provisional, not finalized balance values. No runtime implementation authorized.
+Exact deduction granularity, behavior at zero Stamina, Fatigue accumulation rates and injury consequences remain pending. Continuous world time and the mandatory completion barrier are unchanged. Initial workload costs are 15/20/30 (see tuning below); incident costs remain provisional. No runtime implementation authorized.
 
 ## Approved work breaks and recovery
 
@@ -167,8 +167,26 @@ Better equipment is intentionally more efficient; not all equipment options need
 
 Defer absolute wages, economic profitability and final payment balancing until the wider economy (including food, treatment and equipment prices) is designed. Existing coin examples and performance wage multipliers are provisional illustrations, not final economic values. Continue designing the job using workload, productive duration, Stamina, objectives and outcomes without requiring a final coin scale.
 
+## Approved initial workload and approach tuning (2026-11-30)
+
+Baseline productive work duration and total Stamina cost, before equipment, approach, character and incident effects:
+
+| Workload | Duration | Stamina |
+| --- | ---: | ---: |
+| Small | 180 sec | 15 |
+| Medium | 240 sec | 20 |
+| Large | 360 sec | 30 |
+
+| Approach | Duration modifier | Stamina modifier |
+| --- | ---: | ---: |
+| Careful | +25% | -20% |
+| Standard | 0% | 0% |
+| Rushed | -20% | +25% |
+
+These are initial playtest settings, not final economic balance. Preserve fixed equipment modifiers. Mandatory incidents, if generated, must appear within the first two minutes and before the actual workload finishes, including shortened jobs. Exact scheduling during breaks and modifier composition/rounding remain framework-design questions. Wages, skill growth and Fatigue balancing are deferred to their respective systems.
+
 ## Outstanding design
 
-Costs, duration, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
+Modifier composition, incident costs, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
 
 See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../01-player/skills-progression.md).
