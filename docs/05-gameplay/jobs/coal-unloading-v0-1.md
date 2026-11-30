@@ -143,6 +143,12 @@ Illustrative reference options (not final numerical balance):
 
 Hauling and condition affect physical resolutions; Strength may affect moving obstructions. Commerce / Contracts and Scholarship / Investigation are relevant to manifest examination. Skill attribution requires meaningful practice, not simply selecting an option. Pre-existing shortages are not attributed to the player unless they knowingly assume responsibility; exact consequence logic is deferred. All sample costs, probabilities and specific skill associations remain illustrative until balancing and final content specification.
 
+## Approved employment Stamina consumption
+
+Use a hybrid model: base physical workload consumes Stamina progressively as work is performed; additional incident-resolution costs are applied immediately upon committing the action. Natural Stamina recovery is suspended during physical employment (see [Food and Survival Economy](../survival/food-survival.md)). Low Stamina alone does not prohibit starting or continuing work; communicate the foreseeable overexertion consequences before confirmation. Relevant exertion reaching 20 Stamina or less generates Fatigue under the existing approved condition principles. Abandonment does not refund consumed Stamina. Online and offline work use identical authoritative rules.
+
+Exact deduction granularity, workload accounting while a mandatory interaction is unresolved, behavior at zero Stamina, Fatigue accumulation rates and injury consequences remain pending. Continuous world time and the mandatory completion barrier are unchanged. Sample workload costs (12/20/30) and incident costs in the simulator are provisional, not finalized balance values. No runtime implementation authorized.
+
 ## Outstanding design
 
 Costs, duration, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
