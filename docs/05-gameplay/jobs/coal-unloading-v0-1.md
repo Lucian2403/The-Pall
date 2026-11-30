@@ -1,0 +1,83 @@
+# Coal Unloading — Procedural Job Family v0.1
+
+**Status (2026-11-30):** Procedural variables, preparation/work mechanics, and incident rules approved by the owner in design chat. Character influence, calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
+
+## Identity and lifecycle
+
+Novice paid Industry / Hauling work at the Depot, under the Depot Foreman. Unlimited repeatable personal employment opportunities, replenished server-side; browser refresh does not reroll offers. Accept, travel, inspect/prepare, confirm work, resolve early interactions, finish and receive wages/progression/consequences. One active job per character; integrate with the existing Universal Activity Engine. Generated contract parameters remain fixed after acceptance; subsequent choices may alter projected costs and outcomes. Employer supplies novice work equipment.
+
+## Approved procedural variables
+
+| Variable | Values |
+| --- | --- |
+| Workload | Small, medium, large |
+| Cargo condition | Intact, damaged, poorly secured |
+| Equipment | Manual carrying, wheelbarrow, handcart |
+| Employer demand | Standard delivery, urgent delivery, careful handling |
+
+Workload affects duration, Stamina and pay; cargo condition affects complications and cargo loss; equipment affects effort and efficiency; employer demand affects performance and bonuses. Generate compatible combinations only. Exclude weather simulation, individual sack weights, route-planning simulation, equipment durability simulation, employer personalities and dynamic coal prices for v0.1.
+
+## Approved preparation and work
+
+Inspect the shipment, review available employer equipment and choose one working approach before confirmation:
+
+| Approach | Duration | Stamina cost | Risk |
+| --- | --- | --- | --- |
+| Careful | Longer | Lower | Lower |
+| Standard | Normal | Normal | Moderate |
+| Rushed | Shorter | Higher | Higher |
+
+Display expected duration, resource cost and risks before confirmation. Actual effects depend on workload, cargo, equipment and character competence; formulas and numerical values remain TBD. No individual sack management, repetitive manual loading, drag-and-drop, reflex tests or dedicated minigames. Use reusable contextual RPG interactions (inspect, prepare, choose, resolve). The same approach options can serve other physical jobs.
+
+## Approved incident design
+
+One incident at most per novice job; uneventful shifts are valid. Base distribution: 55% uneventful, 40% ordinary, 5% dark. Character competence may reduce ordinary complications; narrative discovery chance is not reduced by skill. Ineligible or cooldown-blocked incident probability goes to uneventful work, not another dark incident. Only compatible incidents are eligible. Mandatory prompts occur within the first two minutes; elapsed world time continues and unresolved required interactions block completion. Once mandatory interactions are resolved, work can finish offline.
+
+Cooldowns are character-specific, measured in completed jobs across professions:
+- Ordinary incident: 2 completed jobs for that incident.
+- Any dark incident: 5 completed jobs before another dark incident.
+- Same repeatable dark incident: 30 completed jobs.
+- Unique narrative discovery: once per character, regardless of cooldown.
+- Triggering the incident, not choosing to engage with it, is the basis of the cooldown. Exact persistence, selection and boundary implementation remains for the framework specification.
+
+Dark incidents may be reused across compatible job families (e.g. Black Cough in hauling, mining, construction or refining). High-skilled characters can still encounter them when doing novice work. The same unique letter/quest must not recur; distinct narrative content can use the same incident family after its cooldown. No follow-up may be offered unless its content exists. Follow-ups are optional and occur after the current job. Initially prioritize one complete narrative branch as proof of concept; other dark incidents must resolve self-contained or remain unavailable.
+
+### Ordinary incident catalogue
+
+Approved catalogue and candidate contextual resolutions; exact costs, eligibility, risk and results remain TBD.
+
+| Incident | Resolution options |
+| --- | --- |
+| Torn sack | Repack, collect spilled coal, accept cargo loss |
+| Damaged handcart | Basic repair, request replacement, continue manually |
+| Unstable cargo | Secure load, carry smaller loads, continue at increased risk |
+| Obstructed passage | Clear obstruction, take longer route, request assistance |
+| Slippery pavement | Spread sand, work carefully, continue at normal pace |
+| Incorrect delivery quantity | Recount, report discrepancy, accept responsibility for shortage |
+| Overfilled bunker | Rearrange stock, request other storage, wait for assistance |
+| Unexpectedly heavy sack | Request assistance, divide contents, carry alone at increased risk |
+
+Each incident must offer a novice-accessible reasonable solution. Avoid unavoidable arbitrary injury; communicate risks. Use shared interaction modules only.
+
+### Dark incident candidate catalogue
+
+The incident concepts and possibility of follow-up opportunities are agreed; precise narrative outcomes, lore, quest content and dialogue are NOT approved. These are not active content definitions.
+
+| Incident | Situation | Candidate engagement/follow-up |
+| --- | --- | --- |
+| Something in the Coal | Human finger with worker's ring | Examine identification; possible missing-worker investigation |
+| The Hungry Child | Child stealing coal for family | Help or question; possible aid delivery |
+| Warm Ash | Unnaturally warm sack, scratching inside | Isolate/inspect; possible research sample |
+| A Dead Man's Wages | Asked to sign for deceased worker | Question/refuse/cooperate; possible payroll investigation |
+| The Hidden Letter | Concealed sealed letter | Open, keep sealed, surrender or leave; possible delivery/investigation |
+| Black Cough | Worker collapses coughing black mucus | Assist, seek care or continue; possible clinic escort/investigation |
+| The Stolen Shipment | Ownership marks scraped off cargo | Inspect/report/question or remain silent; possible supply investigation |
+| Coal That Whispers | Unexplained voice from sack | Examine/report/ignore; possible Pall Research |
+
+Outcomes can be immediate, unlock employment, or unlock discoveries. Not every dark incident requires a quest. Supernatural facts and exact lore remain subject to approval.
+
+## Outstanding design
+
+Character influence (STR, Industry, Hauling rank, condition and equipment); costs, duration, wages, performance and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
+
+See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../01-player/skills-progression.md).
