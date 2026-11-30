@@ -155,9 +155,7 @@ Jobs themselves do not need a separate universal Job XP system unless a later pr
 
 ## Continuous world time during interaction
 
-Timers do not pause when an encounter, incident, dialogue, puzzle or job interaction appears.
-
-The timer represents elapsed world time, not a UI countdown that freezes while the player thinks.
+World time never pauses when an encounter, incident, dialogue, puzzle or job interaction appears. Actual employment work progress is a separate measure and pauses during breaks and unresolved blocking interactions. Travel examples below retain their earlier scope pending expedition design.
 
 ### Travel example
 
@@ -173,23 +171,17 @@ Therefore, 3 minutes is a base travel duration, not a guaranteed completion time
 
 The actual journey may take 3 minutes, 5 minutes, or longer depending on encounters and player decisions.
 
-### Job example
+### Employment timing — approved revision (2026-11-30)
 
-A construction shift has a base duration of 20 minutes.
+This owner-approved revision supersedes the earlier continuous job-progress timer guidance, including the timer wording in section 5 of [Job System Design v0.1](job-system-design-v0-1.md). It does not revise travel or other activity families by implication.
 
-An incident appears during the shift. The job timer keeps running while the player handles it.
+Distinguish elapsed world time, actual work progress and character recovery. World time, contractual deadlines and food-effect durations always continue. Workload progress advances only during actual work; it is suspended while a blocking incident awaits a decision or the player takes a break. Physical incident resolution consumes time and resources without crediting unrelated base workload. Remaining work resumes from its saved progress, not from elapsed time. Completion requires the workload and mandatory decisions to be resolved.
 
-If the nominal 20 minutes expires while an unresolved interaction is still open, the job does not magically complete through the incident. Completion waits for resolution, then applies the outcome.
+Provide a reusable **Take a Break / Resume Work** action. During eligible inactivity (including awaiting a non-exertional incident decision and voluntary breaks), allow passive Stamina recovery with the active food multiplier and slower Fatigue recovery. Do not accrue physical work costs or work-related training during inactivity. Physical work and physical incident resolution suspend Stamina recovery. Bed Rest remains separate. The player trades recovery for longer elapsed completion time and possible missed contractual objectives; no arbitrary penalty simply for taking a break.
 
-Waiting longer at a prompt does not improve rewards or progress. It only consumes real time.
+Example: a three-minute workload, interrupted after one minute for a five-minute break, needs two more minutes of work and finishes after eight elapsed minutes, excluding any extra resolution time. At 5 Stamina and an active x6 food bonus, the provisional passive rate of 2/minute yields 12/minute and 65 Stamina after five minutes (assuming the food effect remains active). These values are illustrative.
 
-### Design rule
-
-Interactive events are part of elapsed time, not pauses between chunks of elapsed time.
-
-This keeps the game moving and avoids the artificial feeling of:
-timer → pause → interaction → resume timer.
-
+Online and offline states follow the same rules. Unresolved blocking prompts and voluntary breaks do not auto-resume productive work simply because the browser is closed. Active work can continue offline subject to mandatory interactions. The early mandatory interaction rule remains; exact scheduling around voluntary breaks, transition constraints, UI and persistence are framework-design questions. Fatigue recovery and zero-Stamina consequences remain separate balance questions. No runtime changes authorized.
 
 ## Early interaction window
 
@@ -209,7 +201,7 @@ For a 3–5 minute route:
 
 For a 20-minute construction shift:
 - preparation and any required incident/interactivity happen within roughly the first 2 minutes;
-- after those interactions are resolved, the remaining work time can safely run in the background;
+- after those interactions are resolved and work is active, the remaining productive work can safely run in the background; voluntary breaks and blocking decisions suspend work;
 - the player can leave the screen or close the browser without worrying that a mandatory prompt will appear later.
 
 Late random events may exist only if they resolve automatically and do not punish the player for being absent. They must not require babysitting.
