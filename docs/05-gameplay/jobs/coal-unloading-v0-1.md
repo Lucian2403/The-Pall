@@ -4,7 +4,7 @@
 
 ## Identity and lifecycle
 
-Novice paid Industry / Hauling work at the Depot, under the Depot Foreman. Unlimited repeatable personal employment opportunities, replenished server-side; browser refresh does not reroll offers. Accept, travel, inspect/prepare, confirm work, resolve early interactions, finish and receive wages/progression/consequences. One active job per character; integrate with the existing Universal Activity Engine. Generated contract parameters remain fixed after acceptance; subsequent choices may alter projected costs and outcomes. Employer supplies novice work equipment.
+Novice paid Industry / Hauling work at the Depot, under the Depot Foreman. Unlimited repeatable personal employment opportunities, replenished server-side; browser refresh does not reroll offers. Accept, travel, inspect/prepare, confirm work, resolve early interactions, finish and receive wages/progression/consequences. One active job per character; integrate with the existing Universal Activity Engine. Generated contract parameters remain fixed after acceptance; subsequent choices may alter projected costs and outcomes. Employer supplies novice work equipment. Manual carrying, wheelbarrows and handcarts are job-local options, not player inventory items. Equipment incidents and repair/replacement are resolved within the job; no personal purchase, durability cost or retained equipment. Future jobs may require owned professional tools, subject to separate design.
 
 ## Approved procedural variables
 
@@ -90,7 +90,7 @@ Outcomes can be immediate, unlock employment, or unlock discoveries. Not every d
 
 DEX, INT and RES have no direct Coal Unloading modifiers in v0.1. Ordinary city Thirst is maintained automatically. Do not introduce job-specific condition systems, separate Hauling XP bars, automatic wage bonuses solely for skill level, guaranteed success, or job-specific attribute growth formulas. Experienced characters still encounter external ordinary problems; skill does not prevent torn sacks or equipment faults from existing. The 5% base dark incident chance is unaffected by skill, subject to eligibility and cooldowns. Industry XP diminishes for work below the character's competence.
 
-Hauling ranks are documented but their persistence/training rules are not yet implemented per the reviewed skill specification. Do not treat origin starting-rank previews as saved rank progression. Exact thresholds, modifiers and XP calculation are pending.
+Hauling ranks are documented but their persistence/training rules are not yet implemented per the reviewed skill specification. Do not treat origin starting-rank previews as saved rank progression. Higher ranks improve existing resolution options; bespoke rank-exclusive interactions are optional, not mandatory per rank or incident. Repeated predictable employment diminishes Hauling learning potential; relevant practical training outside employment remains valid. See deferred progression notes in the Skills and Progression document. Exact thresholds, modifiers and XP calculation are pending.
 
 ## Outstanding design
 
