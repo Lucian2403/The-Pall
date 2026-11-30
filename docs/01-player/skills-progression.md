@@ -314,3 +314,14 @@ Those phrases may describe a content family, but they do not prove that a playab
 A subskill's Phase One progression path should be auditable against the actual item/job/facility catalogue.
 
 Design examples in other documents do not automatically become canonical jobs or items merely because they were used to illustrate a system.
+
+## Deferred progression design notes — Hauling and expeditions (2026-11-30)
+
+Owner-agreed direction for later skill and expedition design; not an implementation specification, new XP pool, or approval of numerical progression formulas.
+
+- Employment is one training source, not an exclusive route to specialization advancement. Relevant practical activities outside employment can train the same skills. Repetitive predictable employment loses educational value; challenging practical activities can retain learning potential despite repetition. Difficulty must remain relevant to competence. Hazard exposure alone does not award Hauling training.
+- Deliberately carrying heavy loads repeatedly through the Grey Marches or dangerous Pall territories is a legitimate training playstyle, even with ballast, subject to normal exertion, travel time, exposure, encounters, injuries and loss. Do not introduce an artificial repetition penalty solely because such journeys repeat.
+- Candidate encumbrance curve for later balancing: <=50% of carrying capacity gives no training; 65% gives 25% effectiveness; 75% gives 60%; 85% gives 100%; no extra training multiplier above 85%. Smooth interpolation rather than a hard 85% gate. Exact curve, carrying-capacity definition and XP calculation remain provisional. Increasing capacity can make the same load less educational.
+- Training requires actual walk/march/run movement under qualifying load. Idle time, rest, combat and movement-blocking encounters do not count. Offline movement may qualify only while actually progressing; a pending encounter suspends movement and training until resolved. Do not award training from the full nominal travel timer. Track relevant distance and effort; running must not become an automatic superior training method solely because of speed.
+- Expedition design must distinguish continuous elapsed world time from actual route progress, which stops during movement-blocking encounters. Encounter frequency depends on route and danger; no fixed encounter count per hour is approved. Reconcile this with the existing travel timer and early mandatory interaction rules when expedition mechanics are designed.
+- Specialization ranks improve existing interaction options and may unlock additional options where justified; do not require bespoke interaction content at every rank. Exact advancement, attribution to Major Skill versus specialization, persistence and named playable training activities remain for later design. Preserve the tutorial XP exception and progression-source specificity rule.
