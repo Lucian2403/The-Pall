@@ -219,3 +219,7 @@ Late random events may exist only if they resolve automatically and do not punis
 The player engages first, then commits time.
 
 Longer durations represent the character continuing the work, not the player being required to stare at the countdown.
+
+## Job Framework v0.1 — approved clarification (2026-11-30)
+
+Dedicated minigames are excluded from v0.1. Use contextual, skill-dependent RPG decisions through reusable interaction modules; do not turn the illustrative precision/timing or puzzle examples above into bespoke or mandatory minigames. Ordinary work may finish uneventfully. Dark narrative incidents are rare, character-specific, subject to cooldowns/unique-discovery restrictions and reusable across compatible professions; no unimplemented follow-up is offered. See [Coal Unloading — Procedural Job Family v0.1](coal-unloading-v0-1.md) for the approved reference-family rules and outstanding design decisions. This is a design clarification, not implementation approval.
