@@ -1,6 +1,6 @@
 # Steam Pump Maintenance — Procedural Job Family v0.1
 
-**Status (2026-12-01):** Owner provisionally approved identity, reuse-only design constraint, procedural circumstances, preparation and incident catalogue. Detailed outcomes, performance objectives, resource tuning and E2E walkthrough remain pending. Documentation only; no framework implementation authorized.
+**Status (2026-12-01):** Owner provisionally approved identity, reuse-only design constraint, procedural circumstances, preparation and incident catalogue. Performance objectives and character influence approved; detailed outcome tuning and E2E walkthrough remain pending. Documentation only; no framework implementation authorized.
 
 ## Identity and design constraint
 
@@ -52,6 +52,29 @@ All use existing consequence types (time, resources, performance, character cond
 
 Adaptations share incident family IDs for cooldown purposes; unique narrative content cannot repeat or bypass cooldown through another profession. Exact lore and follow-ups remain pending; offer no unimplemented follow-up. Base distribution 55% uneventful, 40% ordinary, 5% dark; one incident maximum per novice job. Same global cooldowns, competence effects and blocked-probability handling as Coal Unloading. Mandatory prompt before workload finishes and within the existing early interaction window; world time continues while work progress stops during blocking decisions or voluntary breaks.
 
+## Approved performance and character influence
+
+Reuse the Coal Unloading objective-based evaluation and consequence categories. Excellent: restored functionality and bonus objective fulfilled. Satisfactory: contractual repair requirements fulfilled. Poor: operational with minor unresolved issues constituting a contractual shortfall. Failed: non-operational or seriously damaged. Abandoned: voluntary termination under shared rules. Pump functionality is a contextual contractual outcome, not a new persistent numerical statistic.
+
+| Demand | Primary objective | Bonus objective |
+| --- | --- | --- |
+| Standard maintenance | Restore functionality | Finish ahead of schedule |
+| Urgent repair | Restore functionality before deadline | Finish substantially earlier |
+| Careful servicing | Restore functionality without additional damage | Resolve all specified defects |
+
+Distinguish the bonus from the primary requirements so an unmet bonus alone never reduces satisfactory performance. Exact deadlines and failure boundaries are deferred.
+
+| Factor | Effect |
+| --- | --- |
+| Mechanics | Improves duration and resource efficiency |
+| Pressure Systems | Improves diagnosis and incident resolution |
+| INT | Unlocks more demanding technical employment |
+| Stamina | Physical working capacity |
+| Fatigue | Increases risk of mistakes |
+| Composure | Mental working capacity where applicable; no mandatory cost for every job |
+
+Stubborn Valve example: loosen carefully or request assistance as guaranteed safe options; forcing the valve is a risky option with possible damage and defined additional repair as fallback. Pressure Systems and Industrial Machinery are relevant. Use shared time, resource, performance and condition consequences. Specific seconds, Stamina costs, success probabilities and injury magnitudes shown in design-chat examples are explicitly NOT approved balance values. Owner requested these be decided later. Retain existing approved shared initial tuning and Coal workload settings as playtest defaults only; do not infer Steam Pump numeric values from examples. No new system or runtime implementation authorized.
+
 ## Remaining design
 
-Define performance objectives and example resolution outcomes; confirm workload and tool efficiency tuning, relevant skill effects and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and detailed Fatigue balancing remain deferred. No implementation or additional systems approved.
+Complete qualitative resolution outcomes; defer incident numerical costs and probabilities; confirm workload and tool efficiency tuning, exact skill modifiers and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and detailed Fatigue balancing remain deferred. No implementation or additional systems approved.
