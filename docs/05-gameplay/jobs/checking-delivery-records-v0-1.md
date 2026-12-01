@@ -4,7 +4,7 @@
 
 ## Identity and scope
 
-Novice Commerce / Contracts work at the Depot, checking delivery paperwork under a Freight Clerk (proposed workplace detail and employer title). Employer provides records and ledgers. Reuse the existing job framework demonstrated by [Coal Unloading](coal-unloading-v0-1.md) and [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md). No separate paperwork minigame, mental employment engine, resource pool or document simulation.
+Novice Commerce / Contracts work at the Depot, checking delivery paperwork under a Delivery Clerk. Employer provides records and ledgers. Reuse the existing job framework demonstrated by [Coal Unloading](coal-unloading-v0-1.md) and [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md). No separate paperwork minigame, mental employment engine, resource pool or document simulation.
 
 ## Approved mental employment rule
 
@@ -64,3 +64,11 @@ Reuse Coal Unloading incident probabilities, eligibility, cooldowns, one-inciden
 Reuse the initial Coal approach modifiers for testing, not final balance.
 
 Reuse inspection, contextual choices, guaranteed/skill-dependent/risky outcomes and existing consequence categories. Candidate objective: accurate verification of records. Excellent requires primary objective and bonus; satisfactory fulfills primary requirements; poor leaves minor contractual errors; failed overlooks major discrepancies or incorrectly approves records; abandoned follows common rules. Specific objectives, detailed incident branches, resource costs, equipment modifiers and exact narrative outcomes require review. Do not infer numerical values from physical employment. Wages and XP growth remain deferred. No new subsystem approved.
+
+## Approved Job Board advertisement example (2026-12-01)
+
+**Checking Delivery Records — Depot / Delivery Clerk**
+
+> Clerk required to check delivery papers against the depot ledger. Any errors are to be reported before the papers are filed.
+
+Use for compatible offers with a ledger and the stated reporting requirement. Other contract circumstances require compatible handcrafted variants, following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). The approved notice uses Delivery Clerk rather than the earlier proposed Freight Clerk label.
