@@ -195,6 +195,8 @@ See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../
 
 **Coal Unloading — Depot / Foreman**
 
-> Labourer wanted to unload sacks of coal and carry them to the bunker. Handcart provided.
+- **Standard:** Labourer wanted to unload coal and carry it to the bunker. Handcart provided.
+- **Urgent:** Need someone to unload coal before the next shift.
+- **Damaged cargo:** Some of the coal sacks are torn. Need someone to unload them without spilling more coal.
 
-Use for compatible handcart offers. Other equipment and employer demands require compatible handcrafted variants, following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). Do not promise unavailable equipment or disclose hidden incidents.
+All three wordings are owner-approved and locked. Select only a compatible notice: handcart available, actual deadline before the next shift, or known torn sacks, respectively. Other circumstances require compatible handcrafted variants following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). Do not promise unavailable equipment or disclose hidden incidents.
