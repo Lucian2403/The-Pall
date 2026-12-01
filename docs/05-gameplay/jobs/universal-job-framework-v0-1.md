@@ -97,6 +97,19 @@ Arrival at the workplace does not automatically start work. Report to the employ
 
 Keep repeatable employer dialogue brief. Inspection and preparation must have a meaningful purpose; skip irrelevant equipment selection rather than require empty clicks. Profession-specific dialogue, visual presentation and Character page task transitions remain subject to review.
 
+### Approved active work states (2026-12-01)
+
+| State | Productive work progress | Work resource consumption |
+| --- | --- | --- |
+| Working | Continues | Yes, where applicable |
+| Awaiting decision | Paused | No |
+| Resolving incident | Paused | Depends on committed action |
+| Taking a break | Paused | No |
+| Completed | Finished | No further work consumption |
+| Abandoned | Terminated | No further work consumption |
+
+World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows existing Stamina/Composure and Fatigue/Stress rules according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact incident scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
