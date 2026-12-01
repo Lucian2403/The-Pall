@@ -1,6 +1,6 @@
 # Checking Delivery Records — Reference Job Family v0.1
 
-**Status:** Owner approved the job name and Composure behaving analogously to Stamina during mental employment. Character influence is also approved. Remaining procedural content and specific outcomes are proposals for further review, not implementation authorization.
+**Status:** Owner approved the job name and Composure behaving analogously to Stamina during mental employment. Character influence, ordinary and dark incident concepts, and inherited initial working approach modifiers are also approved. Exact outcomes, objective details and tuning remain subject to review. No implementation authorization.
 
 ## Identity and scope
 
@@ -32,12 +32,35 @@ Use the existing character and skill systems; no separate administrative progres
 | Employer equipment | Basic records, complete reference ledger |
 | Employer demand | Standard, urgent, careful verification |
 
-| Ordinary incident | Candidate resolutions |
-| --- | --- |
-| Missing signature | Request confirmation, locate responsible clerk, flag document |
-| Incorrect cargo quantity | Cross-check records, request recount, accept discrepancy |
-| Duplicate invoice | Examine records, request assistance, approve at risk |
-| Missing delivery record | Search archives, request replacement, report missing information |
-| Contradictory instructions | Request clarification, verify contract, proceed at risk |
+## Approved ordinary incident catalogue
 
-Reuse inspection, contextual choices, guaranteed/skill-dependent/risky outcomes and existing consequence categories. Candidate objective: accurate verification of records. Excellent requires primary objective and bonus; satisfactory fulfills primary requirements; poor leaves minor contractual errors; failed overlooks major discrepancies or incorrectly approves records; abandoned follows common rules. Specific objectives, incidents, supporting skills, resource costs, equipment modifiers, approach modifiers and dark incident compatibility require review. Do not infer numerical values from physical employment. Wages and XP growth remain deferred. No new subsystem approved.
+| Ordinary incident | Candidate resolutions | Relevant specializations |
+| --- | --- | --- |
+| Missing signature | Request confirmation, locate responsible clerk, flag document | Contracts |
+| Incorrect cargo quantity | Cross-check records, request recount, accept discrepancy | Contracts, Hauling |
+| Duplicate invoice | Examine records, request assistance, approve at risk | Contracts, Investigation |
+| Missing delivery record | Search archives, request replacement, report missing information | Investigation |
+| Contradictory instructions | Request clarification, verify contract, proceed at risk | Contracts, Negotiation |
+
+## Approved dark incident concepts
+
+| Shared incident family | Administrative adaptation |
+| --- | --- |
+| A Dead Man's Wages | A deceased worker continues receiving wages |
+| The Hidden Letter | Concealed letter among delivery documents |
+| The Stolen Shipment | Records reveal suspicious cargo transfers |
+| Black Cough | A clerk collapses at their desk |
+
+Reuse Coal Unloading incident probabilities, eligibility, cooldowns, one-incident maximum, and resolution categories. Adaptations share family cooldowns; unique narrative discoveries cannot repeat. Exact story details remain pending; no unimplemented follow-up offered.
+
+## Approved initial working approaches
+
+| Approach | Duration | Composure consumption | Risk |
+| --- | ---: | ---: | --- |
+| Careful | +25% | -20% | Lower |
+| Standard | Base | Base | Normal |
+| Rushed | -20% | +25% | Higher |
+
+Reuse the initial Coal approach modifiers for testing, not final balance.
+
+Reuse inspection, contextual choices, guaranteed/skill-dependent/risky outcomes and existing consequence categories. Candidate objective: accurate verification of records. Excellent requires primary objective and bonus; satisfactory fulfills primary requirements; poor leaves minor contractual errors; failed overlooks major discrepancies or incorrectly approves records; abandoned follows common rules. Specific objectives, detailed incident branches, resource costs, equipment modifiers and exact narrative outcomes require review. Do not infer numerical values from physical employment. Wages and XP growth remain deferred. No new subsystem approved.
