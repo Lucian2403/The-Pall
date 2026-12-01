@@ -83,6 +83,10 @@ Maintain the six-offer and skill-diversity requirements when replacing offers. A
 
 The remaining lifecycle transitions and the treatment of accepted offers in the six-offer count remain open. No runtime implementation authorized.
 
+### Approved reporting principle (2026-12-01)
+
+Arrival at the workplace does not automatically start work. Report to the employer, inspect the task, select applicable equipment and working approach, then explicitly confirm Start Work. Only then begin the productive work timer and workload resource consumption. Preserve the accepted contract and free pre-start cancellation. The acceptance notification, first-person Journal entry and Character page task follow the approved presentation conventions; the Coal Unloading example illustrates these, without requiring identical text across contracts. Exact reporting UI, steps and task transitions remain subject to owner review.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
