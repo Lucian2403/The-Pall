@@ -69,6 +69,8 @@ Reuse inspection, contextual choices, guaranteed/skill-dependent/risky outcomes 
 
 **Checking Delivery Records — Depot / Delivery Clerk**
 
-> Clerk required to check delivery papers against the depot ledger. Any errors are to be reported before the papers are filed.
+- **Standard:** Clerk wanted to check delivery papers against the depot ledger. Report any mistakes.
+- **Incomplete records:** Some delivery papers have missing entries. Need someone to check and complete them.
+- **Urgent:** Need someone to check the remaining delivery papers before they are collected.
 
-Use for compatible offers with a ledger and the stated reporting requirement. Other contract circumstances require compatible handcrafted variants, following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). The approved notice uses Delivery Clerk rather than the earlier proposed Freight Clerk label.
+All three wordings are owner-approved and locked. Select only a compatible notice with the matching ledger/reporting requirement, employer-known missing entries, or actual collection deadline. Follow the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
