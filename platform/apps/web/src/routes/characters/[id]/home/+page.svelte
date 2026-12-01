@@ -184,7 +184,7 @@
         errorMessage=problem.error==='activity_in_progress'?'An activity is already in progress.':problem.error==='insufficient_coins'?'You do not have enough coins to pay the rent.':problem.error==='rent_already_paid'?'The rent has already been paid.':'The saved scene changed. Current progress has been reloaded.';
         return false;
       }
-      if(response.status===503){errorMessage='Home database update required. Run npm run home:migrate.';return false;}
+      if(response.status===503){errorMessage='Home database update required. Run npm run home:migrate and npm run condition:migrate.';return false;}
       if(!response.ok)throw Error('home_action_failed');
       const result=await response.json() as Home;
       if(!current())return false;
@@ -377,7 +377,7 @@
     {#if status==='loading'}<h1>Returning home…</h1>
     {:else if status==='unauthorized'}<h1>Sign in required</h1><p><a href="/account">Account</a></p>
     {:else if status==='missing'}<h1>Character unavailable</h1>
-    {:else if status==='schema'}<h1>Stage 8 database missing</h1><p>Run npm run home:migrate.</p>
+    {:else if status==='schema'}<h1>Stage 8 database missing</h1><p>Run npm run home:migrate and npm run condition:migrate.</p>
     {:else if status==='prerequisite'}<h1>Finish the clinic first</h1>
     {:else}<h1>Home unavailable</h1><p>{errorMessage}</p>
       <button type="button" onclick={()=>{void refresh(id);}}>Retry</button>{/if}

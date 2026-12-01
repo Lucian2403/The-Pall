@@ -280,7 +280,7 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   assert.ok(notices.some(message=>message.includes('Condition fallback')&&message.includes(travelling)));
   const value=await stored(fractional);
   assert.equal(value.stamina_units,37.125*CONDITION_UNITS_PER_POINT);
-  assert.equal(value.composure_units,64*CONDITION_UNITS_PER_POINT);
+  assert.equal(value.composure_units,64*CONDITION_UNITS_PER_POINT+1,'Round to nearest fixed-point unit, not whole points');
   assert.equal(value.fatigue_units,28.5*CONDITION_UNITS_PER_POINT);
   assert.equal(value.stress_units,16.25*CONDITION_UNITS_PER_POINT);
   assert.equal(value.reconciled_at.toISOString(),report.cutover);
@@ -294,6 +294,7 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   const finished=await stored(due);
   assert.equal(finished.stamina_units,MAX_CONDITION_UNITS);assert.equal(finished.composure_units,MAX_CONDITION_UNITS);
   assert.equal(finished.fatigue_units,0);assert.equal(finished.stress_units,0);assert.equal(finished.revision,'1');
+  assert.deepEqual((await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[due])).rows[0].state.condition,{stamina:5,composure:6,fatigue:7,stress:8},'Legacy settlement must not mutate historical condition');
   assert.ok((await dbClient.query('SELECT completed_at FROM player_character_activity WHERE character_id=$1',[due])).rows[0].completed_at);
   assert.equal((await dbClient.query('SELECT event_id FROM player_character_notifications WHERE character_id=$1',[due])).rows[0].event_id,'activity.completed:'+oldRun);
   assert.deepEqual((await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[fractional])).rows[0].state,beforeHome);
@@ -1574,6 +1575,26 @@ test('Stage 8 shared home: six Millhand route/outcome combinations complete once
    assert.equal(savedClinic.rows[0].state.outcome,outcome,'Clinic history is untouched');
   }
  }
+});
+
+test('J1.1 Stage VIII handoff preserves non-full fractional values and replays once',async()=>{
+ const c=await character();
+ const route=base+c.id+'/tutorial/home';
+ const initialCondition={stamina:12.25,composure:7.5,fatigue:94.75,stress:68.125};
+ const state={revision:2,phase:'SPEECH',homeId:'starter-rented-room',origin:'Millhand',branch:'restamp',outcome:'player_victory',condition:initialCondition};
+ await db.query("UPDATE player_characters SET tutorial_stage=8,tutorial_status='IN_PROGRESS' WHERE id=$1",[c.id]);
+ await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,2,$2::jsonb)',[c.id,JSON.stringify(state)]);
+ assert.equal((await db.query('SELECT 1 FROM player_character_condition WHERE character_id=$1',[c.id])).rowCount,0);
+ const command={kind:'action',requestId:randomUUID(),action:'finish',expectedRevision:2};
+ const results=await Promise.all([request('POST',route,owner,command),request('POST',route,owner,command)]);
+ assert.deepEqual(results[0],results[1]);assert.equal(results[0].status,200,JSON.stringify(results[0].body));
+ assert.deepEqual(results[0].body?.condition,initialCondition);
+ const stored=(await db.query('SELECT * FROM player_character_condition WHERE character_id=$1',[c.id])).rows[0];
+ assert.equal(stored.revision,'0');
+ assert.deepEqual([stored.stamina_units,stored.composure_units,stored.fatigue_units,stored.stress_units],Object.values(initialCondition).map(value=>value*CONDITION_UNITS_PER_POINT));
+ assert.deepEqual((await request('GET',route)).body?.condition,initialCondition);
+ assert.equal((await request('GET',route,stranger)).status,404);
+ assert.equal((await db.query('SELECT 1 FROM player_character_condition WHERE character_id=$1',[c.id])).rowCount,1);
 });
 
 test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial completion',async()=>{
