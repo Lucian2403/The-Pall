@@ -61,6 +61,18 @@ Both Fatigue and Stress range from 0 to 100. Higher values are detrimental.
 
 Fatigue primarily impairs physical performance; Stress primarily impairs mental performance. Both negatively influence derived Focus. Exact penalties, accumulation rates and recovery rates remain separate design decisions. Severity labels do not introduce automatic incapacitation or damage. No runtime changes authorized.
 
+## Fatigue and Stress accumulation — approved initial tuning (2026-12-01)
+
+For continuous qualifying exertion, accumulate the corresponding harmful condition according to the current reserve:
+
+| Stamina or Composure | Fatigue or Stress per minute |
+| --- | ---: |
+| 21–100 | 0 |
+| 1–20 | 2 |
+| 0 | 5 |
+
+Apply elapsed-time accounting only to actual qualifying exertion in each reserve band, not idle time or breaks. Immediate interaction-based Stamina/Composure costs also trigger immediate Fatigue/Stress accumulation when the relevant threshold is reached or crossed or the character continues exertion at depleted reserves. Apply these costs upon committing the action, not per minute of waiting. Do not count the same exertion twice. Combat retains its action-based accumulation model. Exact immediate-action increments and rounding remain pending approval; no numerical combat tuning is inferred from the continuous rates.
+
 ## Focus
 
 Focus is **derived, not spent**.
