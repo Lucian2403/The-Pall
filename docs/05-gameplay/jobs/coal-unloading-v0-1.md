@@ -190,3 +190,11 @@ These are initial playtest settings, not final economic balance. Preserve fixed 
 Modifier composition, incident costs, final wage balance, objective thresholds, severity boundaries and XP formulas; exact incident branches and follow-up content; cancellation details within the agreed universal rules; final E2E walkthrough and assets. All prior illustrative minutes, weights, wages, Stamina costs and XP values remain provisional.
 
 See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../01-player/skills-progression.md).
+
+## Approved Job Board advertisement example (2026-12-01)
+
+**Coal Unloading — Depot / Foreman**
+
+> Labourer wanted to unload sacks of coal and carry them to the bunker. Handcart provided.
+
+Use for compatible handcart offers. Other equipment and employer demands require compatible handcrafted variants, following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). Do not promise unavailable equipment or disclose hidden incidents.
