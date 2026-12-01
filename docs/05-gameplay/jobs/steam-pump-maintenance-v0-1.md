@@ -78,3 +78,11 @@ Stubborn Valve example: loosen carefully or request assistance as guaranteed saf
 ## Remaining design
 
 Complete qualitative resolution outcomes; defer incident numerical costs and probabilities; confirm workload and tool efficiency tuning, exact skill modifiers and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and detailed Fatigue balancing remain deferred. No implementation or additional systems approved.
+
+## Approved Job Board advertisement example (2026-12-01)
+
+**Steam Pump Maintenance — Mechanical Yard / Maintenance Foreman**
+
+> Assistance required with a steam pump losing pressure. Check the fittings and repair the leak. Tools provided.
+
+Use for compatible offers where the leak is known to the employer. Other reported faults require compatible handcrafted variants; hidden diagnoses remain for inspection. Follow the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
