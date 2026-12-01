@@ -17,6 +17,10 @@ This section supersedes the old milestone status for current work; historical se
 
 Do not expand the activity engine with speculative job features while stabilising it. No new job code, schema or gameplay rules are introduced by the design documentation. No release dates or balancing values are inferred.
 
+## Current milestone — 2026-12-01
+
+The earlier roadmap above is historical. The owner approved the architecture in principle after reviewing Coal Unloading, Steam Pump Maintenance and Checking Delivery Records. [J1.0 technical plan](docs/character-condition.md) and [canonical condition rules](../docs/01-player/character-condition-and-recovery.md) are approved. J1.1 persistence and migration is authorized as a separate reviewable PR; no production migration or J1.2 until review. J2 productive-work extension and J3–J7 employment implementation remain separately gated. Existing Job Board diversity and content requirements remain unresolved.
+
 ## Simple sequence
 
 1. Install **Node.js 24 LTS** (official: https://nodejs.org/en/download) and have Docker Desktop running. Open a NEW terminal and check `node --version`, `npm --version`, `docker compose version`.

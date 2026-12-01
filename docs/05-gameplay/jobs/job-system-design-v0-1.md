@@ -2,6 +2,8 @@
 
 **Owner direction recorded 2026-11-29. Status: approved design baseline; detailed mechanics, balance and identified conflicts remain open.** The owner's instruction is to document this design, not to implement it. The original submission described the rules as proposed except those previously agreed; recording the baseline does not imply approval of any additional inference, example, exception or technical proposal below.
 
+**Supersession note (2026-12-01):** the [Universal Job Framework](universal-job-framework-v0-1.md), revised [Jobs and Time](jobs-and-time.md) and [canonical condition rules](../../01-player/character-condition-and-recovery.md) govern later approved employment timing and condition decisions. This document preserves the original baseline and historical review; its two-family gate and pending condition questions are superseded by the three-family architecture review and approved J1 plan. No job implementation authorized.
+
 ## Purpose
 
 Establish the universal rules of employment before designing individual professions and implementing the framework. This document concerns ordinary employment in Free Play. Scripted onboarding remains governed by its approved scripts and one-time grants. Future player-owned industry and player-posted contracts retain their separate provisional design; their relationship to ordinary employment must not be inferred.

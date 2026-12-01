@@ -1,0 +1,124 @@
+# Universal Job Framework v0.1
+
+**Status (2026-12-01):** Part 1 — Job Definition approved by owner. Generator (apart from the approved board availability rule), lifecycle transition details, interaction contracts, outcome resolution and technical architecture remain pending review. Design only; no runtime implementation authorized.
+
+## 1. Job definition — approved
+
+Separate the shared employment framework from the handcrafted, profession-specific job definition. A definition supplies content and parameters; the framework executes common rules. Ordinary employment only; preserve scripted onboarding and separate future player-owned industry scope.
+
+| Parameter | Purpose |
+| --- | --- |
+| Identity | Name, workplace, employer |
+| Descriptions | Approved Job Board text variants |
+| Difficulty | Novice, Skilled, Advanced, Expert |
+| Requirements | Skills, attributes, equipment where applicable |
+| Workload | Amount of work and base productive duration |
+| Initial condition | State of the object or task |
+| Equipment | Available or required tools |
+| Employer demand | Standard, urgent, careful, or other authored requirements |
+| Resources | Stamina, Composure, materials, etc., when applicable |
+| Working approaches | Available methods of performing the work |
+| Interactions | Inspection, preparation and contextual decisions |
+| Incidents | Compatible ordinary and dark incidents |
+| Objectives | Primary and bonus requirements |
+| Character influence | Relevant skills, attributes and conditions |
+| Rewards | Wages and applicable skill progression |
+| Consequences | Time, resources, performance, character condition |
+
+Mandatory: identity and description, difficulty, workload, duration, primary objective. Contextual: resource consumption and working approaches. Optional where appropriate: equipment, bonus objective, initial condition variations, attribute requirements, incident catalogue. Other parameters describe applicable authored content and inherited rules; this is a conceptual definition, not a finalized storage/API schema. A profession need not vary all four procedural circumstances used by the reference jobs. Optional content must not bypass common employment rules.
+
+### Reference jobs
+
+| Parameter | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- | --- |
+| Major skill | Industry | Mechanics | Commerce |
+| Specialization | Hauling | Pressure Systems | Contracts |
+| Relevant attribute | STR | INT | INT |
+| Workload | Coal shipment | Repair work | Paperwork |
+| Initial condition example | Damaged sacks | Pressure leak | Missing entries |
+| Equipment example | Handcart | Toolkit | Ledger |
+| Primary resource | Stamina | Stamina | Composure |
+| Overexertion | Fatigue | Fatigue | Stress |
+| Primary objective | Unload coal | Restore pump | Verify records |
+| Failure example | Cargo loss | Unrepaired pump | Incorrect records |
+
+These examples describe the approved conceptual foundations, not exact costs, skill thresholds, severity boundaries or finalized outcomes. See [Coal Unloading](coal-unloading-v0-1.md), [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md) and [Checking Delivery Records](checking-delivery-records-v0-1.md).
+
+### Definition versus contract
+
+A job definition describes the authored range of valid circumstances, content, rules and applicable outcomes. A generated contract is an individual opportunity with specific circumstances, objective terms, notice and wage. Example: a Coal Unloading offer may select medium workload, handcart, urgent demand and intact cargo. Preserve generated terms through acceptance and reloads; subsequent preparation and character decisions may modify projected costs and actual outcomes without rerolling the original circumstances. Follow the [locked advertisement writing standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
+
+### Framework responsibility
+
+Time and work progression, resource consumption and eligible recovery, breaks, offline progression, skill checks, incident selection/cooldowns, performance evaluation, reward settlement, cancellation and abandonment are shared. Do not create copies of these engines for each profession. Definitions provide relevant content, compatible conditions, choices and effects. No new gameplay system or dedicated minigame approved. Extend only for demonstrated requirements after owner review.
+
+The existing Universal Activity Engine is the implementation foundation, not an already complete job framework. Refer to the [general job design baseline](job-system-design-v0-1.md) and [revised employment timing rules](jobs-and-time.md). The newer timing rule distinguishes elapsed world time and productive work progress; blocking decisions and breaks suspend the latter.
+
+## 2. Procedural Job Generator — approved board availability rule (2026-12-01)
+
+The ordinary Job Board should maintain six personal job offers in total, not six per profession. Across those six offers, represent four to six different skills/specializations; avoid concentrating offers in one Major Skill (the owner explicitly rejects a board with five jobs all belonging to Industry). The earlier proposal of three offers per job family is superseded. Completed offers are replaced with valid new offers while preserving board diversity; browser refresh does not reroll the board. This is a simultaneous-offer limit, not an employment cap.
+
+The exact diversity-counting rule (Major Skills versus primary Major Skill/specialization combinations), maximum per Major Skill, and handling of insufficient eligible job families remain to be approved. The three current reference families alone cannot meet the minimum of four distinct primary skill/specialization combinations. Owner direction: reserve placeholders for additional job families covering distinct skills/specializations (at least one additional distinct combination, with further families to be defined in the near future). Placeholders are planning entries only, not playable jobs or approved profession identities, and do not count as valid live offers. Additional authored job coverage is required before the full six-offer board can satisfy the target; do not silently violate the rule. Exact replacement eligibility and timing remain open.
+
+### Provisional owner-approved replacement rules (2026-12-01)
+
+| Player action | Job Board behavior |
+| --- | --- |
+| Complete a job | Generate a new offer |
+| Fail a job | Generate a new offer |
+| Abandon work | Generate a new offer |
+| Cancel before starting | Return the original offer unchanged |
+| Refresh browser | No change |
+
+Maintain the six-offer and skill-diversity requirements when replacing offers. Abandonment already forfeits wages and consumed resources/time; no additional reroll penalty is approved. Owner accepted these rules for now, subject to playtesting and later revision. Exact transition timing and treatment of accepted offers in the board count remain open.
+
+## 3. Lifecycle — approved job acceptance (2026-12-01)
+
+- Only one accepted job per character at a time.
+- Acceptance reserves the generated contract and its original terms.
+- Before starting, the character can travel, eat, rest and prepare. Acceptance must not occupy a timed activity slot in a way that prevents reporting to work.
+- No contractual countdown begins until work starts.
+- Cancellation before starting remains free and returns the original offer unchanged under the provisional replacement rules.
+- Successful acceptance triggers a notification, a Journal entry and a small active job task on the Character page. Use existing presentation and Journal conventions; do not introduce a separate quest or task progression system. Exact wording, layout, task status transitions and notification deduplication are for later design/architecture review.
+
+The remaining lifecycle transitions and the treatment of accepted offers in the six-offer count remain open. No runtime implementation authorized.
+
+### Approved reporting principle (2026-12-01)
+
+Arrival at the workplace does not automatically start work. Report to the employer, inspect the task, select applicable equipment and working approach, then explicitly confirm Start Work. Only then begin the productive work timer and workload resource consumption. Preserve the accepted contract and free pre-start cancellation. The acceptance notification, first-person Journal entry and Character page task follow the approved presentation conventions; the Coal Unloading example illustrates these, without requiring identical text across contracts. The following universal reporting sequence is owner-approved:
+
+1. Arrive at workplace.
+2. Speak to employer.
+3. Inspect the task.
+4. Select equipment, if applicable.
+5. Select working approach, where applicable.
+6. Review duration, costs and objectives.
+7. Explicitly confirm Start Work.
+
+Keep repeatable employer dialogue brief. Inspection and preparation must have a meaningful purpose; skip irrelevant equipment selection rather than require empty clicks. Profession-specific dialogue, visual presentation and Character page task transitions remain subject to review.
+
+### Approved active work states (2026-12-01)
+
+| State | Productive work progress | Work resource consumption |
+| --- | --- | --- |
+| Working | Continues | Yes, where applicable |
+| Awaiting decision | Paused | No |
+| Resolving incident | Paused | Depends on committed action |
+| Taking a break | Paused | No |
+| Completed | Finished | No further work consumption |
+| Abandoned | Terminated | No further work consumption |
+
+World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md) according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact technical scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
+
+### Approved incident timing
+
+Mandatory incidents appear within the first two minutes of actual productive work and before productive work finishes, including shortened jobs. Voluntary breaks pause incident scheduling; blocking decisions suspend productive progress. Incident resolution does not advance unrelated base workload. Once all mandatory decisions are resolved, remaining active work may finish offline without further mandatory interruptions. World time and deadlines continue. Preserve the reference families' existing incident selection, cooldown and recovery rules. Exact technical scheduling is an architecture question, not a new gameplay approval.
+
+## Remaining design parts
+
+2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
+3. Lifecycle and state transitions.
+4. Reusable interaction definitions.
+5. Outcome resolution.
+
+Architecture review and staged development prompt follow these approvals. Existing initial Coal tuning remains intact; exact incident costs, numerical balance, other family workload/equipment values, progression, wage scale, detailed outcome branches, and unresolved lifecycle/generator questions are not settled here.

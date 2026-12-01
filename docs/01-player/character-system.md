@@ -33,6 +33,10 @@ Injuries can lower the effective Health Ceiling. Example: a character with base 
 - **Composure:** spendable mental reserve.
 - **Stress:** harmful state created by mental overload, danger and acting at low or zero Composure.
 
+## Free Play condition and recovery
+
+The owner-approved ranges, initialization, recovery, exertion and penalties are defined once in [Shared Character Condition and Recovery — J1](character-condition-and-recovery.md). Tutorial combat and clinic retain their existing rules. Focus remains governed by the separate design below.
+
 ## Focus
 
 Focus is **derived, not spent**.
@@ -40,6 +44,8 @@ Focus is **derived, not spent**.
 It is influenced by Composure, Stress, Fatigue, pain, injuries, Hunger, Thirst, medicine and other conditions.
 
 Low Focus harms precision actions such as shooting, surgery, research, lock work and delicate crafting.
+
+**Approved employment applicability (2026-12-01):** Focus influences success probability only for relevant skill-dependent precision actions and decisions, such as fault diagnosis, precise repair and document verification. It does not affect routine hauling, guaranteed solutions, overall work duration, resource consumption or incident generation directly. Fatigue and Stress influence Focus under the existing derived-statistic design; do not apply the same condition again to the same precision outcome. No new job subsystem. Exact Focus range, formula and numerical modifiers remain open; defer implementation of Focus until its design is approved.
 
 ## Hunger and Thirst
 

@@ -52,20 +52,39 @@ Valid shapes include:
 
 Exact values remain balance data rather than hard-coded rules.
 
-## Food variety
+## Food variety — v0.1 owner direction (2026-11-30)
 
-A simple rule based only on consecutive identical meals is easy to exploit.
+Track recent consumption per character and individual recipe, not merely consecutive meals or broad ingredient families. The same recipe purchased at the Inn or cooked at home counts as the same meal. Diminishing returns apply to recovery benefits, not Hunger restoration or Fullness.
 
-Instead, the game remembers a recent meal window. Repeating the same food or food family within that window progressively reduces its recovery benefit.
+The owner's revised tuning values replace the previous placeholders:
 
-Initial tuning placeholders:
+| Consumption of the same recipe since reset | Recovery effectiveness |
+| --- | ---: |
+| First | 100% |
+| Second | 100% |
+| Third | 85% |
+| Fourth | 70% |
+| Fifth and subsequent | 45% |
 
-- first occurrence: 100%;
-- second: 85%;
-- third: 65%;
-- fourth and later: 45%.
+## Food tiers and recipe reset — approved design (2026-11-30)
 
-The exact window size and whether memory applies by recipe or food family remain tunable.
+Three food tiers: I (basic provisions), II (proper meals), III (special meals). Tiers describe food category and intended value, not necessarily effect duration. Recipe assignments remain to be designed. Quality variants and Inn/home-cooked versions of the same recipe share its identity for diminishing returns.
+
+A qualifying meal is a distinct other recipe of equal or higher tier, successfully consumed since the last consumption of the target recipe. Repeated portions of one other recipe count only once. Lower-tier food does not qualify. Apply the following to the target recipe's NEXT consumption state:
+
+| Distinct qualifying recipes | Effect |
+| --- | --- |
+| 0–1 | No improvement |
+| 2 | Restore to at least the third-consumption state (85%); never worsen an already better state |
+| 3 | Full reset to the first-consumption state (100%) |
+
+Alternatively, eight real-world hours without consuming the target recipe fully resets it, including offline time. A full reset restores both initial 100% consumptions. After consuming the target recipe again, begin a new distinct-meal count for that recipe; further consumption advances the effectiveness ladder normally. Existing Fullness restrictions apply. The timing and thresholds are configurable balance defaults, subject to playtesting. The reset affects future consumption, not an already active bonus.
+
+Food recovery bonuses do not stack. A newly consumed meal replaces the previous recovery bonus, with a warning if weaker. Effectiveness scales only the additional recovery bonus: effective multiplier = 1 + (original multiplier − 1) × effectiveness (as a fraction). Hunger restoration, Fullness and effect duration are unaffected. Penalties never reduce natural recovery below its unbuffed rate. Food remains a consumable purchased for coins or cooked from ingredients with a time cost.
+
+## Condition recovery — canonical J1 rules
+
+The approved base recovery durations, independent physical/mental eligibility, city travel, offline accounting and stoppable gradual Bed Rest are defined in [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md). This supersedes the earlier passive +2/minute and bed +10/minute placeholders, travel suspension and unresolved base recovery rates. Cooking eligibility depends on its eventual activity definition. Food accelerates only eligible resource-specific recovery, never reduces work consumption or automatically accelerates Fatigue/Stress recovery; its effect duration elapses in real time. Food multiplier balancing and food gameplay are deferred beyond J1. Preserve the existing approved recipe/variety design above, without implementing it now. Prices, durations and multipliers require later economy review.
 
 ## City versus expedition survival
 

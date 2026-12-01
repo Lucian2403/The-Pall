@@ -1,6 +1,6 @@
 # Jobs and Time System
 
-**Current employment baseline:** see [Job System Design v0.1](job-system-design-v0-1.md) (owner direction, 2026-11-29). This document retains earlier time/interaction guidance, travel examples and illustrative profession examples. Where employment guidance conflicts with v0.1, see its reconciliation and open-question register; do not implement conflicting examples as rules. The two job families must be approved before any job framework work.
+**Current employment baseline:** see [Job System Design v0.1](job-system-design-v0-1.md) (owner direction, 2026-11-29). This document retains earlier time/interaction guidance, travel examples and illustrative profession examples. Where employment guidance conflicts with v0.1, see its reconciliation and open-question register; do not implement conflicting examples as rules. The three reference families and [Universal Job Framework](universal-job-framework-v0-1.md) inform the approved-in-principle architecture; Job Framework work remains separately gated. J1.1 condition persistence is the current authorized increment.
 
 ## Core rule
 
@@ -157,9 +157,7 @@ Jobs themselves do not need a separate universal Job XP system unless a later pr
 
 ## Continuous world time during interaction
 
-Timers do not pause when an encounter, incident, dialogue, puzzle or job interaction appears.
-
-The timer represents elapsed world time, not a UI countdown that freezes while the player thinks.
+World time never pauses when an encounter, incident, dialogue, puzzle or job interaction appears. Actual employment work progress is a separate measure and pauses during breaks and unresolved blocking interactions. Travel examples below retain their earlier scope pending expedition design.
 
 ### Travel example
 
@@ -175,23 +173,17 @@ Therefore, 3 minutes is a base travel duration, not a guaranteed completion time
 
 The actual journey may take 3 minutes, 5 minutes, or longer depending on encounters and player decisions.
 
-### Job example
+### Employment timing — approved revision (2026-11-30)
 
-A construction shift has a base duration of 20 minutes.
+This owner-approved revision supersedes the earlier continuous job-progress timer guidance, including the timer wording in section 5 of [Job System Design v0.1](job-system-design-v0-1.md). It does not revise travel or other activity families by implication.
 
-An incident appears during the shift. The job timer keeps running while the player handles it.
+Distinguish elapsed world time, actual work progress and character recovery. World time, contractual deadlines and food-effect durations always continue. Workload progress advances only during actual work; it is suspended while a blocking incident awaits a decision or the player takes a break. Physical incident resolution consumes time and resources without crediting unrelated base workload. Remaining work resumes from its saved progress, not from elapsed time. Completion requires the workload and mandatory decisions to be resolved.
 
-If the nominal 20 minutes expires while an unresolved interaction is still open, the job does not magically complete through the incident. Completion waits for resolution, then applies the outcome.
+Provide a reusable **Take a Break / Resume Work** action. During eligible inactivity (including awaiting a non-exertional incident decision and voluntary breaks), allow passive recovery according to [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md). Do not accrue work costs or work-related training during inactivity. Exertion suspends the corresponding physical or mental recovery pair. Bed Rest remains separate. The player trades recovery for longer elapsed completion time and possible missed contractual objectives; no arbitrary penalty simply for taking a break.
 
-Waiting longer at a prompt does not improve rewards or progress. It only consumes real time.
+Example: a three-minute workload, interrupted after one minute for a five-minute break, needs two more minutes of work and finishes after eight elapsed minutes, excluding any extra resolution time. Recovery during the break follows the canonical condition rules; food balancing is deferred.
 
-### Design rule
-
-Interactive events are part of elapsed time, not pauses between chunks of elapsed time.
-
-This keeps the game moving and avoids the artificial feeling of:
-timer → pause → interaction → resume timer.
-
+Online and offline states follow the same rules. Unresolved blocking prompts and voluntary breaks do not auto-resume productive work simply because the browser is closed. Active work can continue offline subject to mandatory interactions. The early mandatory interaction rule remains; exact scheduling around voluntary breaks, transition constraints, UI and persistence are framework-design questions. Base recovery and zero-reserve principles are approved in the canonical condition specification; job-specific costs and consequences remain separate design questions. No runtime changes authorized.
 
 ## Early interaction window
 
@@ -211,7 +203,7 @@ For a 3–5 minute route:
 
 For a 20-minute construction shift:
 - preparation and any required incident/interactivity happen within roughly the first 2 minutes;
-- after those interactions are resolved, the remaining work time can safely run in the background;
+- after those interactions are resolved and work is active, the remaining productive work can safely run in the background; voluntary breaks and blocking decisions suspend work;
 - the player can leave the screen or close the browser without worrying that a mandatory prompt will appear later.
 
 Late random events may exist only if they resolve automatically and do not punish the player for being absent. They must not require babysitting.
@@ -221,3 +213,19 @@ Late random events may exist only if they resolve automatically and do not punis
 The player engages first, then commits time.
 
 Longer durations represent the character continuing the work, not the player being required to stare at the countdown.
+
+## Job Framework v0.1 — approved clarification (2026-11-30)
+
+Dedicated minigames are excluded from v0.1. Use contextual, skill-dependent RPG decisions through reusable interaction modules; do not turn the illustrative precision/timing or puzzle examples above into bespoke or mandatory minigames. Ordinary work may finish uneventfully. Dark narrative incidents are rare, character-specific, subject to cooldowns/unique-discovery restrictions and reusable across compatible professions; no unimplemented follow-up is offered. See [Coal Unloading — Procedural Job Family v0.1](coal-unloading-v0-1.md) for the approved reference-family rules and outstanding design decisions. This is a design clarification, not implementation approval.
+
+## Approved Job Board advertisement writing standard (2026-12-01)
+
+**OWNER APPROVED AND LOCKED (2026-12-01):** All ordinary job families must have concise in-world employment notices, written in simple, everyday, historically plausible occupational language rather than marketing copy or stylized NPC speech. Use the simplest familiar word that accurately describes the work. Prefer 'Need someone', 'wanted', 'fix', 'blocked', 'mistakes' and concrete instructions where appropriate; avoid needless formality such as 'assistance required', 'appointed time' and 'obstructed valve'. Use the [game-wide dialogue and interaction writing standard](../interactions/dialogue-style-guide.md) for literal language, concrete duties, period vocabulary and restraint. The [historical occupations glossary](https://www.worldthroughthelens.com/family-history/old-occupations.php) is an owner-approved supplementary reference for occupational vocabulary and duties, not a source of verbatim historical advertisements or automatic setting canon.
+
+- State what work is required; mention employer-provided equipment, genuine urgency or special requirements where relevant.
+- Keep familiar job titles and short, readable notices. No mandatory word count, joke quota, invented employer backstory, fake period slang, metaphors, personification or modern recruitment language.
+- Use handcrafted, reviewed variants with compatible contract-dependent phrases. Generate the notice from the actual offer's facts and employer-visible information; do not reveal hidden initial faults, upcoming ordinary/dark incidents or unsupported circumstances. Do not reroll wording on refresh or after acceptance. No runtime AI generation.
+- Keep mechanical contract information (workload, wages, expected costs, risks, objectives and other relevant details) separately accessible; the notice must not substitute for informed acceptance.
+- The nine owner-approved reference variants (three per job) are locked in the three reference job documents and supersede earlier, more formal versions. These are circumstance-specific examples, not universal text for every offer. New job descriptions follow the same editorial standard and remain subject to owner review.
+
+This is a content and generation requirement, not a new gameplay system or runtime implementation authorization.
