@@ -221,6 +221,101 @@ before(async()=>{
 });
 after(async()=>{await app.close();await db.end();});
 
+test('J1.1 migration validates legacy saves, rolls back schema/effects, and is idempotent',async()=>{
+ const sql=readFileSync(resolve(root,'db/migrations/0029_character_condition.sql'),'utf8');
+ const dbClient=await db.connect();
+ const ids:string[]=[];
+ async function legacy(origin:string,condition?:Record<string,unknown>,phase='COMPLETE'){
+  const id=randomUUID();ids.push(id);
+  await dbClient.query(
+   `INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status)
+    VALUES($1,$2,'Condition fixture',$3,'Male',$4,'{}','[]','Clinic',8,$5)`,
+   [id,owner,'condition-'+id,origin,phase==='COMPLETE'?'COMPLETED':'IN_PROGRESS']);
+  await dbClient.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',
+   [id,JSON.stringify({phase,homeId:'starter-rented-room',origin,revision:3,condition})]);
+  return id;
+ }
+ async function stored(id:string){
+  return (await dbClient.query('SELECT * FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
+ }
+ try{
+  await dbClient.query('BEGIN');
+  // Rehearse from pre-0029 state inside this disposable transaction.
+  await dbClient.query('DROP TABLE player_character_condition');
+  const fractional=await legacy('Millhand',{stamina:37.125,composure:64.0000004,fatigue:28.5,stress:16.25});
+  const due=await legacy('Bellrunner',{stamina:5,composure:6,fatigue:7,stress:8});
+  const running=await legacy('Stitcher',{stamina:12.25,composure:19.5,fatigue:8,stress:7});
+  const travelling=await legacy('Millhand');
+  const incomplete=await legacy('Bellrunner',{stamina:3},'SPEECH');
+  const invalid=await legacy('Stitcher',{stamina:'bad'});
+  const invalidPair=await legacy('Millhand',{stamina:20});
+  await dbClient.query("UPDATE player_character_tutorial_home SET state=jsonb_set(state,'{homeId}','\"wrong-room\"') WHERE character_id=$1",[invalidPair]);
+  const oldRun=randomUUID(),futureRun=randomUUID();
+  await dbClient.query(`INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at)
+    VALUES($1,$2,'home.rest',NOW()-INTERVAL '40 seconds',NOW()-INTERVAL '10 seconds'),
+          ($3,$4,'home.rest',NOW(),NOW()+INTERVAL '30 seconds')`,[due,oldRun,running,futureRun]);
+  await dbClient.query(`INSERT INTO player_character_city_travel(character_id,current_location_id,destination_id,started_at,arrives_at)
+    VALUES($1,'starter-rented-room','job-board',NOW(),NOW()+INTERVAL '60 seconds')`,[travelling]);
+  const beforeHome=(await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[fractional])).rows[0].state;
+  const beforeTravel=(await dbClient.query('SELECT * FROM player_character_city_travel WHERE character_id=$1',[travelling])).rows[0];
+  const beforeRunning=(await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0];
+  await dbClient.query('SAVEPOINT before_invalid_pair');
+  await assert.rejects(migrateCharacterCondition(dbClient,sql),/Invalid completed Home\/condition pairs/);
+  await dbClient.query('ROLLBACK TO SAVEPOINT before_invalid_pair');
+  assert.equal((await dbClient.query("SELECT to_regclass('player_character_condition') AS table_name")).rows[0].table_name,null);
+  await dbClient.query("UPDATE player_character_tutorial_home SET state=jsonb_set(state,'{homeId}','\"starter-rented-room\"') WHERE character_id=$1",[invalidPair]);
+  await dbClient.query('SAVEPOINT before_invalid_value');
+  await assert.rejects(migrateCharacterCondition(dbClient,sql),/Invalid condition/);
+  await dbClient.query('ROLLBACK TO SAVEPOINT before_invalid_value');
+  assert.equal((await dbClient.query("SELECT to_regclass('player_character_condition') AS table_name")).rows[0].table_name,null);
+  assert.equal((await dbClient.query('SELECT completed_at FROM player_character_activity WHERE character_id=$1',[due])).rows[0].completed_at,null);
+  await dbClient.query("UPDATE player_character_tutorial_home SET state=jsonb_set(state,'{condition,stamina}','20') WHERE character_id=$1",[invalid]);
+  const notices:string[]=[];
+  const onNotice=(notice:{message?:string})=>{if(notice.message)notices.push(notice.message);};
+  dbClient.on('notice',onNotice);
+  let report;
+  try{report=await migrateCharacterCondition(dbClient,sql);}finally{dbClient.removeListener('notice',onNotice);}
+  assert.equal(report.initialized,6);assert.equal(report.settled,1);
+  assert.ok(notices.some(message=>message.includes('Condition precision')&&message.includes(fractional)));
+  assert.ok(notices.some(message=>message.includes('Condition fallback')&&message.includes(travelling)));
+  const value=await stored(fractional);
+  assert.equal(value.stamina_units,37.125*CONDITION_UNITS_PER_POINT);
+  assert.equal(value.composure_units,64*CONDITION_UNITS_PER_POINT);
+  assert.equal(value.fatigue_units,28.5*CONDITION_UNITS_PER_POINT);
+  assert.equal(value.stress_units,16.25*CONDITION_UNITS_PER_POINT);
+  assert.equal(value.reconciled_at.toISOString(),report.cutover);
+  assert.equal(value.revision,'0');
+  assert.equal(await stored(incomplete),undefined);
+  assert.equal((await stored(travelling)).stamina_units,90*CONDITION_UNITS_PER_POINT);
+  assert.equal((await stored(travelling)).composure_units,80*CONDITION_UNITS_PER_POINT);
+  assert.equal((await stored(running)).stamina_units,12.25*CONDITION_UNITS_PER_POINT);
+  assert.deepEqual((await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0],beforeRunning);
+  assert.deepEqual((await dbClient.query('SELECT * FROM player_character_city_travel WHERE character_id=$1',[travelling])).rows[0],beforeTravel);
+  const finished=await stored(due);
+  assert.equal(finished.stamina_units,MAX_CONDITION_UNITS);assert.equal(finished.composure_units,MAX_CONDITION_UNITS);
+  assert.equal(finished.fatigue_units,0);assert.equal(finished.stress_units,0);assert.equal(finished.revision,'1');
+  assert.ok((await dbClient.query('SELECT completed_at FROM player_character_activity WHERE character_id=$1',[due])).rows[0].completed_at);
+  assert.equal((await dbClient.query('SELECT event_id FROM player_character_notifications WHERE character_id=$1',[due])).rows[0].event_id,'activity.completed:'+oldRun);
+  assert.deepEqual((await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[fractional])).rows[0].state,beforeHome);
+  await dbClient.query('UPDATE player_character_condition SET stamina_units=1234567,revision=revision+1 WHERE character_id=$1',[fractional]);
+  const changed=await stored(fractional);
+  const replay=await migrateCharacterCondition(dbClient,sql);
+  assert.equal(replay.initialized,0);assert.equal(replay.settled,0);
+  assert.deepEqual(await stored(fractional),changed);assert.deepEqual(await stored(due),finished);
+  assert.equal((await dbClient.query('SELECT event_id FROM player_character_notifications WHERE character_id=$1',[due])).rowCount,1);
+  await dbClient.query('SAVEPOINT bounds');
+  await assert.rejects(dbClient.query('UPDATE player_character_condition SET stamina_units=-1 WHERE character_id=$1',[fractional]),/check constraint/);
+  await dbClient.query('ROLLBACK TO SAVEPOINT bounds');
+  await dbClient.query('ROLLBACK');
+  // The original empty schema survives; every fixture/effect is rolled back.
+  assert.equal((await dbClient.query('SELECT 1 FROM player_character_condition WHERE character_id=ANY($1::uuid[])',[ids])).rowCount,0);
+  assert.equal((await dbClient.query('SELECT 1 FROM player_characters WHERE id=ANY($1::uuid[])',[ids])).rowCount,0);
+ }finally{
+  await dbClient.query('ROLLBACK');
+  dbClient.release();
+ }
+});
+
 test('Bellrunner Stage 1 acceptance is owned, persistent, atomic, and awards no equipment or wages',async()=>{
  const id=randomUUID(),name='Bellrunner '+id.slice(0,8);
  await db.query(
@@ -1502,6 +1597,7 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
  const started=await request('POST',route,owner,{kind:'start',requestId:randomUUID()});
  assert.equal(started.status,200,JSON.stringify(started.body));
  assert.equal(started.body!.phase,'HOME');
+ assert.equal((await db.query('SELECT 1 FROM player_character_condition WHERE character_id=$1',[c.id])).rowCount,0);
  assert.deepEqual(started.body!.condition,
    {stamina:12,composure:7,fatigue:94,stress:68},
    'Real clinic discharge, not a fabricated reset, starts home resources');
@@ -1588,6 +1684,8 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
  assert.equal((await request('GET',route)).body?.revision,6,'Completion is applied once');
  const recovered=(await db.query('SELECT * FROM player_character_condition WHERE character_id=$1',[c.id])).rows[0];
  assert.equal(recovered.stamina_units,MAX_CONDITION_UNITS);assert.equal(recovered.revision,'1');
+ const historical=(await db.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[c.id])).rows[0].state;
+ assert.deepEqual(historical.condition,{stamina:100,composure:100,fatigue:0,stress:0},'Home remains a historical snapshot');
  const status=await request('GET',freePlay+'/activity');
  assert.equal(status.body?.notifications.unread,1);
  assert.equal(status.body?.notifications.items[0].id,'activity.completed:'+restCommand.requestId);
@@ -3323,7 +3421,8 @@ test('Deletion clears completed character records across Millhand, Bellrunner an
   await db.query(
    'INSERT INTO player_character_clinic(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,'{}']);
   await db.query(
-   'INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,'{}']);
+   'INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:entry.origin,revision:0})]);
+  await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[id]);
   await db.query(
    'INSERT INTO player_character_journal(character_id,task_instance_id,task_id,stage,title,paragraphs,content_version) VALUES($1,$2,$3,8,$4,$5::jsonb,1)',
    [id,'tutorial:stage:8','shared.rented-home','Rented Home',JSON.stringify(['Done'])]);
@@ -3335,7 +3434,7 @@ test('Deletion clears completed character records across Millhand, Bellrunner an
   assert.equal(removed.body?.deleted,true);
   assert.equal((await request('GET',base+id,owner)).status,404);
   const dependentTables=[entry.combat,entry.receipts,
-   'player_character_clinic','player_character_tutorial_home','player_character_journal',
+   'player_character_clinic','player_character_tutorial_home','player_character_journal','player_character_condition',
    ...(entry.origin==='Stitcher'?[
     'player_character_stitcher_ward','player_character_stitcher_ward_receipts'
    ]:entry.origin==='Bellrunner'?[
@@ -3389,6 +3488,8 @@ test('Free Play is owner-scoped, phase-checked, idempotent and has no economic e
  }
  await db.query('UPDATE player_character_tutorial_home SET state=$2::jsonb WHERE character_id=$1',
   [c.id,save('COMPLETE')]);
+ // A completed save without the new row must fail closed, not silently read Home.
+ assert.equal((await request('GET',base+c.id+'/tutorial/home')).body?.error,'character_condition_missing');
  await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[c.id]);
  const before=(await db.query<{
   coins:string|number;major_skill_bonuses:Record<string,number>;
