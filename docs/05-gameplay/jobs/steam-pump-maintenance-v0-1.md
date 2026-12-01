@@ -83,6 +83,8 @@ Complete qualitative resolution outcomes; defer incident numerical costs and pro
 
 **Steam Pump Maintenance — Mechanical Yard / Maintenance Foreman**
 
-> Assistance required with a steam pump losing pressure. Check the fittings and repair the leak. Tools provided.
+- **Pressure leak:** One of the steam pumps is losing pressure. Need someone to find and fix the leak. Tools provided.
+- **Blocked valve:** A valve on the steam pump is blocked. Need someone to clear it.
+- **Careful servicing:** Need someone to check the steam pump and replace any worn seals.
 
-Use for compatible offers where the leak is known to the employer. Other reported faults require compatible handcrafted variants; hidden diagnoses remain for inspection. Follow the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
+All three wordings are owner-approved and locked. Select only a compatible notice with employer-known symptoms or faults and matching equipment and servicing requirements; hidden diagnoses remain for inspection. Follow the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
