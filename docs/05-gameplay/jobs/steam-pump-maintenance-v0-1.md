@@ -77,7 +77,7 @@ Stubborn Valve example: loosen carefully or request assistance as guaranteed saf
 
 ## Remaining design
 
-Complete qualitative resolution outcomes; defer incident numerical costs and probabilities; confirm workload and tool efficiency tuning, exact skill modifiers and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and detailed Fatigue balancing remain deferred. No implementation or additional systems approved.
+Complete qualitative resolution outcomes; defer incident numerical costs and probabilities; confirm workload and tool efficiency tuning, exact skill modifiers and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and job-specific condition modifiers remain deferred. Base Fatigue rules follow [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md). No implementation or additional systems approved.
 
 ## Approved Job Board advertisement example (2026-12-01)
 

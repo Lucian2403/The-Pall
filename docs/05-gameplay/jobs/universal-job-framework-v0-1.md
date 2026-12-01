@@ -108,7 +108,7 @@ Keep repeatable employer dialogue brief. Inspection and preparation must have a 
 | Completed | Finished | No further work consumption |
 | Abandoned | Terminated | No further work consumption |
 
-World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows existing Stamina/Composure and Fatigue/Stress rules according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact technical scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
+World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md) according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact technical scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
 
 ### Approved incident timing
 
