@@ -269,7 +269,10 @@ test('Job Board is one read-only Free Play preview, not an enabled travel destin
  const data=source('apps/web/src/lib/job-board-preview.ts');
  assert.ok(shell.includes('href={jobsHref}')&&city.includes('href={jobBoardHref(characterId)}'));
  assert.ok(data.includes("'/overview?view=jobs'"));
- assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('acceptPreview(selected)'));
+ assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('onAccept={()=>acceptPreview(job)}'));
+ const card=source('apps/web/src/lib/JobNoticeCard.svelte');
+ assert.ok(card.includes('class="notice-select"')&&card.includes('onclick={onAccept}'));
+ assert.ok(!board.includes('class="selection"')&&!card.includes('job.symbol'));
  assert.ok(!board.includes('fetch(')&&!data.includes('fetch('));
  assert.equal(CITY_OVERVIEW.pointsOfInterest.find(p=>p.id==='job-board')?.availability,'unavailable');
 });
