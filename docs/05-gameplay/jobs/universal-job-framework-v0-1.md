@@ -108,7 +108,11 @@ Keep repeatable employer dialogue brief. Inspection and preparation must have a 
 | Completed | Finished | No further work consumption |
 | Abandoned | Terminated | No further work consumption |
 
-World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows existing Stamina/Composure and Fatigue/Stress rules according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact incident scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
+World time and contractual deadlines continue during nonterminal states, including breaks and blocking decisions. Recovery follows existing Stamina/Composure and Fatigue/Stress rules according to actual exertion. Completed denotes a settled work session, not necessarily satisfactory performance; abandoned remains a distinct outcome. These are conceptual work states, not a finalized persistence schema. Exact technical scheduling, transitions and settlement details remain pending. No new gameplay system or implementation authorized.
+
+### Approved incident timing
+
+Mandatory incidents appear within the first two minutes of actual productive work and before productive work finishes, including shortened jobs. Voluntary breaks pause incident scheduling; blocking decisions suspend productive progress. Incident resolution does not advance unrelated base workload. Once all mandatory decisions are resolved, remaining active work may finish offline without further mandatory interruptions. World time and deadlines continue. Preserve the reference families' existing incident selection, cooldown and recovery rules. Exact technical scheduling is an architecture question, not a new gameplay approval.
 
 ## Remaining design parts
 
