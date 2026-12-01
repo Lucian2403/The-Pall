@@ -72,6 +72,17 @@ The exact diversity-counting rule (Major Skills versus primary Major Skill/speci
 
 Maintain the six-offer and skill-diversity requirements when replacing offers. Abandonment already forfeits wages and consumed resources/time; no additional reroll penalty is approved. Owner accepted these rules for now, subject to playtesting and later revision. Exact transition timing and treatment of accepted offers in the board count remain open.
 
+## 3. Lifecycle — approved job acceptance (2026-12-01)
+
+- Only one accepted job per character at a time.
+- Acceptance reserves the generated contract and its original terms.
+- Before starting, the character can travel, eat, rest and prepare. Acceptance must not occupy a timed activity slot in a way that prevents reporting to work.
+- No contractual countdown begins until work starts.
+- Cancellation before starting remains free and returns the original offer unchanged under the provisional replacement rules.
+- Successful acceptance triggers a notification, a Journal entry and a small active job task on the Character page. Use existing presentation and Journal conventions; do not introduce a separate quest or task progression system. Exact wording, layout, task status transitions and notification deduplication are for later design/architecture review.
+
+The remaining lifecycle transitions and the treatment of accepted offers in the six-offer count remain open. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
