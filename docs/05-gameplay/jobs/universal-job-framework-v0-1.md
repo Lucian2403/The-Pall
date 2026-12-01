@@ -1,0 +1,64 @@
+# Universal Job Framework v0.1
+
+**Status (2026-12-01):** Part 1 — Job Definition approved by owner. Generator, lifecycle transition details, interaction contracts, outcome resolution and technical architecture remain pending review. Design only; no runtime implementation authorized.
+
+## 1. Job definition — approved
+
+Separate the shared employment framework from the handcrafted, profession-specific job definition. A definition supplies content and parameters; the framework executes common rules. Ordinary employment only; preserve scripted onboarding and separate future player-owned industry scope.
+
+| Parameter | Purpose |
+| --- | --- |
+| Identity | Name, workplace, employer |
+| Descriptions | Approved Job Board text variants |
+| Difficulty | Novice, Skilled, Advanced, Expert |
+| Requirements | Skills, attributes, equipment where applicable |
+| Workload | Amount of work and base productive duration |
+| Initial condition | State of the object or task |
+| Equipment | Available or required tools |
+| Employer demand | Standard, urgent, careful, or other authored requirements |
+| Resources | Stamina, Composure, materials, etc., when applicable |
+| Working approaches | Available methods of performing the work |
+| Interactions | Inspection, preparation and contextual decisions |
+| Incidents | Compatible ordinary and dark incidents |
+| Objectives | Primary and bonus requirements |
+| Character influence | Relevant skills, attributes and conditions |
+| Rewards | Wages and applicable skill progression |
+| Consequences | Time, resources, performance, character condition |
+
+Mandatory: identity and description, difficulty, workload, duration, primary objective. Contextual: resource consumption and working approaches. Optional where appropriate: equipment, bonus objective, initial condition variations, attribute requirements, incident catalogue. Other parameters describe applicable authored content and inherited rules; this is a conceptual definition, not a finalized storage/API schema. A profession need not vary all four procedural circumstances used by the reference jobs. Optional content must not bypass common employment rules.
+
+### Reference jobs
+
+| Parameter | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- | --- |
+| Major skill | Industry | Mechanics | Commerce |
+| Specialization | Hauling | Pressure Systems | Contracts |
+| Relevant attribute | STR | INT | INT |
+| Workload | Coal shipment | Repair work | Paperwork |
+| Initial condition example | Damaged sacks | Pressure leak | Missing entries |
+| Equipment example | Handcart | Toolkit | Ledger |
+| Primary resource | Stamina | Stamina | Composure |
+| Overexertion | Fatigue | Fatigue | Stress |
+| Primary objective | Unload coal | Restore pump | Verify records |
+| Failure example | Cargo loss | Unrepaired pump | Incorrect records |
+
+These examples describe the approved conceptual foundations, not exact costs, skill thresholds, severity boundaries or finalized outcomes. See [Coal Unloading](coal-unloading-v0-1.md), [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md) and [Checking Delivery Records](checking-delivery-records-v0-1.md).
+
+### Definition versus contract
+
+A job definition describes the authored range of valid circumstances, content, rules and applicable outcomes. A generated contract is an individual opportunity with specific circumstances, objective terms, notice and wage. Example: a Coal Unloading offer may select medium workload, handcart, urgent demand and intact cargo. Preserve generated terms through acceptance and reloads; subsequent preparation and character decisions may modify projected costs and actual outcomes without rerolling the original circumstances. Follow the [locked advertisement writing standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
+
+### Framework responsibility
+
+Time and work progression, resource consumption and eligible recovery, breaks, offline progression, skill checks, incident selection/cooldowns, performance evaluation, reward settlement, cancellation and abandonment are shared. Do not create copies of these engines for each profession. Definitions provide relevant content, compatible conditions, choices and effects. No new gameplay system or dedicated minigame approved. Extend only for demonstrated requirements after owner review.
+
+The existing Universal Activity Engine is the implementation foundation, not an already complete job framework. Refer to the [general job design baseline](job-system-design-v0-1.md) and [revised employment timing rules](jobs-and-time.md). The newer timing rule distinguishes elapsed world time and productive work progress; blocking decisions and breaks suspend the latter.
+
+## Remaining design parts
+
+2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
+3. Lifecycle and state transitions.
+4. Reusable interaction definitions.
+5. Outcome resolution.
+
+Architecture review and staged development prompt follow these approvals. Existing initial Coal tuning remains intact; exact incident costs, numerical balance, other family workload/equipment values, progression, wage scale, detailed outcome branches, and unresolved lifecycle/generator questions are not settled here.
