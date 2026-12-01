@@ -37,6 +37,16 @@ Injuries can lower the effective Health Ceiling. Example: a character with base 
 
 Maximum Stamina and maximum Composure are each 100. These are fixed resource ceilings, not pools that automatically increase with attributes or skill progression. Progression can improve efficiency through the existing character, skill, equipment and preparation rules. Exact initial current values, Fatigue and Stress bounds, depletion, recovery and migration of existing character saves are separate design decisions; this approval does not reset existing characters or authorize runtime changes.
 
+## Overexertion thresholds — approved (2026-12-01)
+
+| Corresponding reserve | Consequence during qualifying exertion |
+| --- | --- |
+| 21–100 | Normal exertion |
+| 1–20 | Gradual accumulation of Fatigue (physical) or Stress (mental) |
+| 0 | Accelerated accumulation during continued exertion |
+
+The action crossing the threshold of 20 can trigger accumulation. Low or zero reserves alone do not generate Fatigue or Stress while idle. Ordinary employment and eligible basic survival actions remain possible at zero reserve through overexertion; zero does not automatically cause injury, job failure or a universal action lock. Existing combat-specific eligibility and genuine incapacitation rules remain applicable. Exact accumulation rates, condition penalties, recovery rates and action-specific limits remain undecided. No runtime change authorized.
+
 ## Focus
 
 Focus is **derived, not spent**.
