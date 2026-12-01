@@ -1,6 +1,6 @@
 # Universal Job Framework v0.1
 
-**Status (2026-12-01):** Part 1 — Job Definition approved by owner. Generator, lifecycle transition details, interaction contracts, outcome resolution and technical architecture remain pending review. Design only; no runtime implementation authorized.
+**Status (2026-12-01):** Part 1 — Job Definition approved by owner. Generator (apart from the approved board availability rule), lifecycle transition details, interaction contracts, outcome resolution and technical architecture remain pending review. Design only; no runtime implementation authorized.
 
 ## 1. Job definition — approved
 
@@ -53,6 +53,12 @@ A job definition describes the authored range of valid circumstances, content, r
 Time and work progression, resource consumption and eligible recovery, breaks, offline progression, skill checks, incident selection/cooldowns, performance evaluation, reward settlement, cancellation and abandonment are shared. Do not create copies of these engines for each profession. Definitions provide relevant content, compatible conditions, choices and effects. No new gameplay system or dedicated minigame approved. Extend only for demonstrated requirements after owner review.
 
 The existing Universal Activity Engine is the implementation foundation, not an already complete job framework. Refer to the [general job design baseline](job-system-design-v0-1.md) and [revised employment timing rules](jobs-and-time.md). The newer timing rule distinguishes elapsed world time and productive work progress; blocking decisions and breaks suspend the latter.
+
+## 2. Procedural Job Generator — approved board availability rule (2026-12-01)
+
+The ordinary Job Board should maintain six personal job offers in total, not six per profession. Across those six offers, represent four to six different skills/specializations; avoid concentrating offers in one Major Skill (the owner explicitly rejects a board with five jobs all belonging to Industry). The earlier proposal of three offers per job family is superseded. Completed offers are replaced with valid new offers while preserving board diversity; browser refresh does not reroll the board. This is a simultaneous-offer limit, not an employment cap.
+
+The exact diversity-counting rule (Major Skills versus primary Major Skill/specialization combinations), maximum per Major Skill, and handling of insufficient eligible job families remain to be approved. The three current reference families alone cannot meet the minimum of four distinct primary skill/specialization combinations. Additional authored job coverage will be needed before the full six-offer board can satisfy the target; do not invent a fourth family or silently violate the rule. Cancellation, abandonment and replacement eligibility details remain open.
 
 ## Remaining design parts
 
