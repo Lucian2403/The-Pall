@@ -81,7 +81,7 @@ test('Bellrunner Stage VIII retains home artwork and uses the shared character-s
  assert.ok(read('apps/web/src/lib/home-journal-copy.ts').includes("origin==='Bellrunner'"));
  assert.ok(web.includes("title:'Rented Home',entries:home.completed?[]:currentJournalEntries"));
  assert.ok(web.includes("journalController={{open:journalOpen"));
- assert.ok(shell.includes('<PersonalJournal characterId={character.id}'));
+ assert.ok(shell.includes('const rewindCharacterId=$derived(character.id)')&&shell.includes('<PersonalJournal characterId={rewindCharacterId}'));
  assert.ok(shell.includes('character.id'));
  assert.ok(!web.includes('id="home-journal"'),
    'Home must not create a second competing Journal overlay');

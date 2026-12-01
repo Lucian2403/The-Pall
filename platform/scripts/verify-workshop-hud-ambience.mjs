@@ -115,7 +115,8 @@ assert.ok(characterPage.includes("smithingBackdrop={character.origin==='Millhand
   qaPage.includes('alleyBackdrop={alleyVisible}') &&
   qaPage.includes('depotBackdrop={!forgeVisible && councilRoom===null && !alleyVisible}') &&
   depot.includes("class:preparing={atWorkshop}") &&
-  depot.includes("state.phase==='CHECK_LOAD'||state.phase==='CHOOSE_TRANSPORT'"),
+  depot.includes("sceneState.phase==='CHECK_LOAD'||sceneState.phase==='CHOOSE_TRANSPORT'") &&
+  depot.includes("sceneState.phase==='COMPARE_DELIVERY'&&!travelConfirmed"),
   'Only routes showing actual workshop artwork may request forge ambience');
 assert.ok(audio.includes("councilOfficeAmbienceFile='contracts-scholarship-ambience.mp3'") &&
   audio.includes('export function claimCouncilOfficeAmbience()') &&
