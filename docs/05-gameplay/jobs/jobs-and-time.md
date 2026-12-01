@@ -1,5 +1,7 @@
 # Jobs and Time System
 
+**Current employment baseline:** see [Job System Design v0.1](job-system-design-v0-1.md) (owner direction, 2026-11-29). This document retains earlier time/interaction guidance, travel examples and illustrative profession examples. Where employment guidance conflicts with v0.1, see its reconciliation and open-question register; do not implement conflicting examples as rules. The three reference families and [Universal Job Framework](universal-job-framework-v0-1.md) inform the approved-in-principle architecture; Job Framework work remains separately gated. J1.1 condition persistence is the current authorized increment.
+
 ## Core rule
 
 The Pall has no universal Action Point / Energy system.
@@ -94,7 +96,7 @@ Jobs around 10–30 minutes should be semi-active rather than passive waiting.
 
 Example: a construction shift may last around 20 minutes, with setup choices and one or two incidents/checkpoints.
 
-Missing a checkpoint should not normally destroy the job. A safe/default outcome should resolve automatically, usually less efficiently than active intervention.
+Earlier guidance: missing a checkpoint should not normally destroy the job; a safe/default outcome could resolve automatically, usually less efficiently than active intervention. **Reconciliation flag:** this cannot be used to auto-resolve an unresolved mandatory decision under v0.1. Optional/default-event classification remains open; see the [design review](job-system-design-v0-1.md#12-reconciliation-with-existing-design).
 
 Travel should generally be short enough to preserve momentum. A typical route may take around 3–5 minutes and should usually guarantee at least one encounter or meaningful event, so travel itself becomes gameplay rather than dead time.
 

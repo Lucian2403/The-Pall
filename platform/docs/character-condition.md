@@ -1,6 +1,6 @@
 # J1.0 — Shared Character Condition: final technical specification
 
-**2026-12-01 · Gameplay approved; technical plan submitted for final owner approval. No runtime, schema or merge authorized.** Architecture and roadmap approved in principle. Current design: PR #75 head d8441e6fbf1bd0a5f3258da65dbdc1d5aaec3e50; runtime audit: main 56d37a66d1f55f1d074d845d51284e927b25ff1c. [Canonical gameplay rules](../../docs/01-player/character-condition-and-recovery.md) are the sole numerical authority; this plan describes implementation, not a second set of formulas.
+**2026-12-01 · Gameplay and technical plan approved, including T01–T15 and A1–A4; owner authorized J1.1 and merge of the verified documentation PR. No production migration or J1.2 authorization.** Architecture and roadmap approved in principle. Current design: PR #75 head d8441e6fbf1bd0a5f3258da65dbdc1d5aaec3e50; runtime audit: main 56d37a66d1f55f1d074d845d51284e927b25ff1c. [Canonical gameplay rules](../../docs/01-player/character-condition-and-recovery.md) are the sole numerical authority; this plan describes implementation, not a second set of formulas.
 
 ## Scope and reconciliation
 
@@ -43,7 +43,7 @@ Reuse Home, city and free-play/activity snapshots, plus authenticated single-cha
 
 ## Decisions
 
-T01–T15 are resolved as technical recommendations submitted together for approval, not previously granted independent approvals.
+T01–T15 and A1–A4 approved by owner on 2026-12-01.
 
 | ID | Revised disposition |
 | --- | --- |
@@ -63,13 +63,13 @@ T01–T15 are resolved as technical recommendations submitted together for appro
 | T14 | Controlled additive migration, validation, backup, rollback plan. |
 | T15 | Shared-clock presentation-only projection, existing HUD/Character page layout; server remains authoritative. |
 
-Final approval items (no inferred rules): A1 fractional reserve band interpretation (T08), and fixed-point nearest rounding for legacy values not representable (report differences; do not round ordinary accrued recovery); A2 development rewind reset (T12); A3 Bed Rest UX: no-op at full condition, confirmation based on computed duration using existing threshold, no completion alert for manual Stop Rest (natural completion retains existing threshold), allow Stop Rest from any page showing active status via shared authenticated command even though start requires Home; A4 local projection (T15). The remainder of T01–T15 can be approved together with the plan. UI wording and exact J2 job modifier composition remain deferred, not inferred. No full job behavior required to approve J1.
+Approved decisions (A1–A4): A1 fractional reserve band interpretation (T08), and fixed-point nearest rounding for legacy values not representable (report differences; do not round ordinary accrued recovery); A2 development rewind reset (T12); A3 Bed Rest UX: no-op at full condition, confirmation based on computed duration using existing threshold, no completion alert for manual Stop Rest (natural completion retains existing threshold), allow Stop Rest from any page showing active status via shared authenticated command even though start requires Home; A4 local projection (T15). All remaining T01–T15 approved. UI wording and exact J2 job modifier composition remain deferred, not inferred. No full job behavior required to approve J1.
 
 ## Implementation sequence and acceptance gates
 
 | Stage | Deliverable / acceptance |
 | --- | --- |
-| J1.0 | Approve this plan and A1–A4; reconcile PR #75 with main and merge only with separate authorization. |
+| J1.0 | Approved; reconcile PR #75 with main and merge following documentation verification. |
 | J1.1 | Additive migration, preflight report and handoff; no new condition owner until coordinated runtime cutover. Verify idempotent backfill and preserved legacy state. |
 | J1.2 | Pure condition/recovery functions and exact accounting tests; no gameplay features. |
 | J1.3 | Shared store/service; existing Activity Engine integration including computed rest deadline, stop and legacy completion; city travel passive; owner lock and receipt checks. |

@@ -1,6 +1,6 @@
 # Shared Character Condition and Recovery — J1
 
-**Gameplay baseline approved by owner, 2026-12-01. Technical specification awaiting final approval.** This is the canonical source for Free Play condition formulas. It consolidates the owner-approved Character System, Food and Survival, and J1.0 direction without authorizing runtime changes.
+**Gameplay baseline approved by owner, 2026-12-01. Technical specification approved 2026-12-01; J1.1 authorized, later increments require review.** This is the canonical source for Free Play condition formulas. It consolidates the owner-approved Character System, Food and Survival, and J1.0 direction without authorizing runtime changes.
 
 ## Condition and initialization
 
@@ -47,7 +47,7 @@ Qualifying elapsed physical or mental exertion adds the corresponding harmful co
 | 1–20 | 2 |
 | 0 | 5 |
 
-Use elapsed time in each band, not only the starting/ending reserve. No accumulation from low or zero reserves while idle. The numerical bands are written in whole points; the proposed fractional boundary interpretation is documented for technical approval. Zero reserves do not automatically prevent ordinary employment or eligible basic survival actions, inflict injury, cause job failure or impose a universal lock. Existing combat eligibility and genuine incapacitation remain separate. Continuous reserve-cost schedules are activity-specific; J1 provides accounting, not work rates.
+Use elapsed time in each band, not only the starting/ending reserve. No accumulation from low or zero reserves while idle. For fractional reserves: above 20 is normal, above zero through 20 is low, exactly zero is depleted. Zero reserves do not automatically prevent ordinary employment or eligible basic survival actions, inflict injury, cause job failure or impose a universal lock. Existing combat eligibility and genuine incapacitation remain separate. Continuous reserve-cost schedules are activity-specific; J1 provides accounting, not work rates.
 
 ## Immediate exertion
 
@@ -67,4 +67,4 @@ Each relevant point of Fatigue (physical) or Stress (mental) increases work dura
 
 Focus is derived, not spent; Fatigue and Stress influence it. See [Character System](character-system.md#focus) for approved applicability. Formula and implementation deferred. Food multiplier balancing and gameplay, expedition travel, Free Play combat, skill progression and the Universal Job Framework are outside J1.
 
-See [J1 final technical plan](../../platform/docs/character-condition.md) for migration, accounting, integration and acceptance gates. No runtime implementation or migration before explicit technical approval.
+See [J1 final technical plan](../../platform/docs/character-condition.md) for migration, accounting, integration and acceptance gates. J1.1 implementation authorized; no production migration or later increment authorized.

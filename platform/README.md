@@ -2,6 +2,25 @@
 
 This tracked `platform/` directory contains the M0.2 developer fixture, local setup conveniences and a corrected idempotency verifier. Follow **[GIT_WORKFLOW.md](GIT_WORKFLOW.md)** when moving from the earlier standalone ZIP or pulling later changes. It is not a game or deployed server. **M0 local development gate PASSED on 2026-10-26** (owner-reported checks): Node 24 clean install, six unit tests, Svelte typecheck, production web build, live PostgreSQL API/idempotency/concurrency tests, browser integration and process restart recovery. The only game operation is a non-economic test counter. No approved gameplay/visuals/combat have been changed.
 
+## Current roadmap — 2026-11-29
+
+This section supersedes the old milestone status for current work; historical setup and QA records below are retained. PR #72 (Universal Activity Engine) is merged. The latest activity-specific Free Play, browser, PostgreSQL, type/build and inventory checks passed; broader HUD/audio and workshop regressions still require independent stabilisation.
+
+| Track | Milestone | Gate / status |
+| --- | --- | --- |
+| Independent engineering | Universal Activity Engine stabilisation | Continue separately; preserve current gameplay. Resolve or explicitly record remaining failures and verify existing activity lifecycle. |
+| Employment design | [Job System Design v0.1](../docs/05-gameplay/jobs/job-system-design-v0-1.md) | Owner baseline documented; reconciliation and dependencies recorded, unanswered rules remain open. |
+| Design | Coal Unloading | Complete procedural job-family specification; owner approval. |
+| Design | Steam Pump Maintenance | Complete procedural job-family specification; owner approval. |
+| Architecture | Final Job Framework review | Both family approvals required. Compare actual requirements, review shared activity engine, propose architecture, obtain approval. |
+| Deferred | Job Framework, procedural generator, job migrations, Job Board | No implementation until the preceding design and architecture gates are approved. |
+
+Do not expand the activity engine with speculative job features while stabilising it. No new job code, schema or gameplay rules are introduced by the design documentation. No release dates or balancing values are inferred.
+
+## Current milestone — 2026-12-01
+
+The earlier roadmap above is historical. The owner approved the architecture in principle after reviewing Coal Unloading, Steam Pump Maintenance and Checking Delivery Records. [J1.0 technical plan](docs/character-condition.md) and [canonical condition rules](../docs/01-player/character-condition-and-recovery.md) are approved. J1.1 persistence and migration is authorized as a separate reviewable PR; no production migration or J1.2 until review. J2 productive-work extension and J3–J7 employment implementation remain separately gated. Existing Job Board diversity and content requirements remain unresolved.
+
 ## Simple sequence
 
 1. Install **Node.js 24 LTS** (official: https://nodejs.org/en/download) and have Docker Desktop running. Open a NEW terminal and check `node --version`, `npm --version`, `docker compose version`.
