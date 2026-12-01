@@ -107,7 +107,8 @@ try{
      {id:'job-board',name:'Job Board',description:'Find paid work',symbol:'▤',icon:'',position:{x:.7,y:.3},displayOrder:2,availability:'available',destination:'qa-only'},
      {id:'clinic',name:'Clinic',description:'Medical services',symbol:'✚',icon:'',position:{x:.4,y:.3},displayOrder:3,availability:'unavailable',destination:null}];
     let journey=null;window.cityStarts=0;
-    const snapshot=()=>({cityId:'grand-cylinder-city',name:'Grand Cylinder City',config:{width:1400,height:1000,distanceScale:.02,walkingSpeed:1.4,minimumSeconds:2,roundingSeconds:1},pointsOfInterest:points,currentLocationId:'starter-rented-room',revision:journey?1:0,journey,serverNow:new Date().toISOString(),arrived:false});
+    window.previewJobBoard=new URL(location.href).searchParams.has('boardFixture');
+    const snapshot=()=>({cityId:'grand-cylinder-city',name:'Grand Cylinder City',config:{width:1400,height:1000,distanceScale:.02,walkingSpeed:1.4,minimumSeconds:2,roundingSeconds:1},pointsOfInterest:window.previewJobBoard?points.map(p=>p.id==='job-board'?{...p,availability:'unavailable',destination:null}:p):points,currentLocationId:'starter-rented-room',revision:journey?1:0,journey,serverNow:new Date().toISOString(),arrived:false});
     window.fetch=(input,options)=>{
       const route=new URL(typeof input==='string'?input:input.url,location.href).pathname;
       if(route.startsWith(homeRoot)){
@@ -239,6 +240,28 @@ try{
     const folder=resolve(root,'test-artifacts','city-map');
     mkdirSync(folder,{recursive:true});writeFileSync(join(folder,'city-map-'+width+'.png'),Buffer.from(shot.data,'base64'));
     console.log('PASS: city map, parchment layout, synchronized selection, zoom-independent time, disabled POI, explicit travel at '+width+'px');
+  }
+  // Production-like unavailable physical POI still opens the read-only notices.
+  for(const width of [1440,390,320]){
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    await cmd('Page.navigate',{url:origin+'/characters/qa-city/overview?boardFixture=1'});
+    await until(()=>evalJS("!!document.querySelector('.marker[aria-label^=\"Job Board\"]')"),30000,'Board entry fixture');
+    await evalJS("document.querySelector('.marker[aria-label^=\"Job Board\"]').click()");
+    await until(()=>evalJS("!!document.querySelector('.details a.walk')"),5000,'Job Board preview link');
+    const link=await evalJS("document.querySelector('.details a.walk').getAttribute('href')");
+    assert.equal(link,'/characters/qa-city/overview?view=jobs');
+    assert.equal(await evalJS("document.querySelector('a[title=\"Jobs\"]').getAttribute('href')"),link);
+    await evalJS("document.querySelector('.details a.walk').click()");
+    await until(()=>evalJS("document.querySelectorAll('.notice[data-job]').length===6"),5000,'Six preview notices');
+    assert.equal(await evalJS("window.cityStarts"),0,'No journey created');
+    assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'No board page overflow');
+    await evalJS("document.querySelector('.notice[data-job]').click()");
+    await until(()=>evalJS("!!document.querySelector('.accept')"),3000,'Notice selected');
+    await evalJS("document.querySelector('.accept').click()");
+    await until(()=>evalJS("document.querySelector('.accept-result')?.textContent.includes('No contract has been accepted')"),3000,'No persistence in accept preview');
+    const shot=await cmd('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    const folder=resolve(root,'test-artifacts','city-map');
+    mkdirSync(folder,{recursive:true});writeFileSync(join(folder,'job-board-'+width+'.png'),Buffer.from(shot.data,'base64'));
   }
 }catch(error){
   console.error(error);

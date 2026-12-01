@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {jobBoardHref} from './job-board-preview';
   import type {Snippet} from 'svelte';
   import {onMount,setContext,untrack} from 'svelte';
   import {activityRunning,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
@@ -47,7 +48,7 @@
   }:{
     character:SavedCharacter;
     children:Snippet;
-    activePage?:'scene'|'character'|'overview';
+    activePage?:'scene'|'character'|'overview'|'jobs';
     sceneLocation?:string;
     /** Deprecated option used by earlier screens to fully hide the panorama. */
     compactBanner?:boolean;
@@ -106,7 +107,7 @@
   // server-confirmed introduction is complete, travel is not locked by the
   // current activity, AND a real map route has been supplied.
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
-  const freePlayView=$derived(activePage==='overview');
+  const freePlayView=$derived(activePage==='overview'||activePage==='jobs');
   let fallbackStatus=$state<TimedActivityStatus|null>(null);
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
@@ -167,6 +168,7 @@
         ? '/characters/' + encodeURIComponent(character.id) + '/millhand/work'
         : '/characters/' + encodeURIComponent(character.id) + '/opening');
   const detail = $derived('/characters/' + encodeURIComponent(character.id));
+  const jobsHref=$derived(jobBoardHref(character.id));
   // The server owns first-entry acknowledgement. QA fixture characters that
   // predate the field remain unaffected; newly created ones explicitly say false.
   let welcomedThisMount=$state(false);
@@ -418,9 +420,12 @@
         <span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-text">Current scene</span>
       </a>
       {#if tutorialComplete}
-        <a class:active={freePlayView} class="nav-entry" href={detail+'/overview'}
-          title="City overview" aria-current={freePlayView?'page':undefined}>
+        <a class:active={activePage==='overview'} class="nav-entry" href={detail+'/overview'}
+          title="City overview" aria-current={activePage==='overview'?'page':undefined}>
           <span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-text">City overview</span>
+        </a>
+        <a class:active={activePage==='jobs'} class="nav-entry" href={jobsHref} title="Jobs" aria-current={activePage==='jobs'?'page':undefined}>
+          <span class="nav-icon" aria-hidden="true">⚒</span><span class="nav-text">Jobs</span>
         </a>
       {/if}
       <a class:active={activePage === 'character'} class="nav-entry" href={detail} title="Character" aria-current={activePage === 'character' ? 'page' : undefined}>
@@ -444,7 +449,7 @@
     <div class="nav-rule"></div>
     <p class="locked-heading">{tutorialComplete?'COMING LATER':'AFTER YOUR INTRODUCTION'}</p>
     <div class="nav-list">
-      {#each lockedSections as item}
+      {#each lockedSections.filter(item=>!tutorialComplete||item.name!=='Jobs') as item}
         <span class="nav-entry locked" aria-disabled="true" title={item.name+(tutorialComplete?' — not implemented yet':' — unavailable during the eight-stage introduction')}>
           <span class="nav-icon" aria-hidden="true">{item.icon}</span><span class="nav-text">{item.name}</span><span class="lock" aria-label="locked">—</span>
         </span>
@@ -629,7 +634,8 @@
 {/if}
 
 <nav class="mobile-nav" aria-label="Character navigation">
-  {#if tutorialComplete}<a href={detail+'/overview'} aria-current={freePlayView?'page':undefined}><span aria-hidden="true">⌂</span>City</a>{/if}
+  {#if tutorialComplete}<a href={detail+'/overview'} aria-current={activePage==='overview'?'page':undefined}><span aria-hidden="true">⌂</span>City</a>
+    <a href={jobsHref} aria-current={activePage==='jobs'?'page':undefined}><span aria-hidden="true">⚒</span>Jobs</a>{/if}
   <a href={chapter} aria-current={activePage === 'scene' ? 'page' : undefined}><span aria-hidden="true">⌂</span>Scene</a>
   <a href={detail} aria-current={activePage === 'character' ? 'page' : undefined}><span aria-hidden="true">◈</span>Character</a>
   <button type="button" data-open-inventory
@@ -638,7 +644,7 @@
     <span aria-hidden="true">▣</span>Inventory
   </button>
   <a href="/characters"><span aria-hidden="true">☰</span>Characters</a>
-  <span aria-disabled="true"><span aria-hidden="true">▣</span>More later</span>
+  {#if !tutorialComplete}<span aria-disabled="true"><span aria-hidden="true">▣</span>More later</span>{/if}
 </nav>
 
 <style>

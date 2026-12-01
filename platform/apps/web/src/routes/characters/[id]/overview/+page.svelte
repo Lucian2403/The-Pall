@@ -4,6 +4,7 @@
   import TutorialShell from '$lib/TutorialShell.svelte';
   import FreePlayAnnouncement from '$lib/FreePlayAnnouncement.svelte';
   import CityOverview from '$lib/CityOverview.svelte';
+  import JobBoard from '$lib/JobBoard.svelte';
   import '$lib/pall-owner-ui.css';
 
   type SavedCharacter={
@@ -22,6 +23,7 @@
   let reviewOpen=$state(false);
   let activityStatus=$state<TimedActivityStatus|null>(null);
   let requestGeneration=0;
+  const showJobs=$derived(page.url.searchParams.get('view')==='jobs'&&access?.announcementSeen===true);
   async function refresh(requestedId:string){
     const generation=++requestGeneration;
     const current=()=>generation===requestGeneration&&requestedId===id;
@@ -57,10 +59,10 @@
     return ()=>{requestGeneration++;};
   });
 </script>
-<svelte:head><title>The Pall — Grand Cylinder City</title></svelte:head>
+<svelte:head><title>The Pall — {showJobs?'Job Board':'Grand Cylinder City'}</title></svelte:head>
 
 {#if status==='ready'&&character?.id===id&&access?.unlocked}
-  <TutorialShell {character} {activityStatus} activePage="overview" sceneLocation="Grand Cylinder City · City Map" cityMap={{href:href+'/overview'}}>
+  <TutorialShell {character} activityStatus={showJobs?undefined:activityStatus} activePage={showJobs?'jobs':'overview'} sceneLocation={showJobs?'Job Board · Notice preview':'Grand Cylinder City · City Map'} cityMap={{href:href+'/overview'}}>
     {#if access.announcementSeen===false}
       {#key character.id}
         {@const announcementId=character.id}
@@ -72,7 +74,11 @@
       {/key}
     {:else if access.announcementSeen===true}
       {#key character.id}
-        <CityOverview characterId={character.id} onActivityStatus={(snapshot)=>{activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
+        {#if showJobs}
+          <JobBoard/>
+        {:else}
+          <CityOverview characterId={character.id} onActivityStatus={(snapshot)=>{activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
+        {/if}
         {#if reviewOpen}
           <FreePlayAnnouncement characterId={character.id} reviewOnly onAcknowledged={()=>{reviewOpen=false;}}/>
         {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
+    import {jobBoardHref,isJobBoardPreview} from "./job-board-preview";
     import {
         cityWalkingSeconds,
         activityRunning,activityBlocks,
@@ -53,6 +54,7 @@
     );
     const selected = $derived(points.find((p) => p.id === selectedId));
     const activityBusy = $derived(activityRunning(city?.activity));
+    const previewSelected=$derived(isJobBoardPreview(selected));
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -340,6 +342,7 @@
                                 {:else if point.id === city.journey?.destinationId}<small
                                         >Walking</small
                                     >
+                                {:else if isJobBoardPreview(point)}<small>Browse notices</small>
                                 {:else if point.availability === "unavailable"}<small
                                         >Unavailable</small
                                     >{/if}
@@ -385,6 +388,11 @@
                 {#if selected}
                     <h2>{@render poiIcon(selected)}{selected.name}</h2>
                     <p><strong>{selected.description}</strong></p>
+                    {#if previewSelected}
+                      <p>Browse the notice board without travelling.</p>
+                      <a class="walk pall-framed-button" href={jobBoardHref(characterId)}>Open Job Board</a>
+                      <p class="hint">Preview only. Your current location does not change.</p>
+                    {:else}
                     <p class="walking-time">
                         {selected.id === city.currentLocationId
                             ? "Current location"
@@ -417,6 +425,7 @@
                         Selecting a location does not start travel. Use “Walk
                         there” to move to it.
                     </p>
+                    {/if}
                 {/if}
                 {#if errorMessage}<p role="alert">{errorMessage}</p>
                     <button
@@ -436,6 +445,7 @@
 </main>
 
 <style>
+    a.walk{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;min-height:42px}
     .city-workspace {
         --city-paper: url("/ui-kit/city/parchment-grain.svg");
         --city-frame: url("/ui-kit/city/engraved-frame.svg");
@@ -822,3 +832,4 @@
     .journey h3{font-size:20px;margin:5px 0 10px;line-height:1.2}
     .journey small{font-size:11px;letter-spacing:.08em;color:#ead1a7}
 </style>
+

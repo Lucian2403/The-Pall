@@ -82,7 +82,7 @@ test('Completed characters enter a new overview without changing the physical re
  const profile=source('apps/web/src/lib/CharacterHome.svelte');
  assert.ok(overview.includes("fetch(base+'/free-play',{cache:'no-store'})"));
  assert.ok(overview.includes('status=\'locked\''));
- assert.ok(overview.includes('activePage="overview"'));
+ assert.ok(overview.includes("activePage={showJobs?'jobs':'overview'}"));
  assert.ok(!overview.includes('Your life within the walls'));
  assert.ok(!overview.includes('free-play-entry'));
  assert.ok(overview.includes('access.announcementSeen===true'));
@@ -259,4 +259,17 @@ test('Owner-approved POI descriptions remain verbatim and render in the destinat
 ];
  assert.deepEqual(CITY_OVERVIEW.pointsOfInterest.map(p=>[p.name,p.description]),expected);
  assert.ok(source('apps/web/src/lib/CityOverview.svelte').includes('{selected.description}'));
+});
+
+
+test('Job Board is one read-only Free Play preview, not an enabled travel destination',()=>{
+ const board=source('apps/web/src/lib/JobBoard.svelte');
+ const shell=source('apps/web/src/lib/TutorialShell.svelte');
+ const city=source('apps/web/src/lib/CityOverview.svelte');
+ const data=source('apps/web/src/lib/job-board-preview.ts');
+ assert.ok(shell.includes('href={jobsHref}')&&city.includes('href={jobBoardHref(characterId)}'));
+ assert.ok(data.includes("'/overview?view=jobs'"));
+ assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('acceptPreview(selected)'));
+ assert.ok(!board.includes('fetch(')&&!data.includes('fetch('));
+ assert.equal(CITY_OVERVIEW.pointsOfInterest.find(p=>p.id==='job-board')?.availability,'unavailable');
 });
