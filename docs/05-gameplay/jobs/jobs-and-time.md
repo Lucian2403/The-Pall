@@ -215,3 +215,15 @@ Longer durations represent the character continuing the work, not the player bei
 ## Job Framework v0.1 — approved clarification (2026-11-30)
 
 Dedicated minigames are excluded from v0.1. Use contextual, skill-dependent RPG decisions through reusable interaction modules; do not turn the illustrative precision/timing or puzzle examples above into bespoke or mandatory minigames. Ordinary work may finish uneventfully. Dark narrative incidents are rare, character-specific, subject to cooldowns/unique-discovery restrictions and reusable across compatible professions; no unimplemented follow-up is offered. See [Coal Unloading — Procedural Job Family v0.1](coal-unloading-v0-1.md) for the approved reference-family rules and outstanding design decisions. This is a design clarification, not implementation approval.
+
+## Approved Job Board advertisement writing standard (2026-12-01)
+
+All ordinary job families must have concise in-world employment notices, written in plain, historically plausible occupational language rather than marketing copy or stylized NPC speech. Use the [game-wide dialogue and interaction writing standard](../interactions/dialogue-style-guide.md) for literal language, concrete duties, period vocabulary and restraint. The [historical occupations glossary](https://www.worldthroughthelens.com/family-history/old-occupations.php) is an owner-approved supplementary reference for occupational vocabulary and duties, not a source of verbatim historical advertisements or automatic setting canon.
+
+- State what work is required; mention employer-provided equipment, genuine urgency or special requirements where relevant.
+- Keep familiar job titles and short, readable notices. No mandatory word count, joke quota, invented employer backstory, fake period slang, metaphors, personification or modern recruitment language.
+- Use handcrafted, reviewed variants with compatible contract-dependent phrases. Generate the notice from the actual offer's facts and employer-visible information; do not reveal hidden initial faults, upcoming ordinary/dark incidents or unsupported circumstances. Do not reroll wording on refresh or after acceptance. No runtime AI generation.
+- Keep mechanical contract information (workload, wages, expected costs, risks, objectives and other relevant details) separately accessible; the notice must not substitute for informed acceptance.
+- The approved reference wording is recorded in each of the three reference job documents. These are circumstance-specific examples, not universal text for every offer. New job descriptions follow the same editorial standard and remain subject to owner review.
+
+This is a content and generation requirement, not a new gameplay system or runtime implementation authorization.
