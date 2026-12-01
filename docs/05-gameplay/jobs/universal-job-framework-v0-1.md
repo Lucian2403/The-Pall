@@ -58,7 +58,19 @@ The existing Universal Activity Engine is the implementation foundation, not an 
 
 The ordinary Job Board should maintain six personal job offers in total, not six per profession. Across those six offers, represent four to six different skills/specializations; avoid concentrating offers in one Major Skill (the owner explicitly rejects a board with five jobs all belonging to Industry). The earlier proposal of three offers per job family is superseded. Completed offers are replaced with valid new offers while preserving board diversity; browser refresh does not reroll the board. This is a simultaneous-offer limit, not an employment cap.
 
-The exact diversity-counting rule (Major Skills versus primary Major Skill/specialization combinations), maximum per Major Skill, and handling of insufficient eligible job families remain to be approved. The three current reference families alone cannot meet the minimum of four distinct primary skill/specialization combinations. Owner direction: reserve placeholders for additional job families covering distinct skills/specializations (at least one additional distinct combination, with further families to be defined in the near future). Placeholders are planning entries only, not playable jobs or approved profession identities, and do not count as valid live offers. Additional authored job coverage is required before the full six-offer board can satisfy the target; do not silently violate the rule. Cancellation, abandonment and replacement eligibility details remain open.
+The exact diversity-counting rule (Major Skills versus primary Major Skill/specialization combinations), maximum per Major Skill, and handling of insufficient eligible job families remain to be approved. The three current reference families alone cannot meet the minimum of four distinct primary skill/specialization combinations. Owner direction: reserve placeholders for additional job families covering distinct skills/specializations (at least one additional distinct combination, with further families to be defined in the near future). Placeholders are planning entries only, not playable jobs or approved profession identities, and do not count as valid live offers. Additional authored job coverage is required before the full six-offer board can satisfy the target; do not silently violate the rule. Exact replacement eligibility and timing remain open.
+
+### Provisional owner-approved replacement rules (2026-12-01)
+
+| Player action | Job Board behavior |
+| --- | --- |
+| Complete a job | Generate a new offer |
+| Fail a job | Generate a new offer |
+| Abandon work | Generate a new offer |
+| Cancel before starting | Return the original offer unchanged |
+| Refresh browser | No change |
+
+Maintain the six-offer and skill-diversity requirements when replacing offers. Abandonment already forfeits wages and consumed resources/time; no additional reroll penalty is approved. Owner accepted these rules for now, subject to playtesting and later revision. Exact transition timing and treatment of accepted offers in the board count remain open.
 
 ## Remaining design parts
 
