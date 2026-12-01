@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import {PHYSICAL_ACTIONS,type ActivityAction} from '@the-pall/game-core';
-import {advance, HOME_ID, type State} from './shared-home-state.js';
+import {HOME_ID, type State} from './shared-home-state.js';
+import {readCharacterCondition,restoreLegacyRestCondition} from './character-condition-store.js';
 import {physicallyAtHome} from './character-location.js';
 
 /** Definitions own the rules of an activity. The engine owns time and persistence.
@@ -12,7 +13,7 @@ export type ActivityDefinition = Readonly<{
   completionNotice: {title:string;message:string};
   durationSeconds: number;
   prepare(db: pg.PoolClient, characterId: string): Promise<void>;
-  complete(db: pg.PoolClient, characterId: string): Promise<void>;
+  complete(db: pg.PoolClient, characterId: string, at:Date): Promise<void>;
 }>;
 
 async function savedHome(db: pg.PoolClient, id: string): Promise<State> {
@@ -33,13 +34,17 @@ export const ACTIVITIES: Readonly<Record<string, ActivityDefinition>> = {
     durationSeconds: 30, // Provisional first Free Play activity duration.
     async prepare(db, id) {
       await savedHome(db, id);
+      await readCharacterCondition(db,id);
       if (!await physicallyAtHome(db, id)) throw Error('not_at_home');
     },
-    async complete(db, id) {
-      const state = advance(await savedHome(db, id), 'rest');
+    async complete(db, id, at) {
+      const state=await savedHome(db,id);
+      await restoreLegacyRestCondition(db,id,at);
+      // Preserve the Home command revision, not a second condition owner.
+      const next={...state,revision:state.revision+1};
       await db.query(
         'UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
-        [id, state.revision, JSON.stringify(state)]);
+        [id,next.revision,JSON.stringify(next)]);
     }
   }
 };

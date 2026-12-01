@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import {readCharacterCondition} from './character-condition-store.js';
 import type {NotificationInbox,ActivitySnapshot,ActivityStatusSnapshot} from '@the-pall/game-core';
 
 type Notice = {id:string;kind:string;title:string;message:string};
@@ -28,7 +29,6 @@ export async function readNotifications(db:pg.PoolClient,id:string){
 /** All adapters use the same snapshot shape; no second timer or notification poll. */
 export async function activityStatus(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot):Promise<ActivityStatusSnapshot>{
   const notifications=await notificationInbox(db,id);
-  const result=await db.query<{stamina:unknown}>("SELECT state->'condition'->'stamina' AS stamina FROM player_character_tutorial_home WHERE character_id=$1",[id]);
-  const stamina=result.rows[0]?.stamina;
-  return {...snapshot,notifications,...(typeof stamina==='number'?{stamina}:{})};
+  const {stamina}=await readCharacterCondition(db,id);
+  return {...snapshot,notifications,stamina};
 }
