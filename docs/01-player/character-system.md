@@ -47,6 +47,20 @@ Maximum Stamina and maximum Composure are each 100. These are fixed resource cei
 
 The action crossing the threshold of 20 can trigger accumulation. Low or zero reserves alone do not generate Fatigue or Stress while idle. Ordinary employment and eligible basic survival actions remain possible at zero reserve through overexertion; zero does not automatically cause injury, job failure or a universal action lock. Existing combat-specific eligibility and genuine incapacitation rules remain applicable. Exact accumulation rates, condition penalties, recovery rates and action-specific limits remain undecided. No runtime change authorized.
 
+## Fatigue and Stress severity — approved (2026-12-01)
+
+Both Fatigue and Stress range from 0 to 100. Higher values are detrimental.
+
+| Value | Severity |
+| --- | --- |
+| 0 | No impairment from this condition |
+| 1–25 | Mild |
+| 26–50 | Moderate |
+| 51–75 | Severe |
+| 76–100 | Critical |
+
+Fatigue primarily impairs physical performance; Stress primarily impairs mental performance. Both negatively influence derived Focus. Exact penalties, accumulation rates and recovery rates remain separate design decisions. Severity labels do not introduce automatic incapacitation or damage. No runtime changes authorized.
+
 ## Focus
 
 Focus is **derived, not spent**.
