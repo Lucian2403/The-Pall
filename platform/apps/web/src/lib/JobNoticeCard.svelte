@@ -4,7 +4,6 @@
 </script>
 
 <button type="button" class="notice" class:selected aria-pressed={selected} onclick={onInspect} data-job={job.id}>
-  <span class="pins" aria-hidden="true"></span>
   <span class="notice-top"><span class="sketch" aria-hidden="true">{job.symbol}</span><span class="family">{job.family} · {job.skill}</span></span>
   <strong class="title">{job.title}</strong>
   <span class="employer">{job.employer} · {job.faction}</span>
@@ -19,9 +18,7 @@
 </button>
 
 <style>
-  .notice{position:relative;isolation:isolate;display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;width:100%;min-height:230px;padding:23px 19px 14px;color:#3c2716;font:inherit;cursor:pointer;border:1px solid #987044;border-radius:5px;background:#e7c68d url('/locations/job-board/JobItemBackground.webp') center/100% 100% no-repeat;box-shadow:0 3px 7px #100b07a0;transition:box-shadow .15s,border-color .15s}
-  .pins::before,.pins::after{content:'';position:absolute;top:7px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#f2d197,#8a5f32 62%,#4d351e);box-shadow:1px 2px 2px #573c26aa}
-  .pins::before{left:12px}.pins::after{right:12px}
+  .notice{position:relative;isolation:isolate;display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;width:100%;min-height:230px;padding:30px 23px 18px;color:#3c2716;font:inherit;cursor:pointer;border:1px solid #987044;border-radius:5px;background:url('/locations/job-board/JobItemBackground.webp') center/100% 100% no-repeat,radial-gradient(circle at 15px 12px,#d7b17c 1px,#77512e 4px,transparent 5px),radial-gradient(circle at calc(100% - 15px) 12px,#d7b17c 1px,#77512e 4px,transparent 5px),#e7c68d;box-shadow:0 3px 7px #100b07a0;transition:box-shadow .15s,border-color .15s}
   .notice:hover,.notice.selected{border-color:#f8d28a;box-shadow:0 0 0 2px #d6a351,0 4px 10px #100b07b0}
   .notice:focus-visible{outline:3px solid #fff0bf;outline-offset:3px}
   .notice-top{display:flex;align-items:center;gap:8px;min-width:0}

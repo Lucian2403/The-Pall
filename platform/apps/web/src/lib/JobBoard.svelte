@@ -65,9 +65,9 @@
   .filters label{display:grid;gap:4px;flex:1 1 115px;min-width:0;font:11px var(--pall-font-label,Arial,sans-serif);color:#c9ad83}
   select,.reset{min-width:0;width:100%;min-height:34px;color:#eed9b7;background:#211a14;border:1px solid #9b774d;border-radius:3px;padding:5px 8px;font:14px var(--pall-font-reading,Georgia,serif)}
   .reset{flex:0 0 auto;width:auto;cursor:pointer}
-  .board{padding:clamp(17px,3.5cqw,46px);background:linear-gradient(#422c1b75,#271a11a0),#543721 url('/locations/job-board/JobBoardBackground.webp') center/100% 100% no-repeat;border:5px solid #74583a;border-radius:10px;box-shadow:inset 0 0 0 1px #c49a62,0 4px 10px #0c0906a0}
+  .board{padding:clamp(17px,3.5cqw,46px);background:linear-gradient(#422c1b25,#271a1140),#543721 url('/locations/job-board/JobBoardBackground.webp') center/100% 100% no-repeat;border:5px solid #74583a;border-radius:10px;box-shadow:inset 0 0 0 1px #c49a62,0 4px 10px #0c0906a0}
   .board-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 12px;color:#f0d5a8}
-  .board-heading strong{font-size:19px}
+  .board-heading strong{font-size:19px;padding:10px 22px;background:#422b1b url('/locations/job-board/FrameUI.webp') center/100% 100% no-repeat;color:#ffe5b8;text-shadow:0 1px 2px #281b10}
   .board-heading span{font-size:12px;color:#d8b88a}
   .notices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6cqw,18px);align-items:stretch}
   .selection{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;margin-top:14px;padding:12px 16px;background:#2e2117;border:1px solid #b58b55}
