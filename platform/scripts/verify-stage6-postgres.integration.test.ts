@@ -32,6 +32,8 @@ import {INITIAL_WRONG_BELL} from '../apps/api/src/bellrunner-wrong-bell-work.ts'
 import {STAGE_FOUR_FACT,STAGE_FOUR_OPENING_LENGTH,STAGE_FOUR_REVELATION_LENGTH} from '../apps/api/src/bellrunner-second-job-work.ts';
 import {registerMillhandClinicRoutes,registerBellrunnerClinicRoutes,registerStitcherClinicRoutes} from '../apps/api/src/millhand-clinic-routes.ts';
 import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
+import {migrateCharacterCondition} from '../apps/api/src/character-condition-migration.ts';
+import {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS} from '../apps/api/src/character-condition-store.ts';
 import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
 import {CITY_OVERVIEW} from '../apps/api/src/city-poi-catalogue.ts';
 import {registerInventoryRoutes} from '../apps/api/src/inventory-routes.ts';
@@ -64,7 +66,7 @@ const schema=[
   '0018_bellrunner_dogman.sql','0019_bellrunner_dogman_combat.sql',
   '0020_stitcher_ward.sql','0021_stitcher_owler_combat.sql',
   '0022_personal_journal.sql','0023_inventory_storage_context.sql',
-  '0024_free_play_entry.sql','0025_city_travel.sql','0026_starter_rent.sql','0027_activity_engine.sql','0028_character_notifications.sql'
+  '0024_free_play_entry.sql','0025_city_travel.sql','0026_starter_rent.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'
 ];
 let legacyInventoryId='';
 const resolveSession=async(headers:import('node:http').IncomingHttpHeaders)=>{
@@ -1537,9 +1539,12 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
  }
  assert.equal(rev,4);
  assert.equal((await request('GET',route)).body!.completed,true);
+ const handedOff=(await db.query('SELECT * FROM player_character_condition WHERE character_id=$1',[c.id])).rows[0];
+ assert.equal(handedOff.stamina_units,MAX_CONDITION_UNITS);assert.equal(handedOff.revision,'0');
  // Lower condition in a test fixture so premature recovery is observable.
  const tired={stamina:21,composure:18,fatigue:55,stress:48};
- await db.query("UPDATE player_character_tutorial_home SET state=jsonb_set(state,'{condition}',$2::jsonb) WHERE character_id=$1",[c.id,JSON.stringify(tired)]);
+ await db.query('UPDATE player_character_condition SET stamina_units=$2,composure_units=$3,fatigue_units=$4,stress_units=$5 WHERE character_id=$1',
+  [c.id,...Object.values(tired).map(value=>value*CONDITION_UNITS_PER_POINT)]);
  const restCommand={kind:'action',requestId:randomUUID(),expectedRevision:rev,action:'rest'};
  const afterComplete=await request('POST',route,owner,restCommand);
  assert.equal(afterComplete.status,200,JSON.stringify(afterComplete.body));
@@ -1581,6 +1586,8 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
    assert.ok(result.body?.activity.completedAt);
  }
  assert.equal((await request('GET',route)).body?.revision,6,'Completion is applied once');
+ const recovered=(await db.query('SELECT * FROM player_character_condition WHERE character_id=$1',[c.id])).rows[0];
+ assert.equal(recovered.stamina_units,MAX_CONDITION_UNITS);assert.equal(recovered.revision,'1');
  const status=await request('GET',freePlay+'/activity');
  assert.equal(status.body?.notifications.unread,1);
  assert.equal(status.body?.notifications.items[0].id,'activity.completed:'+restCommand.requestId);
@@ -3204,6 +3211,8 @@ test('Shared Stitcher Clinic/Home: paid once, saved branch, two-character archiv
  const resetAnnouncement=(await db.query<{free_play_intro_seen_at:Date|null}>(
    'SELECT free_play_intro_seen_at FROM player_characters WHERE id=$1',[selected.id])).rows[0];
  assert.equal(resetAnnouncement.free_play_intro_seen_at,null);
+ assert.equal((await db.query('SELECT 1 FROM player_character_condition WHERE character_id=$1',[selected.id])).rowCount,0);
+ assert.equal((await db.query('SELECT 1 FROM player_character_condition WHERE character_id=$1',[sibling.id])).rowCount,1);
  assert.deepEqual((await request('GET',siblingEntry)).body,{unlocked:true,announcementSeen:true});
  assert.equal((await request('GET',rewind)).body!.targetStage,6);
  assert.equal((await request('GET',selected.clinicPath)).body!.phase,'PAID');
@@ -3380,6 +3389,7 @@ test('Free Play is owner-scoped, phase-checked, idempotent and has no economic e
  }
  await db.query('UPDATE player_character_tutorial_home SET state=$2::jsonb WHERE character_id=$1',
   [c.id,save('COMPLETE')]);
+ await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[c.id]);
  const before=(await db.query<{
   coins:string|number;major_skill_bonuses:Record<string,number>;
   current_health:number;free_play_intro_seen_at:Date|null
@@ -3441,6 +3451,7 @@ test('City travel starts and arrives once across duplicate requests and owner-sc
  await db.query("UPDATE player_characters SET tutorial_stage=8,tutorial_status='COMPLETED' WHERE id=$1",[c.id]);
  await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',
   [c.id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',revision:3})]);
+ await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[c.id]);
  const city=base+c.id+'/free-play/city';
  assert.equal((await request('POST',base+c.id+'/free-play/announcement',owner,{})).status,200);
  const fixture=Fastify({logger:false});
@@ -3483,6 +3494,7 @@ test('Initial rent is owner-only, affordable, atomic and persists independently 
  assert.equal((await request('POST',route,owner,command(2))).body?.error,'rent_not_ready');
  await db.query("UPDATE player_characters SET tutorial_status='COMPLETED' WHERE id=$1",[c.id]);
  await db.query("UPDATE player_character_tutorial_home SET revision=3,state=$2::jsonb WHERE character_id=$1",[c.id,JSON.stringify({...state,phase:'COMPLETE',revision:3})]);
+ await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[c.id]);
  assert.equal((await request('GET',route)).body?.rentDue,150);
  assert.equal((await request('POST',route,stranger,command(3))).status,404);
  assert.equal((await request('POST',route,null,command(3))).status,401);

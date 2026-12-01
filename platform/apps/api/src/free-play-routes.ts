@@ -13,6 +13,7 @@ import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.
 import {activityBlocks,type CityCatalogue} from '@the-pall/game-core';
 import {settleActivity} from './activity-engine.js';
 import {activityStatus,readNotifications} from './notification-store.js';
+import {CharacterConditionMissing} from './character-condition-store.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const base='/api/characters/:id/free-play';
@@ -107,6 +108,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* Preserve original */}}
    if(error instanceof CityTravelConflict)return reply.code(409).send({error:error.message});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
    if(schemaMissing(error))return reply.code(503).send({error:'city_travel_schema_missing',setup:'npm run city-travel:migrate'});
    throw error;
   }finally{db.release();}
@@ -137,7 +139,8 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    await db.query('COMMIT');open=false;
    return result;
   }catch(error){
-   if(schemaMissing(error))return reply.code(503).send({error:'activity_schema_missing',setup:'npm run home:migrate'});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(schemaMissing(error))return reply.code(503).send({error:'activity_schema_missing',setup:'npm run home:migrate && npm run condition:migrate'});
    throw error;
   }finally{
    try{if(open)await db.query('ROLLBACK');}finally{db.release();}

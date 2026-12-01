@@ -27,8 +27,8 @@ async function serverTime(db: pg.PoolClient): Promise<Date> {
 /** Caller MUST hold the owning character row lock in an open transaction.
  * The outcome and completion marker are committed together. No worker or
  * browser callback is required: the first authorized read reconciles elapsed time. */
-export async function settleActivity(db: pg.PoolClient, id: string): Promise<ActivitySnapshot> {
-  const now = await serverTime(db);
+export async function settleActivity(db: pg.PoolClient, id: string, at?:Date): Promise<ActivitySnapshot> {
+  const now = at ?? await serverTime(db);
   const exists = await db.query("SELECT to_regclass('player_character_activity') AS name");
   if (!exists.rows[0]?.name) return {activity: null, serverNow: now.toISOString()};
   const row = (await db.query<Row>(
@@ -36,7 +36,7 @@ export async function settleActivity(db: pg.PoolClient, id: string): Promise<Act
     [id])).rows[0];
   let activity = row ? toRun(row) : null;
   if (activity && activityCanFinish(activity, now)) {
-    await activityDefinition(activity.key).complete(db, id);
+    await activityDefinition(activity.key).complete(db, id, now);
     await db.query('UPDATE player_character_activity SET completed_at=$2 WHERE character_id=$1', [id, now]);
     const duration=(Date.parse(activity.endsAt)-Date.parse(activity.startedAt))/1000;
     if(requiresActivityNotification(duration)){

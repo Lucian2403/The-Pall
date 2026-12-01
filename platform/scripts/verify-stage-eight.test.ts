@@ -364,7 +364,8 @@ test('Universal activity timing uses elapsed time and waits for unresolved requi
  const definition=source('apps/api/src/activity-definitions.ts');
  const api=source('apps/api/src/tutorial-home-routes.ts');
  assert.ok(engine.includes('activityDefinition(activity.key).complete'));
- assert.ok(definition.includes("advance(await savedHome(db, id), 'rest')"));
+ assert.ok(definition.includes('restoreLegacyRestCondition(db,id,at)'));
+ assert.ok(api.includes('initializeCharacterCondition(db,c.id,new Date(activity.serverNow))'));
  assert.ok(api.includes("startActivity(db,c.id,'home.rest',cmd.requestId,activity)"));
  assert.ok(source('apps/api/src/free-play-routes.ts').includes("error:'activity_in_progress'"));
 });
