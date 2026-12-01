@@ -85,6 +85,8 @@ It is influenced by Composure, Stress, Fatigue, pain, injuries, Hunger, Thirst, 
 
 Low Focus harms precision actions such as shooting, surgery, research, lock work and delicate crafting.
 
+**Approved employment applicability (2026-12-01):** Focus influences success probability only for relevant skill-dependent precision actions and decisions, such as fault diagnosis, precise repair and document verification. It does not affect routine hauling, guaranteed solutions, overall work duration, resource consumption or incident generation directly. Fatigue and Stress influence Focus under the existing derived-statistic design; do not apply the same condition again to the same precision outcome. No new job subsystem. Exact Focus range, formula and numerical modifiers remain open; defer implementation of Focus until its design is approved.
+
 ## Hunger and Thirst
 
 Hunger matters both inside and outside cities.
