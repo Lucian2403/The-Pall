@@ -33,6 +33,10 @@ Injuries can lower the effective Health Ceiling. Example: a character with base 
 - **Composure:** spendable mental reserve.
 - **Stress:** harmful state created by mental overload, danger and acting at low or zero Composure.
 
+## Stamina and Composure maximums — approved (2026-12-01)
+
+Maximum Stamina and maximum Composure are each 100. These are fixed resource ceilings, not pools that automatically increase with attributes or skill progression. Progression can improve efficiency through the existing character, skill, equipment and preparation rules. Exact initial current values, Fatigue and Stress bounds, depletion, recovery and migration of existing character saves are separate design decisions; this approval does not reset existing characters or authorize runtime changes.
+
 ## Focus
 
 Focus is **derived, not spent**.
