@@ -156,6 +156,10 @@ Each relevant specialization rank reduces the corresponding avoidable ordinary i
 
 For a relevant skill-dependent action, add 5 percentage points to base success probability per specialization rank (untrained = 0; I–VI = 1–6), up to +30 percentage points at VI. Guaranteed actions remain guaranteed, irrespective of this modifier. Ordinary skill-dependent actions may reach 100% through competence; genuinely hazardous actions retain their authored minimum failure risk even at rank VI. Focus and relevant attributes may modify the final probability; their coefficients, probability bounds/composition and exact authored base chances remain separate design decisions. Do not infer a bonus from an unrelated specialization or apply this modifier to incident generation. Initial balance subject to playtesting. No runtime changes authorized.
 
+## Attribute influence on employment — provisional owner-approved balance (2026-12-02)
+
+Relevant attributes may gate demanding activities and improve applicable skill-dependent action success. STR governs heavy lifting and force; DEX precision and coordination; INT diagnosis, analysis and problem-solving; RES endurance and resistance to adverse conditions. Attribute 5 is neutral. Add 3 percentage points to an applicable action's success probability per relevant attribute point above 5. This is a supporting bonus, separate from the specialization rank bonus of 5 percentage points per rank. Example: Pressure Systems II and INT 9 give +10 and +12 percentage points respectively, raising a 50% base probability to 72%. Guaranteed actions remain guaranteed; genuinely hazardous actions retain authored minimum failure risk. Attributes do not grant universal duration or resource-consumption bonuses. Below-baseline effects, multiple-attribute composition and final probability bounds remain separate design decisions. Initial balance subject to playtesting. No runtime changes authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
