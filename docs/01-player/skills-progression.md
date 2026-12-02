@@ -98,6 +98,10 @@ Target cumulative effective training time for one Major Skill from an untrained 
 
 Effective training means actual relevant practice at an appropriate learning difficulty, not login time or a guaranteed real-world completion time. These are provisional calibration targets, explicitly subject to playtesting and revision, not fixed minimum time gates. Preserve existing onboarding level grants. XP denomination, interpolation/curve, activity-specific learning rates and breakthrough effects remain to be approved.
 
+## XP denomination — provisional owner-approved balance (2026-12-02)
+
+Baseline award: 100 XP per minute of effective training (before applicable learning modifiers). This is a common calibration reference across activities, not an unconditional reward for elapsed time. Approved cumulative XP calibration targets: level 15 = 18,000; 30 = 120,000; 50 = 600,000; 70 = 2,400,000; 90 = 9,000,000; 100 = 18,000,000. Example: four minutes of fully effective practice yields 400 XP before modifiers. All values remain configurable initial balance subject to small adjustments after playtesting. Exact intermediate-level thresholds, learning modifiers, instantaneous action attribution and fractional XP accounting remain pending. Preserve scripted onboarding level grants and zero ordinary XP during onboarding. No runtime changes authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
