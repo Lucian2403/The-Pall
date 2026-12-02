@@ -20,7 +20,7 @@ Major Skills use a long 0–100 progression. Specializations use a smaller tier 
 
 ### Specialization ranks — owner direction (2026-10-31)
 
-Use Roman numerals **I, II, III, IV** for the four proposed specialization ranks, rather than a second numerical 0–100 progression. For example, **Smithing I** is the intended entry specialization for a newly created **Millhand**. **Craftsmanship +3** remains the separate, already-implemented starting **Major Skill** level grant; it is not Smithing III.
+Use Roman numerals **I–VI** for six specialization ranks (revised owner approval, 2026-12-02), rather than a second numerical 0–100 progression. See Specialization advancement below. For example, **Smithing I** is the intended entry specialization for a newly created **Millhand**. **Craftsmanship +3** remains the separate, already-implemented starting **Major Skill** level grant; it is not Smithing III.
 
 **Implementation boundary:** the existing character API does not yet store specialization ranks. Until persistence, training rules and migrations exist, any displayed *Smithing I* on a new Millhand character screen must be clearly identified as a **starting specialization preview**, derived from the chosen origin, not reported as a saved progression value. **Bellrunner Hauling I** is likewise an explicitly requested starting preview (owner decision, 2026-11-16) and does not create a persisted subskill grant. Do not infer other origins' initial specializations, distribute ranks across subskills, or award higher ranks without explicit rules. Unrecorded specialties should not be shown as Rank I.
 
@@ -122,6 +122,21 @@ Interpolate linearly between adjacent anchors. Multiply the relevant baseline XP
 ## Repetitive training — owner approved (2026-12-02)
 
 The approved learning-difficulty curve is the sole ordinary XP reduction for work becoming trivial relative to competence. Do not add a separate repetition-count, consecutive-job, activity-variety or daily XP penalty. Repeated meaningful practice at appropriate difficulty retains its learning value. Meaningful incident resolutions can grant additional XP for the skills actually practised; avoid rewarding mere interaction or counting the same practice twice. Exact incident XP accounting remains pending. This supersedes earlier suggestions of a separate repetition penalty, including deferred progression notes below and older reference-job wording. Preserve expedition practice eligibility and the scripted onboarding exception. No runtime changes authorized.
+
+## Specialization advancement — owner approved (2026-12-02)
+
+Six specialization ranks (I–VI) supersede the earlier four-rank structure.
+
+| Rank | Minimum Major Skill level | Descriptive title |
+| --- | ---: | --- |
+| I | 0 | Novice |
+| II | 15 | Apprentice |
+| III | 30 | Journeyman |
+| IV | 50 | Specialist |
+| V | 65 | Expert |
+| VI | 80 | Master |
+
+The Major Skill threshold unlocks eligibility for the corresponding practical Breakthrough, not automatic rank advancement. Specialization ranks represent demonstrated competence in that branch, without a second full numerical XP grind. Lower-rank proving tasks may be simple practical examinations; higher-rank tasks can be substantial authored challenges. Individual Breakthrough content, Rank I acquisition and origin grant migration details remain to be designed. Major Skill levels 81–100 retain their independent progression value. Earlier I–IV references in other documents require reconciliation before implementation. No runtime changes authorized.
 
 ## Breakthroughs
 
