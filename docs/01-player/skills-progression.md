@@ -68,6 +68,21 @@ Activities have a learning difficulty. Trivial activities eventually provide lit
 
 Progression should increasingly unlock options, techniques and understanding rather than huge numerical multipliers.
 
+## Major Skill XP principles — owner approved (2026-12-02)
+
+Earn ordinary XP through actual relevant practice, not simply activity completion. More demanding work offers greater learning potential; work significantly below current competence gives diminishing XP. Failed actions can grant XP where meaningful practice occurred. No daily XP cap or inactivity-based XP loss. Preserve the locked scripted onboarding exception and existing progression-source specificity rules.
+
+| Major Skill level | Intended competence | Relative progression pace |
+| --- | --- | --- |
+| 1–15 | Beginner | Fast |
+| 16–30 | Competent | Moderate |
+| 31–50 | Specialist | Slow |
+| 51–70 | Expert | Very slow |
+| 71–90 | Master | Extremely slow |
+| 91–100 | Exceptional | Lifetime investment |
+
+These are descriptive progression guidelines, not mechanical ranks or new unlock gates. Exact cumulative XP curve, rates, difficulty scaling, specialization advancement and breakthrough requirements remain separate decisions. Documentation only; no runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
