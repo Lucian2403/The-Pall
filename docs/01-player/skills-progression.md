@@ -138,6 +138,10 @@ Six specialization ranks (I–VI) supersede the earlier four-rank structure.
 
 The Major Skill threshold unlocks eligibility for the corresponding practical Breakthrough, not automatic rank advancement. Specialization ranks represent demonstrated competence in that branch, without a second full numerical XP grind. Lower-rank proving tasks may be simple practical examinations; higher-rank tasks can be substantial authored challenges. Individual Breakthrough content, Rank I acquisition and origin grant migration details remain to be designed. Major Skill levels 81–100 retain their independent progression value. Earlier I–IV references in other documents require reconciliation before implementation. No runtime changes authorized.
 
+## Major Skill and specialization responsibilities — owner approved (2026-12-02)
+
+Major Skill primarily improves relevant general work efficiency (duration and resource consumption); specialization primarily improves discipline-specific proficiency (avoidable ordinary incident risk, skill-dependent actions and additional techniques/options). Both may determine job and advanced equipment eligibility. A job may require a minimum Major Skill level, a minimum relevant specialization rank, both, or neither, as its authored requirements dictate. Where both are mandatory, both must be satisfied; surplus Major Skill cannot substitute for an absent mandatory rank. Use permanent raw progression for these eligibility gates. Higher Major Skill alone does not grant specialization ranks. Breakthroughs unlock rank advancement through demonstrated competence. Exact numerical efficiency/risk/success modifiers and individual advanced job requirements remain pending; example jobs discussed in chat are illustrative, not approved playable content. Avoid duplicate application of the same benefit to an outcome. No runtime changes authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
