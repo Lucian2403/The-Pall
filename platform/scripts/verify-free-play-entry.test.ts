@@ -82,7 +82,7 @@ test('Completed characters enter a new overview without changing the physical re
  const profile=source('apps/web/src/lib/CharacterHome.svelte');
  assert.ok(overview.includes("fetch(base+'/free-play',{cache:'no-store'})"));
  assert.ok(overview.includes('status=\'locked\''));
- assert.ok(overview.includes('activePage="overview"'));
+ assert.ok(overview.includes("activePage={showJobs?'jobs':'overview'}"));
  assert.ok(!overview.includes('Your life within the walls'));
  assert.ok(!overview.includes('free-play-entry'));
  assert.ok(overview.includes('access.announcementSeen===true'));
@@ -117,7 +117,7 @@ test('City map has a shared acknowledged catalogue, explicit travel action and d
  assert.equal(CITY_OVERVIEW.pointsOfInterest[0].name,'Home');
  assert.equal(CITY_OVERVIEW.pointsOfInterest.length,16);
  assert.equal(new Set(CITY_OVERVIEW.pointsOfInterest.map(p=>p.id)).size,16);
- assert.equal(CITY_OVERVIEW.pointsOfInterest.filter(p=>p.availability==='available').length,1);
+ assert.equal(CITY_OVERVIEW.pointsOfInterest.filter(p=>p.availability==='available').length,2);
  assert.ok(types.includes('pointsOfInterest:readonly CityPointOfInterest[]'));
  assert.match(city,/['"]\/free-play\/city['"]/);
  assert.ok(city.includes('filtered as point (point.id)'));
@@ -143,7 +143,7 @@ test('Journey requires a distinct available destination and settles once at its 
  const catalogue:CityCatalogue={...CITY_OVERVIEW,pointsOfInterest:[home,fixture]};
  const state={currentLocationId:home.id,revision:0,journey:null};
  const now=new Date('2026-11-25T12:00:00Z');
- assert.throws(()=>startCityJourney(state,CITY_OVERVIEW,fixture.id,now),/destination_unavailable/);
+ assert.throws(()=>startCityJourney(state,CITY_OVERVIEW,'clinic',now),/destination_unavailable/);
  assert.throws(()=>startCityJourney(state,catalogue,home.id,now),/already_at_destination/);
  const started=startCityJourney(state,catalogue,fixture.id,now);
  assert.equal(started.currentLocationId,home.id);
@@ -259,4 +259,30 @@ test('Owner-approved POI descriptions remain verbatim and render in the destinat
 ];
  assert.deepEqual(CITY_OVERVIEW.pointsOfInterest.map(p=>[p.name,p.description]),expected);
  assert.ok(source('apps/web/src/lib/CityOverview.svelte').includes('{selected.description}'));
+});
+
+
+test('Job Board is one read-only Free Play preview at an enabled travel destination',()=>{
+ const board=source('apps/web/src/lib/JobBoard.svelte');
+ const shell=source('apps/web/src/lib/TutorialShell.svelte');
+ const city=source('apps/web/src/lib/CityOverview.svelte');
+ const data=source('apps/web/src/lib/job-board-preview.ts');
+ assert.ok(shell.includes('href={jobsHref}')&&city.includes('return jobBoardHref(characterId)')&&city.includes('city?.currentLocationId==="job-board"&&!city.journey'));
+ assert.ok(data.includes("'/overview?view=jobs'"));
+ assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('onAccept={()=>acceptPreview(job)}'));
+ const card=source('apps/web/src/lib/JobNoticeCard.svelte');
+ assert.ok(card.includes('class="notice-select"')&&card.includes('onclick={onAccept}'));
+ assert.ok(!board.includes('class="selection"')&&!card.includes('job.symbol'));
+ assert.ok(!board.includes('fetch(')&&!data.includes('fetch('));
+ assert.equal(CITY_OVERVIEW.pointsOfInterest.find(p=>p.id==='job-board')?.availability,'available');
+});
+
+
+test('Debug time preference is local-development only and defaults to real time',async()=>{
+ const {instantTimedActions}=await import('../apps/api/src/developer-timing.ts');
+ assert.equal(instantTimedActions(undefined,{NODE_ENV:'development'}),false);
+ assert.equal(instantTimedActions('x=1; pall_timed_actions=off',{NODE_ENV:'development',API_HOST:'127.0.0.1'}),true);
+ assert.equal(instantTimedActions('pall_timed_actions=off',{NODE_ENV:'production',API_HOST:'127.0.0.1'}),false);
+ assert.equal(instantTimedActions('pall_timed_actions=off',{NODE_ENV:'development',API_HOST:'0.0.0.0'}),false);
+ assert.equal(instantTimedActions('pall_timed_actions=on',{NODE_ENV:'development'}),false);
 });

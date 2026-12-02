@@ -219,7 +219,7 @@
     restConfirmation=null;
     if(pending||activityBusy||!home?.completed)return;
     restMessage='';kitchenOpen=false;noticeExpanded=false;
-    await perform('rest');
+    if(await perform('rest')&&home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
   }
   function interactNotice(){
     if(pending||!home)return;

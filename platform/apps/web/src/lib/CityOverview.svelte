@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
+    import {jobBoardHref} from "./job-board-preview";
+    import JobBoard from "./JobBoard.svelte";
     import {
         cityWalkingSeconds,
         activityRunning,activityBlocks,
@@ -16,8 +18,8 @@
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void } = $props();
+        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -53,6 +55,8 @@
     );
     const selected = $derived(points.find((p) => p.id === selectedId));
     const activityBusy = $derived(activityRunning(city?.activity));
+    const showBoard=$derived(requestedJobBoard&&city?.currentLocationId==="job-board"&&!city.journey);
+    $effect(()=>{if(requestedJobBoard)selectedId="job-board";});
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -90,6 +94,7 @@
             : 0,
     );
     function href(p: CityPointOfInterest | undefined) {
+        if(p?.availability==="available"&&p.destination==="jobs")return jobBoardHref(characterId);
         return p?.availability === "available" &&
             p.destination &&
             /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(p.destination)
@@ -271,6 +276,9 @@
     {:else}<span class="poi-icon symbol" aria-hidden="true">{p.symbol}</span
         >{/if}
 {/snippet}
+{#if showBoard}
+  <JobBoard/>
+{:else}
 <main class="city-workspace" aria-labelledby="city-overview-title">
     <header class="heading">
         <h1 id="city-overview-title">City Map</h1>
@@ -410,7 +418,7 @@
                         {pending
                             ? "Starting…"
                             : selected.id === city.currentLocationId
-                              ? "Enter location"
+                              ? selected.destination==="jobs"?"Open Job Board":"Enter location"
                               : "Walk there"}
                     </button>
                     <p class="hint">
@@ -434,6 +442,7 @@
         >
     </footer>
 </main>
+{/if}
 
 <style>
     .city-workspace {
@@ -822,3 +831,4 @@
     .journey h3{font-size:20px;margin:5px 0 10px;line-height:1.2}
     .journey small{font-size:11px;letter-spacing:.08em;color:#ead1a7}
 </style>
+

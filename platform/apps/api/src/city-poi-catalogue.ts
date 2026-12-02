@@ -14,7 +14,7 @@ export const CITY_OVERVIEW: CityCatalogue = {
   pointsOfInterest: [
     poi(HOME_ID, 'Home', 'A shelter from the city\'s hardships. Rest, recover your strength and prepare for another day.', .52092, .33675, 1, 'home'),
     poi('inn', 'Inn', 'A warm meal and a moment\'s respite. Purchase food and replenish your strength before returning to work.', .82868, .52209, 2),
-    poi('job-board', 'Job Board', 'Employers seek willing hands. Find paid work suited to your skills and earn, not always, an honest coin.', .30685, .36476, 3),
+    poi('job-board', 'Job Board', 'Employers seek willing hands. Find paid work suited to your skills and earn, not always, an honest coin.', .30685, .36476, 3, 'jobs'),
     poi('city-board', 'City Board', 'Read municipal announcements, public notices and recent developments affecting the city and its inhabitants.', .23135, .59483, 4),
     poi('marketplace', 'Marketplace', 'Among crowded stalls and bargaining voices, buy and sell everyday goods at prevailing market prices.', .45967, .45959, 5),
     poi('clothing-trader', 'Clothing Trader', 'Purchase garments and protective attire suited to the city\'s labour and the hardships beyond its walls.', .65797, .36476, 6),
