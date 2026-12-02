@@ -83,6 +83,21 @@ Earn ordinary XP through actual relevant practice, not simply activity completio
 
 These are descriptive progression guidelines, not mechanical ranks or new unlock gates. Exact cumulative XP curve, rates, difficulty scaling, specialization advancement and breakthrough requirements remain separate decisions. Documentation only; no runtime implementation authorized.
 
+## Major Skill progression pace — provisional owner-approved balance (2026-12-02)
+
+Target cumulative effective training time for one Major Skill from an untrained baseline:
+
+| Level | Effective training hours |
+| ---: | ---: |
+| 15 | 3 |
+| 30 | 20 |
+| 50 | 100 |
+| 70 | 400 |
+| 90 | 1500 |
+| 100 | 3000 |
+
+Effective training means actual relevant practice at an appropriate learning difficulty, not login time or a guaranteed real-world completion time. These are provisional calibration targets, explicitly subject to playtesting and revision, not fixed minimum time gates. Preserve existing onboarding level grants. XP denomination, interpolation/curve, activity-specific learning rates and breakthrough effects remain to be approved.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
