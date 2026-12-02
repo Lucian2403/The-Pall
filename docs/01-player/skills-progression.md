@@ -142,6 +142,12 @@ The Major Skill threshold unlocks eligibility for the corresponding practical Br
 
 Major Skill primarily improves relevant general work efficiency (duration and resource consumption); specialization primarily improves discipline-specific proficiency (avoidable ordinary incident risk, skill-dependent actions and additional techniques/options). Both may determine job and advanced equipment eligibility. A job may require a minimum Major Skill level, a minimum relevant specialization rank, both, or neither, as its authored requirements dictate. Where both are mandatory, both must be satisfied; surplus Major Skill cannot substitute for an absent mandatory rank. Use permanent raw progression for these eligibility gates. Higher Major Skill alone does not grant specialization ranks. Breakthroughs unlock rank advancement through demonstrated competence. Exact numerical efficiency/risk/success modifiers and individual advanced job requirements remain pending; example jobs discussed in chat are illustrative, not approved playable content. Avoid duplicate application of the same benefit to an outcome. No runtime changes authorized.
 
+## Major Skill efficiency — provisional owner-approved balance (2026-12-02)
+
+For ordinary jobs, reduce base productive work duration and applicable base workload resource cost by 0.3% per raw Major Skill level exceeding the job's minimum requirement, capped at 30%. Let surplus = max(0, character raw Major Skill level − minimum required Major Skill level). The efficiency multiplier is 1 − min(0.30, 0.003 × surplus). At the minimum requirement there is no surplus-skill reduction. This uses the required level, not the recommended learning difficulty. For example, a character with Mechanics 100 performing a job requiring Mechanics 80 receives a 6% reduction. Existing eligibility gates still apply.
+
+Compose independent applicable duration modifiers multiplicatively, and likewise independent resource-cost modifiers multiplicatively, rather than summing percentage reductions. Do not apply the same modifier twice or infer unapproved incident-cost reductions. Exact rounding, condition sampling, mixed-skill activities and individual job tuning remain to be specified. This supersedes earlier candidate 20% absolute-level efficiency values in reference-job documentation. Initial balance subject to playtesting; no runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
