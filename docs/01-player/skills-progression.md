@@ -102,6 +102,23 @@ Effective training means actual relevant practice at an appropriate learning dif
 
 Baseline award: 100 XP per minute of effective training (before applicable learning modifiers). This is a common calibration reference across activities, not an unconditional reward for elapsed time. Approved cumulative XP calibration targets: level 15 = 18,000; 30 = 120,000; 50 = 600,000; 70 = 2,400,000; 90 = 9,000,000; 100 = 18,000,000. Example: four minutes of fully effective practice yields 400 XP before modifiers. All values remain configurable initial balance subject to small adjustments after playtesting. Exact intermediate-level thresholds, learning modifiers, instantaneous action attribution and fractional XP accounting remain pending. Preserve scripted onboarding level grants and zero ordinary XP during onboarding. No runtime changes authorized.
 
+## Learning difficulty — provisional owner-approved balance (2026-12-02)
+
+Distinguish the minimum required Major Skill level for eligibility from the recommended level used to measure learning difficulty. An inaccessible activity cannot be undertaken solely to earn increased XP. Normally keep the minimum job requirement no more than five levels below the recommended level; exceptions require authored justification and approval.
+
+| Character level relative to recommended activity level | XP effectiveness |
+| --- | ---: |
+| 5 or more below | 150% |
+| 3 below | 130% |
+| 1 below | 110% |
+| Equal | 100% |
+| 5 above | 75% |
+| 10 above | 50% |
+| 20 above | 25% |
+| 30 or more above | 0% |
+
+Interpolate linearly between adjacent anchors. Multiply the relevant baseline XP by this effectiveness, not by an additional bonus of the listed percentage. A harder accessible activity can offer greater learning potential but retains its own efficiency and risk consequences. All values are initial balancing parameters subject to playtesting. This does not authorize new activity access or change existing requirements. Other XP modifiers and rounding remain pending.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
