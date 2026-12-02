@@ -152,6 +152,10 @@ Compose independent applicable duration modifiers multiplicatively, and likewise
 
 Each relevant specialization rank reduces the corresponding avoidable ordinary incident probability by 5% relative to its base probability. For rank r (untrained = 0, I–VI = 1–6), multiply the eligible probability by (1 − 0.05 × r), giving a maximum 30% relative reduction at rank VI. For example, an eligible base probability of 40% becomes 38% at rank I and 28% at rank VI. Dark incidents and unavoidable external complications are unaffected. Respect incident eligibility, cooldowns and the existing rule that suppressed probability becomes uneventful work rather than being redistributed to other incidents. Do not stack reductions from unrelated ranks. Composition with other incident modifiers and skill-dependent resolution probabilities remain to be specified. Initial balance subject to playtesting; no runtime implementation authorized.
 
+## Specialization action success — provisional owner-approved balance (2026-12-02)
+
+For a relevant skill-dependent action, add 5 percentage points to base success probability per specialization rank (untrained = 0; I–VI = 1–6), up to +30 percentage points at VI. Guaranteed actions remain guaranteed, irrespective of this modifier. Ordinary skill-dependent actions may reach 100% through competence; genuinely hazardous actions retain their authored minimum failure risk even at rank VI. Focus and relevant attributes may modify the final probability; their coefficients, probability bounds/composition and exact authored base chances remain separate design decisions. Do not infer a bonus from an unrelated specialization or apply this modifier to incident generation. Initial balance subject to playtesting. No runtime changes authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
