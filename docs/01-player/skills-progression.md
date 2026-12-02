@@ -119,6 +119,10 @@ Distinguish the minimum required Major Skill level for eligibility from the reco
 
 Interpolate linearly between adjacent anchors. Multiply the relevant baseline XP by this effectiveness, not by an additional bonus of the listed percentage. A harder accessible activity can offer greater learning potential but retains its own efficiency and risk consequences. All values are initial balancing parameters subject to playtesting. This does not authorize new activity access or change existing requirements. Other XP modifiers and rounding remain pending.
 
+## Repetitive training — owner approved (2026-12-02)
+
+The approved learning-difficulty curve is the sole ordinary XP reduction for work becoming trivial relative to competence. Do not add a separate repetition-count, consecutive-job, activity-variety or daily XP penalty. Repeated meaningful practice at appropriate difficulty retains its learning value. Meaningful incident resolutions can grant additional XP for the skills actually practised; avoid rewarding mere interaction or counting the same practice twice. Exact incident XP accounting remains pending. This supersedes earlier suggestions of a separate repetition penalty, including deferred progression notes below and older reference-job wording. Preserve expedition practice eligibility and the scripted onboarding exception. No runtime changes authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
