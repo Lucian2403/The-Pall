@@ -12,7 +12,9 @@ import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
 import {activityBlocks,type CityCatalogue} from '@the-pall/game-core';
 import {settleActivity} from './activity-engine.js';
+import {instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
+import {CharacterConditionMissing} from './character-condition-store.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const base='/api/characters/:id/free-play';
@@ -100,14 +102,15 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
-   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command);
+   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie));
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
    return {...snapshot,...status};
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* Preserve original */}}
    if(error instanceof CityTravelConflict)return reply.code(409).send({error:error.message});
-   if(schemaMissing(error))return reply.code(503).send({error:'city_travel_schema_missing',setup:'npm run city-travel:migrate'});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(schemaMissing(error))return reply.code(503).send({error:'city_travel_schema_missing',setup:'npm run city-travel:migrate && npm run condition:migrate'});
    throw error;
   }finally{db.release();}
  }});
@@ -137,7 +140,8 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    await db.query('COMMIT');open=false;
    return result;
   }catch(error){
-   if(schemaMissing(error))return reply.code(503).send({error:'activity_schema_missing',setup:'npm run home:migrate'});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(schemaMissing(error))return reply.code(503).send({error:'activity_schema_missing',setup:'npm run home:migrate && npm run condition:migrate'});
    throw error;
   }finally{
    try{if(open)await db.query('ROLLBACK');}finally{db.release();}

@@ -10,6 +10,7 @@ import {getGameplayPool} from './database-pool.js';
 import {auth} from './auth.js';
 import {activityBlocks} from '@the-pall/game-core';
 import {settleActivity} from './activity-engine.js';
+import {CharacterConditionMissing} from './character-condition-store.js';
 import {physicallyAtHome} from './character-location.js';
 import {inventoryView,planTransfer,planEquip,InventoryInvalidAction,EQUIPMENT_SLOTS} from './inventory-model.js';
 import type {InventoryRow,StorageLocation,EquipmentSlot} from './inventory-model.js';
@@ -265,8 +266,9 @@ export function registerInventoryRoutes(app:FastifyInstance,options:{
    return result;
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* original error */}}
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
    if(schemaMissing(error))return reply.code(503).send({
-    error:'inventory_schema_missing',setup:'npm run inventory:migrate'
+    error:'inventory_schema_missing',setup:'npm run inventory:migrate && npm run condition:migrate'
    });
    throw error;
   }finally{db.release();}

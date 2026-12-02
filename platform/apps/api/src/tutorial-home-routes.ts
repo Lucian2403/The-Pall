@@ -17,8 +17,10 @@ import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
 import {notificationInbox} from './notification-store.js';
 import {settleActivity,startActivity} from './activity-engine.js';
+import {instantTimedActions} from './developer-timing.js';
 import {activityDefinition} from './activity-definitions.js';
 import {physicallyAtHome} from './character-location.js';
+import {CharacterConditionMissing,initializeCharacterCondition,readCharacterCondition} from './character-condition-store.js';
 
 type Session={user:{id:string;emailVerified:boolean}}|null;
 type Resolver=(headers:IncomingHttpHeaders)=>Promise<Session>;
@@ -36,7 +38,7 @@ function parse(input:unknown):Command{
  if(!['read_notice','put_down','finish','rest','pay_rent'].includes(String(v.action)))throw Error('invalid_action');
  return {kind:'action',requestId:v.requestId,expectedRevision:v.expectedRevision as number,action:v.action as Action|'pay_rent'};
 }
-const missing=(e:unknown)=>(e as {code?:string})?.code==='42P01';
+const missing=(e:unknown)=>['42P01','42883'].includes((e as {code?:string})?.code??'');
 const ready=(s:ClinicState|undefined)=>!!s&&s.phase==='LEFT'&&s.paid&&
  (s.outcome==='player_victory'||s.outcome==='player_defeat');
 const base='/api/characters/:id/tutorial/home';
@@ -70,8 +72,10 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     if((state.phase==='COMPLETE')!==(c.tutorial_status==='COMPLETED'))
      return reply.code(409).send({error:'home_completion_mismatch'});
     const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
+    const homeView=view(state,c.name,Number(c.coins),c.rent_paid_at);
+    if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
     await db.query('COMMIT');open=false;
-    return {...view(state,c.name,Number(c.coins),c.rent_paid_at),...activity,notifications,restOffer:restOffer(state)};
+    return {...homeView,...activity,notifications,restOffer:restOffer(state)};
    }
    if(c.tutorial_status!=='NOT_STARTED')return reply.code(409).send({error:'home_not_started'});
    const clinic=await db.query<{state:ClinicState}>('SELECT state FROM player_character_clinic WHERE character_id=$1',[c.id]);
@@ -79,7 +83,8 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    await db.query('COMMIT');open=false;
    return {needsStart:true,stage:8};
   }catch(error){
-   if(missing(error))return reply.code(503).send({error:'home_schema_missing',setup:'npm run home:migrate'});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(missing(error))return reply.code(503).send({error:'home_schema_missing',setup:'npm run home:migrate && npm run condition:migrate'});
    throw error;
   }finally{
    try{if(open)await db.query('ROLLBACK');}finally{db.release();}
@@ -127,6 +132,7 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    const saved=await db.query<{state:State}>(
     'SELECT state FROM player_character_tutorial_home WHERE character_id=$1 FOR UPDATE',[c.id]);
    let state:State;
+   let initializeCondition=false;
    let coins=Number(c.coins),paidAt=c.rent_paid_at;
    if(cmd.kind==='start'){
     if(saved.rowCount)state=saved.rows[0].state;
@@ -214,8 +220,7 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
       state=payment.state;coins=payment.coins;paidAt=paid.rows[0].paid_at;
      }else if(cmd.action==='rest'&&old.phase==='COMPLETE'){
       if(c.tutorial_status!=='COMPLETED')throw new HomeInvalidAction('home_completion_mismatch');
-      activity=await startActivity(db,c.id,'home.rest',cmd.requestId,activity);
-      // Starting reserves this revision but does not restore any resources.
+      // Reserve the Home revision before the engine can complete an instant run.
       state={...old,revision:old.revision+1};
      }else state=advance(old,cmd.action);
     }catch(error){
@@ -225,19 +230,30 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     if(state.phase==='COMPLETE'&&old.phase!=='COMPLETE'){
      await db.query("UPDATE player_characters SET tutorial_status='COMPLETED' WHERE id=$1",[c.id]);
      await archiveJournalTask(db,homeTask(c.id,state));
+     initializeCondition=true;
     }
     await db.query('UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
      [c.id,state.revision,JSON.stringify(state)]);
+     if(initializeCondition)await initializeCharacterCondition(db,c.id,new Date(activity.serverNow));
+     if(cmd.action==='rest'&&old.phase==='COMPLETE'){
+      activity=await startActivity(db,c.id,'home.rest',cmd.requestId,activity,instantTimedActions(req.headers.cookie));
+      if(activity.activity?.completedAt){
+       state=(await db.query<{state:State}>('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[c.id])).rows[0].state;
+      }
+     }
    }
    const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
-   const result={...view(state,c.name,coins,paidAt),...activity,notifications,restOffer:restOffer(state)};
+   const homeView=view(state,c.name,coins,paidAt);
+   if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
+   const result={...homeView,...activity,notifications,restOffer:restOffer(state)};
    await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
     [c.id,cmd.requestId,hash,JSON.stringify(result)]);
    await db.query('COMMIT');open=false;
    return result;
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* preserve original */}}
-   if(missing(error)||(error as {code?:string})?.code==='42703')return reply.code(503).send({error:'home_schema_missing',setup:'npm run home:migrate'});
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(missing(error)||(error as {code?:string})?.code==='42703')return reply.code(503).send({error:'home_schema_missing',setup:'npm run home:migrate && npm run condition:migrate'});
    throw error;
   }finally{db.release();}
  });

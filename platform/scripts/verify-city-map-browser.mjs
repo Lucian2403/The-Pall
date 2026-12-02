@@ -106,9 +106,9 @@ try{
     const points=[{id:'starter-rented-room',name:'Home',description:'Room',symbol:'⌂',icon:'',position:{x:.2,y:.6},displayOrder:1,availability:'available',destination:'home'},
      {id:'job-board',name:'Job Board',description:'Find paid work',symbol:'▤',icon:'',position:{x:.7,y:.3},displayOrder:2,availability:'available',destination:'qa-only'},
      {id:'clinic',name:'Clinic',description:'Medical services',symbol:'✚',icon:'',position:{x:.4,y:.3},displayOrder:3,availability:'unavailable',destination:null}];
-    let journey=null;window.cityStarts=0;
+    let journey=null,landed=false;window.cityStarts=0;
     window.previewJobBoard=new URL(location.href).searchParams.has('boardFixture');
-    const snapshot=()=>({cityId:'grand-cylinder-city',name:'Grand Cylinder City',config:{width:1400,height:1000,distanceScale:.02,walkingSpeed:1.4,minimumSeconds:2,roundingSeconds:1},pointsOfInterest:window.previewJobBoard?points.map(p=>p.id==='job-board'?{...p,availability:'unavailable',destination:null}:p):points,currentLocationId:'starter-rented-room',revision:journey?1:0,journey,serverNow:new Date().toISOString(),arrived:false});
+    const snapshot=()=>({cityId:'grand-cylinder-city',name:'Grand Cylinder City',config:{width:1400,height:1000,distanceScale:.02,walkingSpeed:1.4,minimumSeconds:2,roundingSeconds:1},pointsOfInterest:window.previewJobBoard?points.map(p=>p.id==='job-board'?{...p,destination:'jobs'}:p):points,currentLocationId:landed?'job-board':'starter-rented-room',revision:landed?2:journey?1:0,journey,serverNow:new Date().toISOString(),arrived:landed});
     window.fetch=(input,options)=>{
       const route=new URL(typeof input==='string'?input:input.url,location.href).pathname;
       if(route.startsWith(homeRoot)){
@@ -137,11 +137,13 @@ try{
       if(route===root)return Promise.resolve(json({character:{id:'qa-city',name:'QA City',origin:'Millhand',sex:'Male',coins:10,avatarId:null,welcomeSeen:true,startingLocation:'Home',health:{current:50,maximum:50},tutorial:{stage:8,status:'COMPLETED'}}}));
       if(route===root+'/free-play')return Promise.resolve(json({unlocked:true,announcementSeen:true}));
       if(route===root+'/free-play/city/travel'){
-        window.cityStarts++;journey={originId:'starter-rented-room',destinationId:'job-board',startedAt:new Date().toISOString(),arrivesAt:new Date(Date.now()+60000).toISOString()};
+        window.cityStarts++;
+        if(window.previewJobBoard&&document.cookie.includes('pall_timed_actions=off')){landed=true;journey=null;return Promise.resolve(json(snapshot()));}
+        journey={originId:'starter-rented-room',destinationId:'job-board',startedAt:new Date().toISOString(),arrivesAt:new Date(Date.now()+60000).toISOString()};
         return Promise.resolve(json(snapshot()));
       }
       if(route===root+'/free-play/city')return Promise.resolve(json(snapshot()));
-      if(route.endsWith('/dev/rewind-stage'))return Promise.resolve(json({enabled:false,canRewind:false,stage:8,targetStage:null}));
+      if(route.endsWith('/dev/rewind-stage'))return Promise.resolve(json({enabled:window.previewJobBoard,canRewind:false,stage:8,targetStage:null}));
       return Promise.resolve(json({error:'unavailable'},404));
     };
   })();`});
@@ -241,19 +243,19 @@ try{
     mkdirSync(folder,{recursive:true});writeFileSync(join(folder,'city-map-'+width+'.png'),Buffer.from(shot.data,'base64'));
     console.log('PASS: city map, parchment layout, synchronized selection, zoom-independent time, disabled POI, explicit travel at '+width+'px');
   }
-  // Production-like unavailable physical POI still opens the read-only notices.
+  // Real destination and debug switch: sidebar selects it; travel opens the notice board.
   for(const width of [1440,390,320]){
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await cmd('Page.navigate',{url:origin+'/characters/qa-city/overview?boardFixture=1'});
     await until(()=>evalJS("!!document.querySelector('.marker[aria-label^=\"Job Board\"]')"),30000,'Board entry fixture');
     await evalJS("document.querySelector('.marker[aria-label^=\"Job Board\"]').click()");
-    await until(()=>evalJS("!!document.querySelector('.details a.walk')"),5000,'Job Board preview link');
-    const link=await evalJS("document.querySelector('.details a.walk').getAttribute('href')");
-    assert.equal(link,'/characters/qa-city/overview?view=jobs');
-    assert.equal(await evalJS("document.querySelector('a[title=\"Jobs\"]').getAttribute('href')"),link);
-    await evalJS("document.querySelector('.details a.walk').click()");
-    await until(()=>evalJS("document.querySelectorAll('.notice[data-job]').length===6"),5000,'Six preview notices');
-    assert.equal(await evalJS("window.cityStarts"),0,'No journey created');
+    await until(()=>evalJS("!!document.querySelector('.details button.walk')&&!!document.querySelector('button[title^=\"Developer only: changes waiting\"]')"),5000,'Job Board travel and developer switch');
+    assert.equal(await evalJS("document.querySelector('a[title=\"Jobs\"]').getAttribute('href')"),'/characters/qa-city/overview?view=jobs');
+    assert.equal(await evalJS("!!document.querySelector('.notice[data-job]')"),false,'Board hidden until arrival');
+    await evalJS("(()=>{const button=document.querySelector('button[title^=\"Developer only: changes waiting\"]');if(button.getAttribute('aria-pressed')==='true')button.click()})()");
+    await evalJS("document.querySelector('.details button.walk').click()");
+    await until(()=>evalJS("document.querySelectorAll('.notice[data-job]').length===6"),5000,'Six preview notices after instant arrival');
+    assert.equal(await evalJS("window.cityStarts"),1,'One travel command');
     assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'No board page overflow');
     assert.equal(await evalJS("document.querySelectorAll('.notice .accept').length"),0,'No accept button before selection');
     assert.equal(await evalJS("!!document.querySelector('.selection,.board-heading,.notice .sketch')"),false,'No separate detail strip, heading plaque or notice icons');

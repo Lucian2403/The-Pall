@@ -1,11 +1,6 @@
-import type {CityPointOfInterest} from '@the-pall/game-core';
-
-/** UI-only entry. Keep the physical POI unavailable until real reporting/travel is approved. */
+/** Shared Job Board route; the city snapshot checks physical arrival before displaying it. */
 export function jobBoardHref(characterId:string){
   return '/characters/'+encodeURIComponent(characterId)+'/overview?view=jobs';
-}
-export function isJobBoardPreview(point:CityPointOfInterest|undefined){
-  return point?.id==='job-board'&&point.availability==='unavailable';
 }
 
 export type JobRisk='Low'|'Moderate';

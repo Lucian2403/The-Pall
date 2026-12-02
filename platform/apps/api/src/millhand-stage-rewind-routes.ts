@@ -1,3 +1,4 @@
+import {developerToolsEnabled} from './developer-timing.js';
 /**
  * Local developer tool for replaying Millhand and Bellrunner introduction stages with one
  * existing character. Registered only when the API binds to loopback AND
@@ -30,9 +31,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
   const db=getGameplayPool(app,options.pool);
   const resolveSession=options.resolveSession??(async(headers:IncomingHttpHeaders)=>
     auth.api.getSession({headers:fromNodeHeaders(headers)}));
-  const host=process.env.API_HOST??'127.0.0.1';
-  const loopback=host==='127.0.0.1'||host==='::1'||host==='localhost';
-  if(process.env.NODE_ENV==='production'||!loopback)return;
+  if(!developerToolsEnabled())return;
 
   app.get<{Params:Params}>('/api/characters/:id/dev/rewind-stage',async(req,reply)=>{
     const session=await resolveSession(req.headers);
@@ -748,6 +747,10 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
         const announcementColumn=await client.query(
           "SELECT 1 FROM pg_attribute WHERE attrelid='player_characters'::regclass AND attname='free_play_intro_seen_at' AND NOT attisdropped"
         );
+        const conditionTable=await client.query("SELECT to_regclass('player_character_condition') AS name");
+        if(conditionTable.rows[0]?.name){
+          await client.query('DELETE FROM player_character_condition WHERE character_id=$1',[req.params.id]);
+        }
         const activityTable=await client.query("SELECT to_regclass('player_character_activity') AS name");
         if(activityTable.rows[0]?.name){
           await client.query('DELETE FROM player_character_activity WHERE character_id=$1',[req.params.id]);

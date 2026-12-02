@@ -3,7 +3,6 @@
  import {dev} from '$app/environment';
  import type {CityPointOfInterest} from '@the-pall/game-core';
  import {cityMapAssets as assets} from './city-map-assets';
- import {isJobBoardPreview} from './job-board-preview';
  let {points,width,height,selectedId,currentId,travelId,onSelect}:{
   points:readonly CityPointOfInterest[];width:number;height:number;selectedId:string;
   currentId:string;travelId:string|null;onSelect:(id:string)=>void
@@ -125,9 +124,9 @@
   {/if}
   {#each points as p (p.id)}
    <button type="button" class="marker" class:selected={selectedId===p.id} class:current={currentId===p.id}
-    class:unavailable={p.availability==='unavailable'&&!isJobBoardPreview(p)} class:travelling={travelId===p.id}
+    class:unavailable={p.availability==='unavailable'} class:travelling={travelId===p.id}
     style:left={x+p.position.x*width*scale+'px'} style:top={y+p.position.y*height*scale+'px'}
-    aria-label={p.name+(currentId===p.id?' — current location':'')+(isJobBoardPreview(p)?' — browse notices':p.availability==='unavailable'?' — unavailable':'')}
+    aria-label={p.name+(currentId===p.id?' — current location':'')+(p.availability==='unavailable'?' — unavailable':'')}
     aria-pressed={selectedId===p.id} title={p.name} onclick={(e)=>select(e,p.id)}>
     {#if assets.useFinalIcons&&!failedIcons[p.id]}
      <img src={p.icon} alt="" onerror={()=>{failedIcons={...failedIcons,[p.id]:true};}}/>

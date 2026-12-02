@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
-    import {jobBoardHref,isJobBoardPreview} from "./job-board-preview";
+    import {jobBoardHref} from "./job-board-preview";
+    import JobBoard from "./JobBoard.svelte";
     import {
         cityWalkingSeconds,
         activityRunning,activityBlocks,
@@ -17,8 +18,8 @@
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void } = $props();
+        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -54,7 +55,8 @@
     );
     const selected = $derived(points.find((p) => p.id === selectedId));
     const activityBusy = $derived(activityRunning(city?.activity));
-    const previewSelected=$derived(isJobBoardPreview(selected));
+    const showBoard=$derived(requestedJobBoard&&city?.currentLocationId==="job-board"&&!city.journey);
+    $effect(()=>{if(requestedJobBoard)selectedId="job-board";});
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -92,6 +94,7 @@
             : 0,
     );
     function href(p: CityPointOfInterest | undefined) {
+        if(p?.availability==="available"&&p.destination==="jobs")return jobBoardHref(characterId);
         return p?.availability === "available" &&
             p.destination &&
             /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(p.destination)
@@ -273,6 +276,9 @@
     {:else}<span class="poi-icon symbol" aria-hidden="true">{p.symbol}</span
         >{/if}
 {/snippet}
+{#if showBoard}
+  <JobBoard/>
+{:else}
 <main class="city-workspace" aria-labelledby="city-overview-title">
     <header class="heading">
         <h1 id="city-overview-title">City Map</h1>
@@ -342,7 +348,6 @@
                                 {:else if point.id === city.journey?.destinationId}<small
                                         >Walking</small
                                     >
-                                {:else if isJobBoardPreview(point)}<small>Browse notices</small>
                                 {:else if point.availability === "unavailable"}<small
                                         >Unavailable</small
                                     >{/if}
@@ -388,11 +393,6 @@
                 {#if selected}
                     <h2>{@render poiIcon(selected)}{selected.name}</h2>
                     <p><strong>{selected.description}</strong></p>
-                    {#if previewSelected}
-                      <p>Browse the notice board without travelling.</p>
-                      <a class="walk pall-framed-button" href={jobBoardHref(characterId)}>Open Job Board</a>
-                      <p class="hint">Preview only. Your current location does not change.</p>
-                    {:else}
                     <p class="walking-time">
                         {selected.id === city.currentLocationId
                             ? "Current location"
@@ -418,14 +418,13 @@
                         {pending
                             ? "Starting…"
                             : selected.id === city.currentLocationId
-                              ? "Enter location"
+                              ? selected.destination==="jobs"?"Open Job Board":"Enter location"
                               : "Walk there"}
                     </button>
                     <p class="hint">
                         Selecting a location does not start travel. Use “Walk
                         there” to move to it.
                     </p>
-                    {/if}
                 {/if}
                 {#if errorMessage}<p role="alert">{errorMessage}</p>
                     <button
@@ -443,9 +442,9 @@
         >
     </footer>
 </main>
+{/if}
 
 <style>
-    a.walk{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;min-height:42px}
     .city-workspace {
         --city-paper: url("/ui-kit/city/parchment-grain.svg");
         --city-frame: url("/ui-kit/city/engraved-frame.svg");

@@ -27,8 +27,8 @@ async function serverTime(db: pg.PoolClient): Promise<Date> {
 /** Caller MUST hold the owning character row lock in an open transaction.
  * The outcome and completion marker are committed together. No worker or
  * browser callback is required: the first authorized read reconciles elapsed time. */
-export async function settleActivity(db: pg.PoolClient, id: string): Promise<ActivitySnapshot> {
-  const now = await serverTime(db);
+export async function settleActivity(db: pg.PoolClient, id: string, at?:Date): Promise<ActivitySnapshot> {
+  const now = at ?? await serverTime(db);
   const exists = await db.query("SELECT to_regclass('player_character_activity') AS name");
   if (!exists.rows[0]?.name) return {activity: null, serverNow: now.toISOString()};
   const row = (await db.query<Row>(
@@ -36,7 +36,7 @@ export async function settleActivity(db: pg.PoolClient, id: string): Promise<Act
     [id])).rows[0];
   let activity = row ? toRun(row) : null;
   if (activity && activityCanFinish(activity, now)) {
-    await activityDefinition(activity.key).complete(db, id);
+    await activityDefinition(activity.key).complete(db, id, now);
     await db.query('UPDATE player_character_activity SET completed_at=$2 WHERE character_id=$1', [id, now]);
     const duration=(Date.parse(activity.endsAt)-Date.parse(activity.startedAt))/1000;
     if(requiresActivityNotification(duration)){
@@ -50,7 +50,7 @@ export async function settleActivity(db: pg.PoolClient, id: string): Promise<Act
 /** Adapter validates its command/revision/receipt before calling this function.
  * One running activity per character, even across parallel tabs. */
 export async function startActivity(
-  db: pg.PoolClient, id: string, key: string, requestId: string, current: ActivitySnapshot
+  db: pg.PoolClient, id: string, key: string, requestId: string, current: ActivitySnapshot, instant=false
 ): Promise<ActivitySnapshot> {
   if (activityRunning(current.activity)) throw Error('activity_in_progress');
   const definition = activityDefinition(key);
@@ -60,7 +60,8 @@ export async function startActivity(
     throw Error('invalid_activity_duration');
   await definition.prepare(db, id);
   const now = await serverTime(db);
-  const end = new Date(now.getTime() + definition.durationSeconds * 1000);
+  // Retain a positive persisted interval without fabricating full elapsed work.
+  const end = new Date(now.getTime() + (instant?1:definition.durationSeconds*1000));
   const row = (await db.query<Row>(
     `INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at,completed_at)
      VALUES($1,$2,$3,$4,$5,NULL)
@@ -70,5 +71,9 @@ export async function startActivity(
      RETURNING run_id,activity_key,started_at,ends_at,completed_at`,
     [id,requestId,key,now,end])).rows[0];
   if (!row) throw Error('activity_in_progress');
+  if(instant){
+    const finishedAt=await serverTime(db);
+    return settleActivity(db,id,new Date(Math.max(finishedAt.getTime(),end.getTime())));
+  }
   return {activity: toRun(row), serverNow: now.toISOString()};
 }

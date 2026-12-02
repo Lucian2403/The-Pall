@@ -211,6 +211,12 @@
   // Rewind is a development-only server capability. The live game never
   // exposes this button, even if someone manually opens an onboarding URL.
   let canRewind=$state(false);
+  let canDebugTime=$state(false);
+  let timedActions=$state(true);
+  function toggleTimedActions(){
+    timedActions=!timedActions;
+    document.cookie='pall_timed_actions='+(timedActions?'on':'off')+'; Path=/; SameSite=Lax';
+  }
   let rewinding=$state(false);
   let rewindError=$state('');
   let rewindFromStage=$state<number|null>(null);
@@ -291,6 +297,7 @@
     if(origin!=='Millhand'&&origin!=='Bellrunner'&&origin!=='Stitcher')return;
     let stale=false;
     canRewind=false;
+    canDebugTime=false;
     rewindFromStage=null;
     rewindTargetStage=null;
     void (async()=>{
@@ -300,6 +307,8 @@
         const data=await response.json() as {enabled:boolean;canRewind:boolean;stage:number;targetStage:number|null};
         if(stale||data.stage!==currentStage)return;
         canRewind=data.enabled&&data.canRewind;
+        canDebugTime=data.enabled;
+        timedActions=!document.cookie.split(';').some(part=>part.trim()==='pall_timed_actions=off');
         rewindFromStage=data.stage;
         rewindTargetStage=data.targetStage;
       }catch{/* Developer-only capability unavailable; hide control. */}
@@ -580,6 +589,9 @@
           onclick={() => {void rewindOneStage();}}>
           {rewinding?'Rewinding…':'← Back to Stage '+rewindTargetStage}
         </button>
+      {/if}
+      {#if canDebugTime&&tutorialComplete}
+        <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
       {/if}
       {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
         <div class="hud-activity" aria-label="Current activity">
