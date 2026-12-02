@@ -148,6 +148,10 @@ For ordinary jobs, reduce base productive work duration and applicable base work
 
 Compose independent applicable duration modifiers multiplicatively, and likewise independent resource-cost modifiers multiplicatively, rather than summing percentage reductions. Do not apply the same modifier twice or infer unapproved incident-cost reductions. Exact rounding, condition sampling, mixed-skill activities and individual job tuning remain to be specified. This supersedes earlier candidate 20% absolute-level efficiency values in reference-job documentation. Initial balance subject to playtesting; no runtime implementation authorized.
 
+## Specialization incident-risk benefit — provisional owner-approved balance (2026-12-02)
+
+Each relevant specialization rank reduces the corresponding avoidable ordinary incident probability by 5% relative to its base probability. For rank r (untrained = 0, I–VI = 1–6), multiply the eligible probability by (1 − 0.05 × r), giving a maximum 30% relative reduction at rank VI. For example, an eligible base probability of 40% becomes 38% at rank I and 28% at rank VI. Dark incidents and unavoidable external complications are unaffected. Respect incident eligibility, cooldowns and the existing rule that suppressed probability becomes uneventful work rather than being redistributed to other incidents. Do not stack reductions from unrelated ranks. Composition with other incident modifiers and skill-dependent resolution probabilities remain to be specified. Initial balance subject to playtesting; no runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
