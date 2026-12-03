@@ -306,6 +306,16 @@ Select randomly from context-compatible handcrafted variants; avoid the same var
 
 Earlier proposed careful-contract quality objectives (distinct from dialogue approval) still require explicit confirmation, particularly the distinction between minor violations and satisfactory work. No runtime implementation authorized.
 
+## J7.3 — Careful contract quality objectives (owner approved 2026-12-03)
+
+| Family | Primary objective | Bonus objective |
+| --- | --- | --- |
+| Coal Unloading | Deliver cargo without significant loss | Zero additional cargo loss |
+| Steam Pump Maintenance | Restore functionality without additional damage | Resolve all existing defects |
+| Checking Delivery Records | Verify records without major errors | Resolve all existing discrepancies |
+
+Minor contractual violations still cap performance at Poor; major irreversible violations yield Failed. A missed bonus alone does not reduce performance below Satisfactory. Do not attribute pre-existing defects or discrepancies to the worker. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
