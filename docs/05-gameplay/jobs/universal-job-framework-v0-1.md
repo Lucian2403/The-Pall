@@ -258,6 +258,24 @@ Nine ordinary incident definitions and one shared dark incident family, The Hidd
 
 For The Hidden Letter and analogous narrative-generating dark incidents, permanent unique-discovery exclusion begins upon meaningful discovery, not mere appearance. Opening and reading the letter unlocks its quest and permanently removes this discovery from the incident pool. Keeping it sealed also removes it from the pool, with later access through the retained letter. Handing it to the employer or ignoring it leaves the discovery eligible after the existing cooldowns (five completed jobs between dark incidents globally and thirty completed jobs before the same incident family can recur). Every trigger starts the applicable cooldown regardless of choice. Use a shared discovery identity across workplace variants, the existing 5% base dark category probability and no skill-based reduction. Do not add alternative NPC discovery branches merely to compensate for rejection. Letter contents, retained-item implementation and the actual quest entry/follow-up content remain to be authored; do not expose unavailable quests. This supersedes the older once-on-trigger rule specifically for narrative-generating discoveries. No runtime implementation authorized.
 
+## J7.1 — Initial ordinary incident resolutions (owner approved 2026-12-03)
+
+Use the approved Safe (45s, 2 resource, 100%), Skilled (25s, 5 resource, 75% base) and Risky (5s, 10 resource, 50% base) authoring profiles. Coal and pump actions use Stamina; records actions use Composure unless an explicitly authored exception applies.
+
+| Family / incident | Safe | Skilled | Risky | Skilled failure | Risky failure |
+| --- | --- | --- | --- | --- | --- |
+| Coal / Torn sack | Repack coal | Patch sack | Continue carrying | Repacking required | Minor coal loss |
+| Coal / Damaged handcart | Request replacement | Repair wheel | Continue using cart | Replacement required | Cart breaks; replacement required |
+| Coal / Unstable cargo | Unload and restack | Secure cargo | Move unsecured load | Restacking required | Significant coal loss |
+| Pump / Stubborn valve | Request assistance | Loosen valve | Force valve | Assistance required | Valve damaged; corrective repair required |
+| Pump / Damaged tool | Request replacement | Repair tool | Continue using tool | Replacement required | Tool breaks; replacement required |
+| Pump / Pressure buildup | Release pressure slowly | Adjust regulator | Continue repair under pressure | Manual pressure release required | Pump damage; major contractual violation |
+| Records / Missing signature | Request confirmation | Verify supporting records | Approve unsigned document | Confirmation required | Minor contractual violation |
+| Records / Duplicate invoice | Request clerk assistance | Cross-check invoices | Approve both invoices | Assistance required | Major accounting error |
+| Records / Incorrect cargo quantity | Request recount | Reconcile delivery records | Accept recorded quantity | Recount required | Major reporting error |
+
+Successful actions resolve the incident and preserve contractual performance. Guaranteed corrective actions use the Safe profile; previously consumed time/resources remain spent. Minor contractual violations cap performance at Poor; irreversible major violations yield Failed. Damaged handcart requires a handcart in use. All incidents obey compatibility, probability and cooldown rules. Initial batch excludes injury consequences. Dialogue, secondary skill associations and action-specific cost exceptions remain to be finalized. Numerical tuning provisional; no runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
