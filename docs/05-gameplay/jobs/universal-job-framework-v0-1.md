@@ -140,6 +140,34 @@ Apply the following settlement multipliers to the agreed contractual wage:
 
 Excellent requires fulfillment of the primary and bonus objectives. Missing the bonus alone is not poor performance. Preserve the approved objective-based distinction between satisfactory, poor and failed outcomes. **Owner-approved failed-job settlement (2026-12-03):** pay half the value of usable work completed: contractual wage × 0.50 × usable-work fraction (0–1), with final payment rounded to the nearest whole coin (half coins round upward). Use usable accepted work, not elapsed time or nominal progress alone. Work rendered unusable pays zero. Voluntary abandonment always pays zero regardless of usable work. The family-specific measurement of usable work remains to be defined. Apply the same nearest-whole-coin rounding to final performance settlement. Values remain provisional pending broader economic balancing. No runtime implementation authorized.
 
+## J2–J6 consolidated rules — owner approved (2026-12-03)
+
+These decisions supplement and, where conflicting, supersede earlier provisional rules. Documentation only, not implementation authorization.
+
+### J2 — Productive work
+
+Calculate base adjusted productive workload duration at Start Work and hold it fixed; subsequent condition changes affect relevant action probabilities, not the original workload duration. Consume base workload resources proportionally to actual productive progress, independently of elapsed world time. Unlimited breaks permit eligible passive recovery; no travel during a break. Resume explicitly. Contract deadlines continue through breaks and incidents. Committed incident actions must resolve before abandonment; abandonment pays nothing and refunds no spent resources.
+
+### J3 — Generation and discovery
+
+Six personal board slots: two established, two developing and two exploratory profession listings. Maximum two per Major Skill; target four to six distinct primary Major Skill/specialization combinations across eligible authored offers. Generate only jobs for which the character meets the requirements; basic entry-level work does not require a prior specialization. During the initial three-family release, use one playable offer from each defined family and three non-playable placeholders; full distribution constraints apply when enough eligible content exists. Placeholders never count as playable offers or grant rewards. An accepted board offer remains reserved in its original slot; replace immediately upon completed, failed or abandoned settlement. Pre-start cancellation restores the original offer. Each employer may have one persistent direct offer outside the board, generated through the same rules filtered by workplace/profession. Refresh/revisit never rerolls offers. One accepted job across both channels. Exact classification/tie-breaking for established/developing/exploratory, and direct-offer replacement/selection details remain to be specified.
+
+### J4 — Reporting and task display
+
+Character-page task statuses: Accepted (report to employer), Preparing (inspect and prepare), Working, On break, Awaiting decision, Completed (outcome recorded). Preserve distinct failure and abandonment outcomes, free pre-start cancellation and common reporting lifecycle for board and direct employment.
+
+### J5 — Incidents
+
+Retain 55% uneventful, 40% ordinary, 5% dark base distribution and at most one incident per novice job. Apply careful/standard/rushed relative avoidable ordinary incident probability multipliers of 0.75/1.00/1.25 respectively. Unavoidable and dark incidents unaffected. Cooldowns count completed jobs settling after the triggering job, excluding failures and abandonment. Incomplete incident content cannot be generated; suppressed probability returns to uneventful work. Detailed individual incident effects and probability composition still require specification.
+
+### J6 — Progression and settlement
+
+Award workload XP from equivalent base workload completed, not extra elapsed time from slower approaches, breaks or deliberate delays. Award incident XP only for actual relevant practice. Failed/abandoned jobs retain XP earned through completed practice. Exactly-once payment and XP settlement. See approved wage rules above and [Skills and Progression](../../01-player/skills-progression.md) for shared progression and action modifiers. Exact intermediate XP thresholds, incident XP amounts and fractional accounting remain open.
+
+### J7 — Reference families
+
+Complete numerical workload/equipment balance, individual incident costs/chances/consequences, contract objectives, employer dialogue and end-to-end specifications for Coal Unloading, Steam Pump Maintenance and Checking Delivery Records. No additional playable job families or separate minigames authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
