@@ -183,6 +183,20 @@ Complete numerical workload/equipment balance, individual incident costs/chances
 
 These are base productive workload durations and total resource costs before modifiers. Steam Pump Maintenance may incur additional Composure costs through relevant incident actions. All new balance values are approved provisionally, subject to playtesting. Individual equipment modifiers, objective thresholds and incident definitions remain pending. No runtime implementation authorized.
 
+## Reference equipment modifiers — provisional owner approval (2026-12-03)
+
+| Family | Equipment | Productive duration multiplier | Base resource cost multiplier |
+| --- | --- | ---: | ---: |
+| Coal Unloading | Manual carrying | 1.00 | 1.00 |
+| Coal Unloading | Wheelbarrow | 0.85 | 0.75 |
+| Coal Unloading | Handcart | 0.75 | 0.60 |
+| Steam Pump Maintenance | Basic tools | 1.00 | 1.00 |
+| Steam Pump Maintenance | Maintenance toolkit | 0.80 | 0.75 |
+| Checking Delivery Records | Basic records | 1.00 | 1.00 |
+| Checking Delivery Records | Complete reference ledger | 0.80 | 0.80 |
+
+Equipment is employer-provided, contract-dependent and job-local. Better equipment has no artificial disadvantages. Apply these modifiers multiplicatively with applicable base workload modifiers, not to unrelated incident costs. Coal values retain earlier approvals; Steam Pump and Delivery Records values are provisional playtest balance. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
