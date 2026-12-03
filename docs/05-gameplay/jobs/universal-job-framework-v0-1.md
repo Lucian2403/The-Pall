@@ -130,7 +130,7 @@ Apply the following settlement multipliers to the agreed contractual wage:
 | Failed | 0–50% |
 | Abandoned | 0% |
 
-Excellent requires fulfillment of the primary and bonus objectives. Missing the bonus alone is not poor performance. Preserve the approved objective-based distinction between satisfactory, poor and failed outcomes. The exact failed-job partial-payment rule and integer coin rounding remain to be defined; the 0–50% range is not permission to choose a random payout. Values remain provisional pending broader economic balancing. No runtime implementation authorized.
+Excellent requires fulfillment of the primary and bonus objectives. Missing the bonus alone is not poor performance. Preserve the approved objective-based distinction between satisfactory, poor and failed outcomes. **Owner-approved failed-job settlement (2026-12-03):** pay half the value of usable work completed: contractual wage × 0.50 × usable-work fraction (0–1), with final payment rounded to the nearest whole coin (half coins round upward). Use usable accepted work, not elapsed time or nominal progress alone. Work rendered unusable pays zero. Voluntary abandonment always pays zero regardless of usable work. The family-specific measurement of usable work remains to be defined. Apply the same nearest-whole-coin rounding to final performance settlement. Values remain provisional pending broader economic balancing. No runtime implementation authorized.
 
 ## Remaining design parts
 
