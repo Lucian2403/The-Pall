@@ -276,6 +276,10 @@ Use the approved Safe (45s, 2 resource, 100%), Skilled (25s, 5 resource, 75% bas
 
 Successful actions resolve the incident and preserve contractual performance. Guaranteed corrective actions use the Safe profile; previously consumed time/resources remain spent. Minor contractual violations cap performance at Poor; irreversible major violations yield Failed. Damaged handcart requires a handcart in use. All incidents obey compatibility, probability and cooldown rules. Initial batch excludes injury consequences. Dialogue, secondary skill associations and action-specific cost exceptions remain to be finalized. Numerical tuning provisional; no runtime implementation authorized.
 
+## J7.2 — The Hidden Letter narrative scope (owner direction, 2026-12-03)
+
+The Hidden Letter is the entry point to a substantial, story- and lore-driven overarching quest composed of many interconnected smaller quests, not a short standalone investigation. The player cannot complete the entire arc in one sitting: later constituent quests require higher Major Skill levels and specific specialization ranks, with some prerequisites determined by choices made in earlier constituent quests. Preserve meaningful progression and narrative consequences. The prior proposed short five-stage investigation, title, premise, 75-coin reward and associated details were not approved. Exact plot, lore, branching structure, prerequisites, rewards and release scope remain to be designed separately; do not generate an incident promising an unavailable quest entry. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
