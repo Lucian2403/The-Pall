@@ -72,6 +72,10 @@ The exact diversity-counting rule (Major Skills versus primary Major Skill/speci
 
 Maintain the six-offer and skill-diversity requirements when replacing offers. Abandonment already forfeits wages and consumed resources/time; no additional reroll penalty is approved. Owner accepted these rules for now, subject to playtesting and later revision. Exact transition timing and treatment of accepted offers in the board count remain open.
 
+### Direct employment — owner-approved discovery channel (2026-12-03)
+
+Players may visit a workplace and ask the appropriate employer NPC for available work in its profession. Use the same job generator, eligible authored job definitions, contract model, execution, progression and settlement as Job Board employment, filtered by workplace/profession. No separate employment engine or Preferred Profession setting. The one-accepted-job restriction applies across both channels. Clinic/Medicine is an illustrative destination for future defined medical jobs, not approval of playable content. Exact direct-offer persistence, replacement and reroll prevention, relationship to the six personal board offers, and employer-specific eligibility/interaction details remain to be defined. No runtime implementation authorized.
+
 ## 3. Lifecycle — approved job acceptance (2026-12-01)
 
 - Only one accepted job per character at a time.
