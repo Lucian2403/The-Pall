@@ -196,6 +196,10 @@ The maximum cumulative effective training target is reduced from 3,000 to 1,500 
 
 Retain the 100 XP per equivalent effective practice minute denomination. The revised targets replace the earlier calibration above; all remain provisional for playtesting. Aim for endgame competence around levels 60–70 rather than requiring maximum mastery; exact content gates remain separate design decisions. Higher levels represent exceptional mastery, not a mandatory universal endgame prerequisite. Exact interpolation and integer level thresholds, particularly early levels, remain pending. No runtime implementation authorized.
 
+## Early Major Skill XP anchors — provisional owner approval (2026-12-03)
+
+Cumulative XP targets: level 0 = 0; level 1 = 200; level 3 = 1,000; level 5 = 2,400; level 10 = 8,400; level 15 = 18,000. Preserve existing explicit character-creation and tutorial level grants. Intermediate integer thresholds and exact curve construction remain to be specified. Higher-level activity XP scaling beyond existing base workload and relative learning effectiveness is a separate open decision. Values provisional for playtesting. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
