@@ -223,6 +223,16 @@ Evaluate actual contract objectives and authored violation severity, not a hidde
 
 Apply all contract-specific primary requirements, including careful-handling requirements; absence of bonus achievement alone never reduces satisfactory performance. Pre-existing faults are not worker violations. For urgent contracts, evaluate normally through the deadline inclusive; elapsed time greater than the deadline but at most 125% of that deadline caps the outcome at Poor; greater than 125% forces Failed. This is a cap, never an upgrade of an independently worse outcome. Missing a deadline does not automatically terminate productive work. Usable work remains eligible for the approved failed-job payment formula; abandonment remains unpaid. Individual incident definitions assign minor/major violations without separate cargo-weight, component-condition or paperwork simulations. Values provisional for playtesting. No runtime implementation authorized.
 
+## Incident action authoring profiles — provisional owner-adjusted balance (2026-12-03)
+
+| Profile | Additional action duration | Immediate resource cost | Base success |
+| --- | ---: | ---: | ---: |
+| Safe | 45 seconds | 2 points | 100% |
+| Skilled | 25 seconds | 5 points | 75% |
+| Risky | 5 seconds | 10 points | 50% |
+
+These are reusable default authoring values, not mandatory values for every action. Use Stamina or Composure according to actual exertion. Individual actions may override defaults where justified. Guaranteed actions remain guaranteed; applicable specialization, attribute and Focus modifiers and genuine hazard probability caps follow the approved shared action rules. Failed actions have authored consequences and fallback branches, not a fresh randomly generated incident. Values are provisional for playtesting. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
