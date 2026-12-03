@@ -85,7 +85,7 @@ These are descriptive progression guidelines, not mechanical ranks or new unlock
 
 ## Major Skill progression pace — provisional owner-approved balance (2026-12-02)
 
-Target cumulative effective training time for one Major Skill from an untrained baseline:
+Historical calibration, superseded by the revised 2026-12-03 progression pace below. Original cumulative effective training time targets:
 
 | Level | Effective training hours |
 | ---: | ---: |
@@ -100,7 +100,7 @@ Effective training means actual relevant practice at an appropriate learning dif
 
 ## XP denomination — provisional owner-approved balance (2026-12-02)
 
-Baseline award: 100 XP per minute of effective training (before applicable learning modifiers). This is a common calibration reference across activities, not an unconditional reward for elapsed time. Approved cumulative XP calibration targets: level 15 = 18,000; 30 = 120,000; 50 = 600,000; 70 = 2,400,000; 90 = 9,000,000; 100 = 18,000,000. Example: four minutes of fully effective practice yields 400 XP before modifiers. All values remain configurable initial balance subject to small adjustments after playtesting. Exact intermediate-level thresholds, learning modifiers, instantaneous action attribution and fractional XP accounting remain pending. Preserve scripted onboarding level grants and zero ordinary XP during onboarding. No runtime changes authorized.
+Baseline award: 100 XP per minute of effective training (before applicable learning modifiers). This is a common calibration reference across activities, not an unconditional reward for elapsed time. Original cumulative XP calibration targets (superseded by revised 2026-12-03 targets below): level 15 = 18,000; 30 = 120,000; 50 = 600,000; 70 = 2,400,000; 90 = 9,000,000; 100 = 18,000,000. Example: four minutes of fully effective practice yields 400 XP before modifiers. All values remain configurable initial balance subject to small adjustments after playtesting. Exact intermediate-level thresholds, learning modifiers, instantaneous action attribution and fractional XP accounting remain pending. Preserve scripted onboarding level grants and zero ordinary XP during onboarding. No runtime changes authorized.
 
 ## Learning difficulty — provisional owner-approved balance (2026-12-02)
 
@@ -179,6 +179,22 @@ Use the approved relative-difficulty learning effectiveness curve, with linear i
 ## Incident action XP — provisional owner-approved balance (2026-12-03)
 
 Assign authored equivalent practice time by educational value, rather than elapsed action duration. Defaults: Safe practical action 15 seconds / 25 base XP; Skilled practical action 30 seconds / 50 base XP; Risky practical action 15 seconds / 25 base XP; non-practical action zero. Apply the existing skill-relative learning effectiveness to the relevant Major Skill. Success awards 100% of the resulting XP; failed practical execution awards 75%; a guaranteed corrective action awards 100% of its own relevant practice value; aborting before execution awards zero. Requesting a replacement handcart gives zero XP unless meaningful relevant practice actually occurs; repairing its wheel gives Mechanics 50 base XP, and continuing to use it gives Industry 25 base XP. Risk alone does not justify increased XP. Avoid duplicated XP when multiple skills are involved; allocate actual relevant practice under the approved shared rules. Preserve fractional XP and exactly-once settlement. All numerical defaults are provisional. No runtime implementation authorized.
+
+## Revised Major Skill progression pace — provisional owner approval (2026-12-03)
+
+The maximum cumulative effective training target is reduced from 3,000 to 1,500 hours per Major Skill. Revised calibration:
+
+| Level | Effective training hours | Cumulative XP |
+| ---: | ---: | ---: |
+| 0 | 0 | 0 |
+| 15 | 3 | 18,000 |
+| 30 | 20 | 120,000 |
+| 50 | 80 | 480,000 |
+| 70 | 250 | 1,500,000 |
+| 90 | 800 | 4,800,000 |
+| 100 | 1,500 | 9,000,000 |
+
+Retain the 100 XP per equivalent effective practice minute denomination. The revised targets replace the earlier calibration above; all remain provisional for playtesting. Aim for endgame competence around levels 60–70 rather than requiring maximum mastery; exact content gates remain separate design decisions. Higher levels represent exceptional mastery, not a mandatory universal endgame prerequisite. Exact interpolation and integer level thresholds, particularly early levels, remain pending. No runtime implementation authorized.
 
 ## Breakthroughs
 
