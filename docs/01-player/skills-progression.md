@@ -216,9 +216,17 @@ Multiply equivalent base practice XP by the activity's authored recommended Majo
 
 Employment workload XP = base workload minutes × 100 × completed productive fraction × activity difficulty multiplier × relative learning effectiveness. For incident actions, apply the difficulty multiplier of the relevant authored practice and the previously approved outcome factor, not an automatic multiplier from an unrelated job difficulty. Higher-level activities may award more XP per equivalent minute; player level itself does not grant a base XP multiplier. Preserve eligibility gates and zero effectiveness for sufficiently trivial practice. Apply the same principle to combat and other relevant practical activities, but combat-specific award calculations remain deferred. The 1,500-hour maximum target is now a baseline-equivalent calibration (9,000,000 cumulative XP), not a predicted duration at higher-level reward rates. Provisional balance; no runtime implementation authorized.
 
+## XP settlement and automatic Major Skill advancement — owner approved (2026-12-03)
+
+Retain fractional XP in authoritative accounting and display whole XP. Major Skill levels advance automatically upon reaching their cumulative XP thresholds; excess XP carries forward until the level 100 cap, beyond which no further XP accumulates. Sample relative learning effectiveness using the character's skill level at the start of each activity or incident action. Failed and abandoned employment retain XP earned through completed practical work; preserve exactly-once settlement and the scripted onboarding exception.
+
+Major Skill advancement requires no mandatory Breakthrough gate. Specialization ranks retain their separate practical Breakthrough requirements. This supersedes older proposals to block Major Skill advancement at milestone levels pending interdisciplinary Breakthroughs. Such content may instead gate specialization ranks, qualifications or specific content access, subject to separate design approval.
+
+Example: Industry level 4 at 2,250 cumulative XP gains 400 XP and reaches level 5 at 2,650 cumulative XP, 250 XP above the level 5 threshold. Exact integer thresholds between approved calibration anchors remain pending. No runtime implementation authorized.
+
 ## Breakthroughs
 
-Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
+Specialization rank advancement requires practical Breakthroughs. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
 
 ## Craftsmanship and recipes
 
@@ -315,7 +323,7 @@ This ensures advanced mastery reflects a capable character rather than a single 
 
 ### Example: Medicine 30 breakthrough
 
-A player reaches the Medicine XP threshold for level 30 but cannot advance automatically.
+Historical illustrative proposal, superseded for Major Skill advancement by the 2026-12-03 automatic advancement rule. A similar challenge could gate a Medicine specialization rank or qualification, subject to separate approval.
 
 The breakthrough may require:
 - Arms 10+
