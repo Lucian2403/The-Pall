@@ -168,6 +168,21 @@ Award workload XP from equivalent base workload completed, not extra elapsed tim
 
 Complete numerical workload/equipment balance, individual incident costs/chances/consequences, contract objectives, employer dialogue and end-to-end specifications for Coal Unloading, Steam Pump Maintenance and Checking Delivery Records. No additional playable job families or separate minigames authorized.
 
+## Universal balance and initial reference workloads — provisional owner approval (2026-12-03)
+
+- Use exponential interpolation between approved cumulative XP milestones; exact zero-level anchoring, integer level thresholds and interpolation boundary treatment require specification before implementation.
+- Preserve fractional XP in authoritative accounting; display whole XP. Incident XP uses authored equivalent practice time. Divide XP across actually practised skills rather than duplicating it.
+- Compose applicable ordinary incident probability modifiers multiplicatively; cap total ordinary probability at 80%. Dark probability remains 5% subject to eligibility and cooldowns. Keep unavoidable incident weights unaffected by skill/approach/condition modifiers and return suppressed or ineligible weight to uneventful work. Exact category/weight selection algorithm remains to be specified.
+- Replace a direct employer offer after completion, failure or abandonment. Entry-level employment has no mandatory specialization rank.
+
+| Workload | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- | --- |
+| Small | 3 min / 15 Stamina | 4 min / 10 Stamina | 3 min / 15 Composure |
+| Medium | 4 min / 20 Stamina | 6 min / 15 Stamina | 5 min / 25 Composure |
+| Large | 6 min / 30 Stamina | 8 min / 20 Stamina | 7 min / 35 Composure |
+
+These are base productive workload durations and total resource costs before modifiers. Steam Pump Maintenance may incur additional Composure costs through relevant incident actions. All new balance values are approved provisionally, subject to playtesting. Individual equipment modifiers, objective thresholds and incident definitions remain pending. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
