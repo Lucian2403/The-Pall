@@ -288,6 +288,24 @@ Design The Hidden Letter as a separate major narrative milestone, with interconn
 
 Use one shared repeatable dark incident identity, Strange Markings, across the initial three reference families: unfamiliar markings on a coal sack (Coal Unloading), beneath the pump housing (Steam Pump Maintenance), or unfamiliar symbols in document margins (Checking Delivery Records). Examine markings: guaranteed brief observation, 15 seconds, immediate 2 Composure; ignore: zero time and resources, continue working. Neither action unlocks quests, grants additional rewards or sets permanent narrative discovery flags. Do not establish the markings' origin or other unapproved lore. Preserve 5% base dark category probability, existing eligibility and character-wide cooldown rules (five completed jobs between dark incidents; thirty before the same repeatable family). The Hidden Letter is deferred to its separate narrative milestone, not replaced permanently. No runtime implementation authorized.
 
+## J7.3 — Routine player dialogue variants (owner approved 2026-12-03)
+
+| Interaction | Variant 1 | Variant 2 | Variant 3 |
+| --- | --- | --- | --- |
+| Request work | Is there any work available? | Got any work for me? | Anything that needs doing? |
+| Report for work | I'm here for the job. | I've come about the notice. | Reporting for work. |
+| Inspect | Let me take a look. | Let's see what needs doing. | I'll check it first. |
+| Start work | I'll get started. | Right, I'll get to work. | I've got what I need. |
+| Take a break | I need a short break. | I'll rest for a moment. | Give me a minute. |
+| Resume work | Back to work. | I'm ready to carry on. | Let's finish this. |
+| Completion | The work is done. | I've finished the job. | That's everything taken care of. |
+| Cancel before starting | I can't take this job. | I'll have to withdraw. | You'll need to find someone else. |
+| Abandon work | I can't finish this. | I'm stopping here. | I won't be able to complete the job. |
+
+Select randomly from context-compatible handcrafted variants; avoid the same variant in consecutive interactions of the same type. Persist the selected wording for the current interaction. All variants have identical mechanical meaning; employer-specific authored dialogue may override generic lines. Direct employment excludes references to the board notice. No runtime AI-generated dialogue.
+
+Earlier proposed careful-contract quality objectives (distinct from dialogue approval) still require explicit confirmation, particularly the distinction between minor violations and satisfactory work. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
