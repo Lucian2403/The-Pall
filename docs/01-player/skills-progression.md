@@ -200,6 +200,22 @@ Retain the 100 XP per equivalent effective practice minute denomination. The rev
 
 Cumulative XP targets: level 0 = 0; level 1 = 200; level 3 = 1,000; level 5 = 2,400; level 10 = 8,400; level 15 = 18,000. Preserve existing explicit character-creation and tutorial level grants. Intermediate integer thresholds and exact curve construction remain to be specified. Higher-level activity XP scaling beyond existing base workload and relative learning effectiveness is a separate open decision. Values provisional for playtesting. No runtime implementation authorized.
 
+## Activity difficulty XP multiplier — provisional owner approval (2026-12-03)
+
+Multiply equivalent base practice XP by the activity's authored recommended Major Skill level band, separately from character-relative learning effectiveness:
+
+| Recommended skill level | Activity XP multiplier | XP per equivalent practice minute |
+| --- | ---: | ---: |
+| 0–14 | 1.00 | 100 |
+| 15–29 | 1.25 | 125 |
+| 30–49 | 1.50 | 150 |
+| 50–64 | 2.00 | 200 |
+| 65–79 | 2.50 | 250 |
+| 80–89 | 3.00 | 300 |
+| 90–100 | 3.50 | 350 |
+
+Employment workload XP = base workload minutes × 100 × completed productive fraction × activity difficulty multiplier × relative learning effectiveness. For incident actions, apply the difficulty multiplier of the relevant authored practice and the previously approved outcome factor, not an automatic multiplier from an unrelated job difficulty. Higher-level activities may award more XP per equivalent minute; player level itself does not grant a base XP multiplier. Preserve eligibility gates and zero effectiveness for sufficiently trivial practice. Apply the same principle to combat and other relevant practical activities, but combat-specific award calculations remain deferred. The 1,500-hour maximum target is now a baseline-equivalent calibration (9,000,000 cumulative XP), not a predicted duration at higher-level reward rates. Provisional balance; no runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
