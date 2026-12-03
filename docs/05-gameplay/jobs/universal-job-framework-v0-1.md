@@ -209,6 +209,20 @@ Use the unmodified base workload duration B as the reference for contractual dea
 
 Standard and Careful have no hard time deadline. Example: medium Coal Unloading, B = 240 seconds; Standard bonus 240 seconds; Urgent deadline 300 seconds and bonus 192 seconds; Careful bonus zero additional coal loss. Distinguish primary and bonus requirements in the family-specific objective specification; missing a bonus alone is not poor performance. Exact family quality thresholds and treatment of deadline overruns remain pending. All deadline ratios are provisional playtest values. No runtime implementation authorized.
 
+## Performance severity and urgent overruns — provisional owner approval (2026-12-03)
+
+Evaluate actual contract objectives and authored violation severity, not a hidden aggregate performance score.
+
+| Outcome | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- | --- |
+| Excellent | Primary and bonus achieved | Primary and bonus achieved | Primary and bonus achieved |
+| Satisfactory | Cargo delivered correctly | Pump operational | Records verified correctly |
+| Poor | Minor avoidable cargo loss | Operational with minor contractual defects | Minor unresolved errors |
+| Failed | Significant cargo loss or incomplete delivery | Non-operational or seriously damaged pump | Major errors or incomplete verification |
+| Abandoned | Voluntarily stopped | Voluntarily stopped | Voluntarily stopped |
+
+Apply all contract-specific primary requirements, including careful-handling requirements; absence of bonus achievement alone never reduces satisfactory performance. Pre-existing faults are not worker violations. For urgent contracts, evaluate normally through the deadline inclusive; elapsed time greater than the deadline but at most 125% of that deadline caps the outcome at Poor; greater than 125% forces Failed. This is a cap, never an upgrade of an independently worse outcome. Missing a deadline does not automatically terminate productive work. Usable work remains eligible for the approved failed-job payment formula; abandonment remains unpaid. Individual incident definitions assign minor/major violations without separate cargo-weight, component-condition or paperwork simulations. Values provisional for playtesting. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
