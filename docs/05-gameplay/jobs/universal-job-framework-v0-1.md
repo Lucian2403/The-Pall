@@ -197,6 +197,18 @@ These are base productive workload durations and total resource costs before mod
 
 Equipment is employer-provided, contract-dependent and job-local. Better equipment has no artificial disadvantages. Apply these modifiers multiplicatively with applicable base workload modifiers, not to unrelated incident costs. Coal values retain earlier approvals; Steam Pump and Delivery Records values are provisional playtest balance. No runtime implementation authorized.
 
+## Contractual deadlines and objectives — provisional owner approval (2026-12-03)
+
+Use the unmodified base workload duration B as the reference for contractual deadlines and time bonuses, independent of equipment, skill and approach modifiers. Measure elapsed world time from Start Work, including breaks, incident decisions and resolution.
+
+| Employer demand | Primary objective | Bonus objective |
+| --- | --- | --- |
+| Standard | Complete work correctly | Finish within 1.00 × B |
+| Urgent | Complete within 1.25 × B | Finish within 0.80 × B |
+| Careful | Complete without additional damage or errors | Achieve the family-specific quality objective |
+
+Standard and Careful have no hard time deadline. Example: medium Coal Unloading, B = 240 seconds; Standard bonus 240 seconds; Urgent deadline 300 seconds and bonus 192 seconds; Careful bonus zero additional coal loss. Distinguish primary and bonus requirements in the family-specific objective specification; missing a bonus alone is not poor performance. Exact family quality thresholds and treatment of deadline overruns remain pending. All deadline ratios are provisional playtest values. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
