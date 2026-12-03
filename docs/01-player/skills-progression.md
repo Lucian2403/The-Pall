@@ -168,6 +168,14 @@ Focus is a derived 0–100 statistic, not spendable. Initial formula from the fo
 
 For an applicable skill-dependent action, combine its authored base success probability, relevant specialization bonus, relevant attribute bonus and applicable Focus penalty additively in percentage points. Clamp the result to 0–100% for ordinary skill-dependent actions and 0–95% for genuinely hazardous actions; stricter authored minimum failure risks remain applicable. Guaranteed actions remain 100% when their requirements and costs are met. Only relevant attributes and specializations contribute; avoid duplicate modifiers. Example: 60% base +15 points (rank III) +9 points (attribute 8) −9 points (Focus 70) = 75%. These are action-level resolution probabilities, not an aggregate job completion probability. **Owner-approved presentation (2026-12-03):** the Job Board displays job difficulty, minimum Major Skill and specialization requirements where applicable, offered wages, estimated duration, general risk, workplace and travel information alongside the notice. Do not show a single aggregate job success percentage. Preparation reveals adjusted duration, resource costs and known risks. Each applicable skill-dependent or hazardous interaction displays its actual success probability before commitment; guaranteed options identify their guaranteed result. Recalculate from authoritative applicable conditions when validating the action, and do not expose hidden incident details on the board. The current Steam Pump Maintenance notice layout is retained with compact Difficulty and Requirements fields. Illustrative wage, duration, difficulty, risk and individual job requirement values are not newly approved balance. Initial balance subject to playtesting; no runtime changes authorized.
 
+## Employment workload XP calculation — owner approved (2026-12-03)
+
+Award Major Skill XP for equivalent unmodified base productive workload completed, not elapsed or equipment/approach-adjusted duration:
+
+XP = base workload minutes × 100 × completed productive fraction × learning effectiveness.
+
+Use the approved relative-difficulty learning effectiveness curve, with linear interpolation between its knots. A four-minute base workload at equal recommended skill awards 400 XP when fully completed regardless of equipment or approach; half completed awards 200 XP at the same effectiveness. Failed and abandoned jobs retain XP earned through actual completed practice. Breaks, travel and idle time do not award employment workload XP. Relevant incident practice is accounted for separately; exact incident practice equivalents, level sampling and settlement/fractional accounting details remain to be specified. Preserve explicit tutorial level-grant exceptions. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
