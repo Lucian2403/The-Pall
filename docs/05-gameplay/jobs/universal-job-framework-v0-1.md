@@ -280,6 +280,10 @@ Successful actions resolve the incident and preserve contractual performance. Gu
 
 The Hidden Letter is the entry point to a substantial, story- and lore-driven overarching quest composed of many interconnected smaller quests, not a short standalone investigation. The player cannot complete the entire arc in one sitting: later constituent quests require higher Major Skill levels and specific specialization ranks, with some prerequisites determined by choices made in earlier constituent quests. Preserve meaningful progression and narrative consequences. The prior proposed short five-stage investigation, title, premise, 75-coin reward and associated details were not approved. Exact plot, lore, branching structure, prerequisites, rewards and release scope remain to be designed separately; do not generate an incident promising an unavailable quest entry. No runtime implementation authorized.
 
+## J7.2 — Narrative separation and temporary dark incident (owner approved 2026-12-03)
+
+Design The Hidden Letter as a separate major narrative milestone, with interconnected quests, skill-gated progression and choice-dependent future prerequisites. Do not delay the employment framework or disable the shared dark incident system while that story is being authored. Use a temporary placeholder dark incident in place of The Hidden Letter for the initial reference jobs, preserving the approved 5% base dark probability, compatibility and character-wide cooldown rules. The placeholder's concrete content and outcomes require owner review; no invented lore, unavailable quest links or premature permanent discovery flag for The Hidden Letter. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
