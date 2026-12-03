@@ -233,6 +233,16 @@ Apply all contract-specific primary requirements, including careful-handling req
 
 These are reusable default authoring values, not mandatory values for every action. Use Stamina or Composure according to actual exertion. Individual actions may override defaults where justified. Guaranteed actions remain guaranteed; applicable specialization, attribute and Focus modifiers and genuine hazard probability caps follow the approved shared action rules. Failed actions have authored consequences and fallback branches, not a fresh randomly generated incident. Values are provisional for playtesting. No runtime implementation authorized.
 
+## Failed incident resolutions — owner approved (2026-12-03)
+
+| Consequence severity | Authored result |
+| --- | --- |
+| Minor | Additional corrective action required |
+| Moderate | Minor contractual violation or additional resource consumption |
+| Severe | Major contractual violation or potential injury |
+
+Failure resolves into an authored consequence, not another randomly selected incident. Where correction is possible, provide a guaranteed recovery option; previously consumed time and resources remain spent. The fallback must not introduce another chance-based failure chain. Distinguish consequence severity from final contractual performance; assess actual remaining violations and objectives at settlement. Exact family-specific outcomes and injury magnitudes remain pending. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
