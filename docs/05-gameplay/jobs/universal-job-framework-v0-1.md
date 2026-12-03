@@ -116,7 +116,11 @@ Mandatory incidents appear within the first two minutes of actual productive wor
 
 ## Novice wages — provisional owner-approved balance (2026-12-03)
 
-Use 25–35 coins as the initial base contractual wage range for ordinary novice jobs, before final performance adjustments. With the current 150-coin rent benchmark, five jobs at 30 coins or six at 25 coins cover rent; this is a calibration reference, not a guaranteed income schedule. Final family-specific wage assignments, workload/demand adjustments, failed-job partial settlement, higher-difficulty wages and wider economy balance remain pending; see approved performance multipliers below. Do not treat existing visual-preview wages as approved economic data. No runtime implementation authorized.
+Use 25–35 coins as the initial base contractual wage range for ordinary novice jobs, before final performance adjustments. With the current 150-coin rent benchmark, five jobs at 30 coins or six at 25 coins cover rent; this is a calibration reference, not a guaranteed income schedule. Final family-specific workload definitions, higher-difficulty wages and wider economy balance remain pending; see approved workload, demand and performance settlement rules below. Do not treat existing visual-preview wages as approved economic data. No runtime implementation authorized.
+
+## Workload and employer demand wages — provisional owner-approved balance (2026-12-03)
+
+Ordinary novice base wages: Small workload 25 coins, Medium 30 coins, Large 35 coins. Apply the employer demand multiplier to this base: Standard ×1.00, Urgent ×1.15, Careful ×1.10. The resulting agreed contractual wage is fixed through acceptance and used as the basis for final performance settlement. The 25–35 range describes base wages before demand and performance adjustments, not an absolute payout ceiling. Exact contractual-wage rounding stage remains to be confirmed; final settlement uses the approved nearest-whole-coin rule. Higher difficulties and wider economic balancing remain deferred. No runtime implementation authorized.
 
 ## Performance-based wages — provisional owner-approved balance (2026-12-03)
 
