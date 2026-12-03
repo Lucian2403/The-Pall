@@ -114,6 +114,10 @@ World time and contractual deadlines continue during nonterminal states, includi
 
 Mandatory incidents appear within the first two minutes of actual productive work and before productive work finishes, including shortened jobs. Voluntary breaks pause incident scheduling; blocking decisions suspend productive progress. Incident resolution does not advance unrelated base workload. Once all mandatory decisions are resolved, remaining active work may finish offline without further mandatory interruptions. World time and deadlines continue. Preserve the reference families' existing incident selection, cooldown and recovery rules. Exact technical scheduling is an architecture question, not a new gameplay approval.
 
+## Novice wages — provisional owner-approved balance (2026-12-03)
+
+Use 25–35 coins as the initial base contractual wage range for ordinary novice jobs, before final performance adjustments. With the current 150-coin rent benchmark, five jobs at 30 coins or six at 25 coins cover rent; this is a calibration reference, not a guaranteed income schedule. Final family-specific wage assignments, workload/demand adjustments, performance settlement, higher-difficulty wages and wider economy balance remain pending. Do not treat existing visual-preview wages as approved economic data. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
