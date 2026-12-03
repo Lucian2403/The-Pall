@@ -176,6 +176,10 @@ XP = base workload minutes × 100 × completed productive fraction × learning e
 
 Use the approved relative-difficulty learning effectiveness curve, with linear interpolation between its knots. A four-minute base workload at equal recommended skill awards 400 XP when fully completed regardless of equipment or approach; half completed awards 200 XP at the same effectiveness. Failed and abandoned jobs retain XP earned through actual completed practice. Breaks, travel and idle time do not award employment workload XP. Relevant incident practice is accounted for separately; exact incident practice equivalents, level sampling and settlement/fractional accounting details remain to be specified. Preserve explicit tutorial level-grant exceptions. No runtime implementation authorized.
 
+## Incident action XP — provisional owner-approved balance (2026-12-03)
+
+Assign authored equivalent practice time by educational value, rather than elapsed action duration. Defaults: Safe practical action 15 seconds / 25 base XP; Skilled practical action 30 seconds / 50 base XP; Risky practical action 15 seconds / 25 base XP; non-practical action zero. Apply the existing skill-relative learning effectiveness to the relevant Major Skill. Success awards 100% of the resulting XP; failed practical execution awards 75%; a guaranteed corrective action awards 100% of its own relevant practice value; aborting before execution awards zero. Requesting a replacement handcart gives zero XP unless meaningful relevant practice actually occurs; repairing its wheel gives Mechanics 50 base XP, and continuing to use it gives Industry 25 base XP. Risk alone does not justify increased XP. Avoid duplicated XP when multiple skills are involved; allocate actual relevant practice under the approved shared rules. Preserve fractional XP and exactly-once settlement. All numerical defaults are provisional. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Major milestones may require a practical breakthrough, qualification, difficult job, trainer, discovery or other proof of competence rather than XP alone.
