@@ -316,6 +316,27 @@ Earlier proposed careful-contract quality objectives (distinct from dialogue app
 
 Minor contractual violations still cap performance at Poor; major irreversible violations yield Failed. A missed bonus alone does not reduce performance below Satisfactory. Do not attribute pre-existing defects or discrepancies to the worker. No runtime implementation authorized.
 
+## J7.4 — Reference end-to-end walkthroughs (owner approved 2026-12-03)
+
+These are deterministic illustrative acceptance fixtures, not evidence of executed tests. Assume zero skill efficiency bonus, no relevant initial condition penalty, immediate decisions, no breaks and all remaining contract objectives met.
+
+| Fixture | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- | --- |
+| Contract | Medium, Standard | Medium, Urgent | Large, Careful |
+| Wage | 30 | 35 | 39 |
+| Base duration/resource | 240s / 20 Stamina | 360s / 15 Stamina | 420s / 35 Composure |
+| Equipment | Handcart | Maintenance toolkit | Complete reference ledger |
+| Approach | Standard | Rushed | Careful |
+| Adjusted productive duration/resource | 180s / 12 Stamina | 230.4s / 14.0625 Stamina | 420s / 22.4 Composure |
+| Incident | Torn sack | Stubborn valve | Strange Markings |
+| Action | Repack coal (Safe) | Force valve (Risky), forced failure followed by guaranteed corrective repair (Safe) | Examine markings |
+| Additional duration/resource | 45s / 2 Stamina | 50s / 12 Stamina | 15s / 2 Composure |
+| Total elapsed/resource expenditure | 225s / 14 Stamina | 280.4s / 26.0625 Stamina | 435s / 24.4 Composure |
+| Outcome | Excellent | Excellent, damage fully corrected | Excellent, all discrepancies resolved |
+| Final payment | 33 | 39 | 43 |
+
+Urgent pump bonus deadline 288s; standard coal bonus deadline 240s. Resource expenditure is gross cost, not necessarily net reserve change after eligible passive recovery. Exact XP awards and technical rounding remain open. All fixtures follow acceptance, travel, reporting, preparation, explicit Start Work, early incident if selected, remaining productive workload, performance/wage/XP settlement and offer replacement. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
