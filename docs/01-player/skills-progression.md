@@ -224,6 +224,14 @@ Major Skill advancement requires no mandatory Breakthrough gate. Specialization 
 
 Example: Industry level 4 at 2,250 cumulative XP gains 400 XP and reaches level 5 at 2,650 cumulative XP, 250 XP above the level 5 threshold. Exact integer thresholds between approved calibration anchors remain pending. No runtime implementation authorized.
 
+## Multiple Major Skill XP allocation — owner approved (2026-12-03)
+
+Distribute the base practice XP budget among Major Skills actually practised rather than duplicating it. Default allocations: single skill 100%; primary and supporting practice 75%/25%; equally relevant practice 50%/50%. These are authoring defaults, not mandatory ratios; authored allocations must reflect actual practice and sum to 100% of the applicable budget. Apply each participating skill's own recommended-difficulty multiplier and relative learning effectiveness independently to its allocated share. A 50-base-XP handcart repair with genuine Mechanics and Industry practice allocates 37.5 and 12.5 base XP respectively. Mere association, eligibility or viewing an interaction does not award supporting XP. Preserve fractional accounting, outcome multipliers and exactly-once settlement. No runtime implementation authorized.
+
+## Implementation handoff completeness — owner instruction (2026-12-03)
+
+Every approved gameplay rule, formula, practical example, exception, subrule and balance decision must be explicitly covered in the future staged implementation handoff prompts, not merely referenced by broad milestone names. Maintain traceability from canonical approved documentation to implementation tasks and acceptance tests, including normal, boundary, failure, cancellation, offline and duplicate-request cases where applicable. Reconcile superseded decisions before handoff; distinguish approved provisional tuning from unresolved proposals and separately deferred content. Do not silently omit approved details or authorize unfinished content. Design approval is not evidence of implementation or validation.
+
 ## Breakthroughs
 
 Specialization rank advancement requires practical Breakthroughs. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
