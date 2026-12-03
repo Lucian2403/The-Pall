@@ -284,6 +284,10 @@ The Hidden Letter is the entry point to a substantial, story- and lore-driven ov
 
 Design The Hidden Letter as a separate major narrative milestone, with interconnected quests, skill-gated progression and choice-dependent future prerequisites. Do not delay the employment framework or disable the shared dark incident system while that story is being authored. Use a temporary placeholder dark incident in place of The Hidden Letter for the initial reference jobs, preserving the approved 5% base dark probability, compatibility and character-wide cooldown rules. The placeholder's concrete content and outcomes require owner review; no invented lore, unavailable quest links or premature permanent discovery flag for The Hidden Letter. No runtime implementation authorized.
 
+## J7.2 — Temporary dark incident: Strange Markings (owner approved 2026-12-03)
+
+Use one shared repeatable dark incident identity, Strange Markings, across the initial three reference families: unfamiliar markings on a coal sack (Coal Unloading), beneath the pump housing (Steam Pump Maintenance), or unfamiliar symbols in document margins (Checking Delivery Records). Examine markings: guaranteed brief observation, 15 seconds, immediate 2 Composure; ignore: zero time and resources, continue working. Neither action unlocks quests, grants additional rewards or sets permanent narrative discovery flags. Do not establish the markings' origin or other unapproved lore. Preserve 5% base dark category probability, existing eligibility and character-wide cooldown rules (five completed jobs between dark incidents; thirty before the same repeatable family). The Hidden Letter is deferred to its separate narrative milestone, not replaced permanently. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
