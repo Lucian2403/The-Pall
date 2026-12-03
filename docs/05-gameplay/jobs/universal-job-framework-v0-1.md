@@ -243,6 +243,17 @@ These are reusable default authoring values, not mandatory values for every acti
 
 Failure resolves into an authored consequence, not another randomly selected incident. Where correction is possible, provide a guaranteed recovery option; previously consumed time and resources remain spent. The fallback must not introduce another chance-based failure chain. Distinguish consequence severity from final contractual performance; assess actual remaining violations and objectives at settlement. Exact family-specific outcomes and injury magnitudes remain pending. No runtime implementation authorized.
 
+## Initial incident content scope — owner approved (2026-12-03)
+
+| Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
+| --- | --- | --- |
+| Torn sack | Stubborn valve | Missing signature |
+| Damaged handcart | Damaged tool | Duplicate invoice |
+| Unstable cargo | Unexpected pressure buildup | Incorrect cargo quantity |
+| The Hidden Letter | The Hidden Letter | The Hidden Letter |
+
+Nine ordinary incident definitions and one shared dark incident family, The Hidden Letter (owner selected this instead of Black Cough), with workplace-specific context and dialogue. Retain the common dark family identity and character-wide cooldowns; unique narrative discoveries cannot repeat across adaptations. Exact narrative content, whether the letter variants share a unique discovery identity, resolution choices and optional follow-up remain pending. No unavailable follow-up may be offered. Other incident concepts, including Black Cough, remain in the content backlog and cannot be generated until fully defined. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
