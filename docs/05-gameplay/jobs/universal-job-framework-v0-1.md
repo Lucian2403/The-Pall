@@ -254,6 +254,10 @@ Failure resolves into an authored consequence, not another randomly selected inc
 
 Nine ordinary incident definitions and one shared dark incident family, The Hidden Letter (owner selected this instead of Black Cough), with workplace-specific context and dialogue. Retain the common dark family identity and character-wide cooldowns; unique narrative discoveries cannot repeat across adaptations. Exact narrative content, whether the letter variants share a unique discovery identity, resolution choices and optional follow-up remain pending. No unavailable follow-up may be offered. Other incident concepts, including Black Cough, remain in the content backlog and cannot be generated until fully defined. No runtime implementation authorized.
 
+## Narrative-generating dark incident discovery — owner approved (2026-12-03)
+
+For The Hidden Letter and analogous narrative-generating dark incidents, permanent unique-discovery exclusion begins upon meaningful discovery, not mere appearance. Opening and reading the letter unlocks its quest and permanently removes this discovery from the incident pool. Keeping it sealed also removes it from the pool, with later access through the retained letter. Handing it to the employer or ignoring it leaves the discovery eligible after the existing cooldowns (five completed jobs between dark incidents globally and thirty completed jobs before the same incident family can recur). Every trigger starts the applicable cooldown regardless of choice. Use a shared discovery identity across workplace variants, the existing 5% base dark category probability and no skill-based reduction. Do not add alternative NPC discovery branches merely to compensate for rejection. Letter contents, retained-item implementation and the actual quest entry/follow-up content remain to be authored; do not expose unavailable quests. This supersedes the older once-on-trigger rule specifically for narrative-generating discoveries. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
