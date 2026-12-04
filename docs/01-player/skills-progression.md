@@ -256,6 +256,19 @@ Require action in The Pall where it meaningfully demonstrates professional compe
 
 Illustrative examples (not approved individual quest specifications): Smithing with Mining II, Refining II and Engineering Theory II; Pressure Systems with Precision Mechanisms II and Engineering Theory III; First Aid with Herbalism II and Surgery II; Foraging with Navigation II and Herbalism II; Rifles with Weapon Maintenance II and Navigation II; Pall Research with Scavenging II and Pressure Systems II; Logistics with Hauling III and Navigation II. Exact individual prerequisites, objectives, field locations, costs, failure/retry details and alternative paths require separate content approval. Preserve prior-rank and Major Skill eligibility, automatic Major Skill XP advancement and no separate specialization XP grind. No runtime implementation authorized.
 
+## Ordinary specialization rank qualification — owner approved (2026-12-04)
+
+| Rank | Minimum Major Skill | Qualification |
+| --- | ---: | --- |
+| I | 0 | Successful relevant introductory practical activity, or approved origin grant |
+| II | 15 | Successful relevant level-15 practical activity |
+| III | 30 | Successful relevant level-30 practical activity |
+| IV | 50 | Complete the dedicated interdisciplinary Breakthrough |
+| V | 65 | Successful relevant level-65 practical activity |
+| VI | 80 | Successful relevant level-80 practical activity |
+
+Require the previous rank and the relevant permanent Major Skill threshold before starting a qualifying activity. The activity must genuinely exercise the target specialization and meet its authored qualification difficulty. Ordinary employment requires Satisfactory or Excellent performance. No separate specialization XP bar, mandatory repetition counter or additional examination quest. Grant the eligible rank once on successful qualification, not merely upon reaching the Major Skill threshold. Individual qualifying activities must be explicitly authored alongside each profession; unavailable content cannot grant ranks. Preserve the approved Rank I onboarding exception and Rank IV interdisciplinary requirements. The exact activity identifiers and qualifying criteria beyond employment performance remain content-specific decisions. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
