@@ -232,6 +232,10 @@ Distribute the base practice XP budget among Major Skills actually practised rat
 
 Every approved gameplay rule, formula, practical example, exception, subrule and balance decision must be explicitly covered in the future staged implementation handoff prompts, not merely referenced by broad milestone names. Maintain traceability from canonical approved documentation to implementation tasks and acceptance tests, including normal, boundary, failure, cancellation, offline and duplicate-request cases where applicable. Reconcile superseded decisions before handoff; distinguish approved provisional tuning from unresolved proposals and separately deferred content. Do not silently omit approved details or authorize unfinished content. Design approval is not evidence of implementation or validation.
 
+## Specialization Rank I acquisition — owner approved (2026-12-04)
+
+Acquire Rank I by satisfactorily or excellently completing a relevant authored introductory practical activity; no separate examination is required. Initial employment pathways: Coal Unloading grants Hauling I, Steam Pump Maintenance grants Pressure Systems I, and Checking Delivery Records grants Contracts I. Poor, Failed or Abandoned outcomes do not qualify. Entry-level work does not require prior specialization. The starting specialization is granted through character creation/onboarding; preserve existing Major Skill grants and do not treat previously unpersisted UI previews as proof of an existing saved rank. Exact migration/award mechanics require verification. Award each rank only once. From Rank II onward, the previously approved Major Skill threshold and dedicated practical Breakthrough are both required; level alone does not grant a rank. Other Rank I pathways and higher-rank Breakthrough content must be individually authored and approved. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization rank advancement requires practical Breakthroughs. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
