@@ -32,14 +32,20 @@ These subskills are canonical unless a later explicit design decision changes th
 
 | Major Skill | Agreed subskills |
 | --- | --- |
-| **Arms** | Melee, Pistols, Rifles, Scatterguns, Defense |
-| **Fieldcraft** | Scavenging, Navigation, Foraging, Tracking |
+| **Arms** | Melee, Pistols, Rifles, Defense |
+| **Fieldcraft** | Scavenging, Foraging |
 | **Industry** | Hauling, Mining, Construction, Refining |
 | **Mechanics** | Pressure Systems, Precision Mechanisms, Weapon Maintenance, Industrial Machinery |
 | **Craftsmanship** | Smithing, Carpentry, Tailoring, Cooking |
-| **Medicine** | Trauma, Surgery, Disease, Herbalism |
+| **Medicine** | First Aid, Surgery, Herbalism |
 | **Scholarship** | Pall Research, Investigation, Engineering Theory |
 | **Commerce** | Trading, Negotiation, Logistics, Contracts |
+
+### Skill-tree reduction — owner direction (2026-12-04)
+
+Retire Scatterguns, Tracking, Navigation and Disease as independent specializations; retain Defense and Rifles. Rename Trauma to First Aid (working canonical label for the requested first-aid-like branch; exact scope remains to be refined). The resulting tree contains 28 specializations across eight Major Skills, not 27: four removals and one rename. Do not remove Negotiation, merge additional branches, or infer a new Hunting specialization.
+
+Implementation reconciliation required: existing combat proposals distinguish Scatterguns from Rifles; settle weapon-category/proficiency behavior separately, not an automatic deletion of scattergun items or a new rifle equivalence rule. Hunting, tracking, travel/navigation and disease gameplay are not automatically removed by retiring their standalone specialties; their future skill associations require review. Preserve existing onboarding route content, Major Skill grants and scripted progression exceptions, including Navigation-labelled routes and Trauma-labelled clinical work; remap references deliberately before implementation. Update skill catalogue, identifiers, UI, authored requirements and item/combat/quest references consistently in a staged handoff; do not silently change existing saved progress. Rank advancement and number of mandatory Breakthroughs remain under discussion; no new advancement rules authorized here. Documentation only.
 
 ### Skill-tree guardrail
 
