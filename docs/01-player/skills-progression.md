@@ -33,19 +33,19 @@ These subskills are canonical unless a later explicit design decision changes th
 | Major Skill | Agreed subskills |
 | --- | --- |
 | **Arms** | Melee, Pistols, Rifles, Defense |
-| **Fieldcraft** | Scavenging, Foraging |
+| **Fieldcraft** | Scavenging, Navigation, Foraging |
 | **Industry** | Hauling, Mining, Construction, Refining |
 | **Mechanics** | Pressure Systems, Precision Mechanisms, Weapon Maintenance, Industrial Machinery |
 | **Craftsmanship** | Smithing, Carpentry, Tailoring, Cooking |
 | **Medicine** | First Aid, Surgery, Herbalism |
 | **Scholarship** | Pall Research, Investigation, Engineering Theory |
-| **Commerce** | Trading, Negotiation, Logistics, Contracts |
+| **Commerce** | Trading, Logistics, Contracts |
 
 ### Skill-tree reduction — owner direction (2026-12-04)
 
-Retire Scatterguns, Tracking, Navigation and Disease as independent specializations; retain Defense and Rifles. Rename Trauma to First Aid (working canonical label for the requested first-aid-like branch; exact scope remains to be refined). The resulting tree contains 28 specializations across eight Major Skills, not 27: four removals and one rename. Do not remove Negotiation, merge additional branches, or infer a new Hunting specialization.
+Retire Scatterguns, Tracking, Disease and Negotiation as independent specializations; retain Defense, Rifles and Navigation (owner correction, 2026-12-04). Rename Trauma to First Aid (working canonical label for the requested first-aid-like branch; exact scope remains to be refined). The resulting tree contains 28 specializations across eight Major Skills, not 27: four removals and one rename. Do not merge additional branches or infer a new Hunting specialization.
 
-Implementation reconciliation required: existing combat proposals distinguish Scatterguns from Rifles; settle weapon-category/proficiency behavior separately, not an automatic deletion of scattergun items or a new rifle equivalence rule. Hunting, tracking, travel/navigation and disease gameplay are not automatically removed by retiring their standalone specialties; their future skill associations require review. Preserve existing onboarding route content, Major Skill grants and scripted progression exceptions, including Navigation-labelled routes and Trauma-labelled clinical work; remap references deliberately before implementation. Update skill catalogue, identifiers, UI, authored requirements and item/combat/quest references consistently in a staged handoff; do not silently change existing saved progress. Rank advancement and number of mandatory Breakthroughs remain under discussion; no new advancement rules authorized here. Documentation only.
+Implementation reconciliation required: existing combat proposals distinguish Scatterguns from Rifles; settle weapon-category/proficiency behavior separately, not an automatic deletion of scattergun items or a new rifle equivalence rule. Hunting, tracking, disease and negotiation gameplay are not automatically removed by retiring their standalone specialties; their future skill associations require review. Navigation remains canonical. Preserve existing onboarding route content, Major Skill grants and scripted progression exceptions, including Navigation-labelled routes and Trauma-labelled clinical work; remap references deliberately before implementation. Update skill catalogue, identifiers, UI, authored requirements and item/combat/quest references consistently in a staged handoff; do not silently change existing saved progress. Rank advancement follows the revised single Rank IV Breakthrough decision below. Documentation only.
 
 ### Skill-tree guardrail
 
@@ -142,7 +142,7 @@ Six specialization ranks (I–VI) supersede the earlier four-rank structure.
 | V | 65 | Expert |
 | VI | 80 | Master |
 
-The Major Skill threshold unlocks eligibility for the corresponding practical Breakthrough, not automatic rank advancement. Specialization ranks represent demonstrated competence in that branch, without a second full numerical XP grind. Lower-rank proving tasks may be simple practical examinations; higher-rank tasks can be substantial authored challenges. Individual Breakthrough content, Rank I acquisition and origin grant migration details remain to be designed. Major Skill levels 81–100 retain their independent progression value. Earlier I–IV references in other documents require reconciliation before implementation. No runtime changes authorized.
+The Major Skill threshold establishes rank eligibility, not automatic rank advancement. The earlier requirement for a dedicated Breakthrough at each rank is superseded by the revised Rank IV rule below. Specialization ranks represent demonstrated competence in that branch, without a second full numerical XP grind. Lower-rank proving tasks may be simple practical examinations; higher-rank tasks can be substantial authored challenges. Individual Breakthrough content, Rank I acquisition and origin grant migration details remain to be designed. Major Skill levels 81–100 retain their independent progression value. Earlier I–IV references in other documents require reconciliation before implementation. No runtime changes authorized.
 
 ## Major Skill and specialization responsibilities — owner approved (2026-12-02)
 
@@ -240,11 +240,17 @@ Every approved gameplay rule, formula, practical example, exception, subrule and
 
 ## Specialization Rank I acquisition — owner approved (2026-12-04)
 
-Acquire Rank I by satisfactorily or excellently completing a relevant authored introductory practical activity; no separate examination is required. Initial employment pathways: Coal Unloading grants Hauling I, Steam Pump Maintenance grants Pressure Systems I, and Checking Delivery Records grants Contracts I. Poor, Failed or Abandoned outcomes do not qualify. Entry-level work does not require prior specialization. The starting specialization is granted through character creation/onboarding; preserve existing Major Skill grants and do not treat previously unpersisted UI previews as proof of an existing saved rank. Exact migration/award mechanics require verification. Award each rank only once. From Rank II onward, the previously approved Major Skill threshold and dedicated practical Breakthrough are both required; level alone does not grant a rank. Other Rank I pathways and higher-rank Breakthrough content must be individually authored and approved. No runtime implementation authorized.
+Acquire Rank I by satisfactorily or excellently completing a relevant authored introductory practical activity; no separate examination is required. Initial employment pathways: Coal Unloading grants Hauling I, Steam Pump Maintenance grants Pressure Systems I, and Checking Delivery Records grants Contracts I. Poor, Failed or Abandoned outcomes do not qualify. Entry-level work does not require prior specialization. The starting specialization is granted through character creation/onboarding; preserve existing Major Skill grants and do not treat previously unpersisted UI previews as proof of an existing saved rank. Exact migration/award mechanics require verification. Award each rank only once. From Rank II onward, the Major Skill threshold and relevant practical competence are required; the revised Rank IV-only dedicated Breakthrough rule below supersedes the earlier requirement at every rank. Other Rank I pathways and higher-rank Breakthrough content must be individually authored and approved. No runtime implementation authorized.
+
+## Revised Breakthrough scope — owner approval and design direction (2026-12-04)
+
+Require one dedicated Breakthrough per specialization, at Rank IV (Major Skill 50). Retain six ranks and their approved Major Skill thresholds; Rank I follows its approved introductory practice route, while ranks II, III, V and VI use relevant existing practical content rather than mandatory bespoke Breakthrough quests. Prior ranks and actual relevant competence remain necessary; exact practical qualification criteria are open. Maximum dedicated Breakthrough count is 28, delivered alongside relevant content, not a launch requirement.
+
+Owner direction for further design: Rank IV Breakthroughs should be substantial interdisciplinary professional challenges, involving other specializations rather than an isolated routine task. Smithing with Mining II, Refining II and Engineering Theory II is the owner's illustrative prerequisite combination, not a finalized requirement set. For branches with meaningful field application (examples: Scholarship, Arms and Foraging), consider actual action in The Pall as part of the proving challenge. Exact prerequisite counts/ranks, branch-specific field requirements, alternative paths, safety/accessibility, costs, retry rules and authored challenges remain open. Avoid forcing all branches into identical expedition requirements or introducing new playable content without approval. Preserve automatic Major Skill progression, no separate specialization XP grind and the approved Rank I rule. No runtime implementation authorized.
 
 ## Breakthroughs
 
-Specialization rank advancement requires practical Breakthroughs. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
+Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
 
 ## Craftsmanship and recipes
 
