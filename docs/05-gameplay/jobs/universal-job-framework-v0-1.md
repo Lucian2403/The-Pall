@@ -359,6 +359,10 @@ Illustrative approved calculation (not a fixed category split): base avoidable 2
 
 Every incident, ordinary or dark, must produce a notification alert when it triggers (not when secretly selected at Start Work). Use the existing notification system. Exact presentation, sound behavior, offline delivery and deduplication semantics remain to be confirmed. No runtime implementation authorized.
 
+## Incident notification behavior — owner approved (2026-12-05)
+
+Use the existing notification system for every triggered ordinary or dark incident. When viewing the job, display the notification and incident interaction; elsewhere in the game, provide a notification linking to the pending interaction. When the player is in another browser tab, provide a browser notification subject to permission and browser support. Offline triggers retain a persistent notification available upon return. Keep unresolved notifications accessible and mark them resolved when the incident resolves. Emit one notification per triggered incident; refreshing or reconnecting must not duplicate it. Notification audio respects existing audio settings. Do not reveal dark classification in the notification. Dismissing a notification neither resolves the incident nor resumes productive work. Preserve the existing mandatory-interaction blocking and offline reconciliation rules. Browser permission denial must not prevent the in-game notification or the job interaction; do not imply closed-browser push delivery is supported. Exact UI integration and verification belong to the staged implementation handoff. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
