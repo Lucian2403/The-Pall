@@ -351,6 +351,14 @@ Approved calculation examples (gross expenditure, no incident costs or breaks; m
 
 All values remain provisional for playtesting. These are calculation fixtures, not evidence of executed runtime tests. No runtime implementation authorized.
 
+## Incident probability composition and alerts — owner approved (2026-12-05)
+
+At Start Work, calculate incident probabilities once and select the incident once. Base category distribution remains 55% uneventful, 40% ordinary and 5% dark. Classify ordinary incident weights as avoidable or external; apply relevant specialization, approach and Fatigue/Stress risk multipliers multiplicatively only to avoidable weights. External weights and dark probability are unaffected by these modifiers. Cap combined ordinary probability at 80%, reducing avoidable probability first. Transfer incompatible, cooldown-blocked or otherwise suppressed probability to uneventful work rather than redistributing to other incidents or dark events. Refresh, reconnect and breaks cannot reroll the selected incident. Exact authored classifications, weights and selection boundary fixtures remain to be specified.
+
+Illustrative approved calculation (not a fixed category split): base avoidable 20%, external 20%, Hauling II ×0.90, Careful approach ×0.75, Fatigue 25 ×1.10. Adjusted avoidable probability = 14.85%; external 20%; dark 5%; uneventful 60.15%.
+
+Every incident, ordinary or dark, must produce a notification alert when it triggers (not when secretly selected at Start Work). Use the existing notification system. Exact presentation, sound behavior, offline delivery and deduplication semantics remain to be confirmed. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
