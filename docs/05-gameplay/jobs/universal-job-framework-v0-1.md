@@ -363,6 +363,20 @@ Every incident, ordinary or dark, must produce a notification alert when it trig
 
 Use the existing notification system for every triggered ordinary or dark incident. When viewing the job, display the notification and incident interaction; elsewhere in the game, provide a notification linking to the pending interaction. When the player is in another browser tab, provide a browser notification subject to permission and browser support. Offline triggers retain a persistent notification available upon return. Keep unresolved notifications accessible and mark them resolved when the incident resolves. Emit one notification per triggered incident; refreshing or reconnecting must not duplicate it. Notification audio respects existing audio settings. Do not reveal dark classification in the notification. Dismissing a notification neither resolves the incident nor resumes productive work. Preserve the existing mandatory-interaction blocking and offline reconciliation rules. Browser permission denial must not prevent the in-game notification or the job interaction; do not imply closed-browser push delivery is supported. Exact UI integration and verification belong to the staged implementation handoff. No runtime implementation authorized.
 
+## Initial ordinary incident weights and fourth Delivery Records incident — provisional owner approval (2026-12-05)
+
+Allocate the base 40% ordinary incident probability equally across each family's authored initial ordinary incident definitions, before compatibility, cooldown and avoidable-risk modifiers. Coal Unloading: Torn sack (external), Damaged handcart (external), Unstable cargo (avoidable), each exactly 40% / 3. Steam Pump Maintenance: Stubborn valve (external), Damaged tool (external), Unexpected pressure buildup (avoidable), each exactly 40% / 3. Checking Delivery Records: Missing signature (external), Duplicate invoice (external), Incorrect cargo quantity (external), Incorrect ledger entry (avoidable), each 10%. The latter is a fourth ordinary incident, increasing the initial ordinary catalogue from nine to ten distinct definitions. Strange Markings retains its separate 5% dark base probability; uneventful work retains the remaining 55% before modifiers. Preserve suppressed-weight transfer to uneventful work, the one-incident maximum, existing cooldowns and mandatory notifications.
+
+Incorrect ledger entry represents a mistake made during productive records work, rather than a pre-existing discrepancy. Relevant specialization Contracts; action resource Composure.
+
+| Action | Profile | Failure consequence |
+| --- | --- | --- |
+| Recheck and correct the entry | Safe | None |
+| Reconcile against the original document | Skilled | Guaranteed full recheck required |
+| Submit without further verification | Risky | Minor contractual violation |
+
+Use approved action profiles, action success modifiers, relevant practice XP rules and authored fallback semantics. Successful resolution avoids a contractual penalty. These are provisional playtest values. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
