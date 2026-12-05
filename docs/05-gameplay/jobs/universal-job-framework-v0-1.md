@@ -337,6 +337,20 @@ These are deterministic illustrative acceptance fixtures, not evidence of execut
 
 Urgent pump bonus deadline 288s; standard coal bonus deadline 240s. Resource expenditure is gross cost, not necessarily net reserve change after eligible passive recovery. Exact XP awards and technical rounding remain open. All fixtures follow acceptance, travel, reporting, preparation, explicit Start Work, early incident if selected, remaining productive workload, performance/wage/XP settlement and offer replacement. No runtime implementation authorized.
 
+## Workload modifier composition — provisional owner approval (2026-12-05)
+
+At Start Work, calculate adjusted productive duration as base duration × equipment duration multiplier × working-approach duration multiplier × applicable Major Skill efficiency multiplier × relevant condition duration multiplier(s). Calculate total base workload resource cost as base resource cost × equipment resource multiplier × approach resource multiplier × relevant Major Skill efficiency multiplier. Major Skill efficiency is 1 − min(0.30, 0.003 × max(0, raw Major Skill − minimum required Major Skill)). Relevant Fatigue for physical work or Stress for mental work increases duration by 0.4% per point, up to 40%, but does not directly increase resource cost. Retain fractional values internally; display rounding only. Freeze workload calculations at Start Work; consume the resulting total cost proportionally to productive progress. Incident actions have their own independently calculated effects and costs. Never apply the same penalty twice. Specialization ranks do not directly reduce base workload duration or cost. Mixed physical/mental workload condition composition and exact technical fixed-point/time representation remain to be specified if applicable.
+
+Approved calculation examples (gross expenditure, no incident costs or breaks; minimum Major Skill 0):
+
+| Family / preparation | Duration calculation | Resource calculation |
+| --- | --- | --- |
+| Medium Coal, handcart, Careful, Industry 20, Fatigue 25 | 240 × 0.75 × 1.25 × 0.94 × 1.10 = 232.65s | 20 × 0.60 × 0.80 × 0.94 = 9.024 Stamina |
+| Large Pump, toolkit, Rushed, Mechanics 40, Fatigue 50 | 480 × 0.80 × 0.80 × 0.88 × 1.20 = 324.4032s | 20 × 0.75 × 1.25 × 0.88 = 16.5 Stamina |
+| Medium Records, ledger, Careful, Commerce 30, Stress 40 | 300 × 0.80 × 1.25 × 0.91 × 1.16 = 316.68s | 25 × 0.80 × 0.80 × 0.91 = 14.56 Composure |
+
+All values remain provisional for playtesting. These are calculation fixtures, not evidence of executed runtime tests. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
