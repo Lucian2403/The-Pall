@@ -377,6 +377,10 @@ Incorrect ledger entry represents a mistake made during productive records work,
 
 Use approved action profiles, action success modifiers, relevant practice XP rules and authored fallback semantics. Successful resolution avoids a contractual penalty. These are provisional playtest values. No runtime implementation authorized.
 
+## Job Board distribution and direct employment — owner reaffirmation (2026-12-05)
+
+Retain the preferred six-slot distribution of two established, two developing and two exploratory profession offers. The board is a diverse discovery channel, not an exhaustive profession selector. At any point in character progression, a player seeking work in a particular profession can instead visit the relevant employer and request a persistent eligible direct offer through the same generator. Direct employment does not bypass eligibility, authored content availability, offer persistence or the single accepted-job restriction. No preferred-profession selector is needed. The 2–2–2 target does not require fabricating jobs when a category has insufficient eligible content; preserve the approved initial three-family/placeholder arrangement. Exact classification thresholds, deterministic fallback/rotation order and replacement edge cases remain to be finalized. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
