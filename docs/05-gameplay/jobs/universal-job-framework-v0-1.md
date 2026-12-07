@@ -431,6 +431,25 @@ All three basic novice incident action profiles (Safe, Skilled, Risky) are avail
 
 Stubborn valve verification fixture, with neutral attributes and no applicable Focus penalty: Request assistance remains guaranteed 100% at ranks 0/I/III/VI; Loosen valve gives 75/80/90/100%; Force valve gives 50/55/65/80%. Preserve the hazardous-action cap and guaranteed-action exception. Test untrained availability, rank bonuses, unrelated specialization exclusion, and unchanged contextual restrictions. No runtime implementation authorized.
 
+## Novice incident action attribute associations — owner approved (2026-12-07)
+
+Each novice skill-dependent incident action has at most one applicable attribute. Add 3 percentage points per applicable attribute point above 5: bonus = 3 × max(0, attribute − 5) percentage points. Attributes at or below 5 grant no bonus and incur no additional penalty. No applicable attribute means zero attribute modifier. Guaranteed Safe actions are unaffected. Preserve relevant specialization bonuses, applicable Focus penalties and probability bounds.
+
+| Incident | Skilled action attribute | Risky action attribute |
+| --- | --- | --- |
+| Torn sack | DEX | STR |
+| Damaged handcart | DEX | None |
+| Unstable cargo | DEX | STR |
+| Stubborn valve | DEX | STR |
+| Damaged tool | DEX | None |
+| Unexpected pressure buildup | INT | DEX |
+| Missing signature | INT | None |
+| Duplicate invoice | INT | None |
+| Incorrect cargo quantity | INT | None |
+| Incorrect ledger entry | INT | None |
+
+Fixture: Force valve, with no applicable Focus penalty: untrained STR3 = 50%; untrained STR8 = 59%; Pressure Systems III STR8 = 74%. Test attributes below/equal/above 5, unrelated high attributes, no-attribute actions, guaranteed actions and rank composition. This closes the novice below-baseline and multiple-attribute questions; do not extrapolate multiple-attribute rules to future advanced content. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
