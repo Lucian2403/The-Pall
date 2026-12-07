@@ -450,6 +450,25 @@ Each novice skill-dependent incident action has at most one applicable attribute
 
 Fixture: Force valve, with no applicable Focus penalty: untrained STR3 = 50%; untrained STR8 = 59%; Pressure Systems III STR8 = 74%. Test attributes below/equal/above 5, unrelated high attributes, no-attribute actions, guaranteed actions and rank composition. This closes the novice below-baseline and multiple-attribute questions; do not extrapolate multiple-attribute rules to future advanced content. No runtime implementation authorized.
 
+## Hazardous classification for novice Risky actions — owner approved (2026-12-07)
+
+Hazardous is an action-level probability classification, not a separate incident category. For initial novice Risky actions use the following approved mapping:
+
+| Incident | Hazardous Risky action | Success ceiling |
+| --- | --- | ---: |
+| Torn sack | No | 100% |
+| Damaged handcart | Yes | 95% |
+| Unstable cargo | Yes | 95% |
+| Stubborn valve | Yes | 95% |
+| Damaged tool | Yes | 95% |
+| Unexpected pressure buildup | Yes | 95% |
+| Missing signature | No | 100% |
+| Duplicate invoice | No | 100% |
+| Incorrect cargo quantity | No | 100% |
+| Incorrect ledger entry | No | 100% |
+
+Apply the ceiling after all applicable success modifiers, retaining the existing rule for stricter authored failure floors. Safe actions remain guaranteed. The owner's explicit approval covers Risky actions; the proposed hazardous classification of the Skilled pressure-regulator action remains unconfirmed. No new injury consequences, incident categories or incident probability modifiers are introduced. The alternative suggestion to defer all hazardous classifications to later content is not adopted for these Risky actions. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
