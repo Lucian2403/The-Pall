@@ -397,6 +397,22 @@ Maintain a normalized usable-work fraction in [0,1], initially following complet
 
 Approved illustrative fixtures: at a wage of 30, usable fractions 1, .5, 0 and .75 yield 15, 8, 0 and 11 coins. A large Careful Coal contract at 39 coins with 100% productive progress but 70% usable work after significant cargo loss yields 14 coins on Failed settlement; base workload XP remains 600 before learning/difficulty modifiers. The 30% loss is illustrative, not an approved universal or incident-specific deduction. Exact authored loss effects and their accounting over subsequent productive work remain to be defined. No runtime implementation authorized.
 
+## Irreversible contractual loss and usable-work deductions — provisional owner approval (2026-12-07)
+
+Calculate usable work as clamp(completed productive fraction − sum of irreversible usable-work deductions, 0, 1). Deductions are percentage points of the entire contracted workload, not percentages of progress at the time of the incident; preserve them through subsequent productive work. Fully corrected mistakes deduct zero and carry no residual performance penalty. Minor irreversible loss deducts 10 percentage points and caps performance at Poor; major irreversible loss deducts 30 percentage points and yields Failed; completely unusable work deducts 100 percentage points and yields Failed.
+
+| Incident failure consequence | Deduction |
+| --- | ---: |
+| Torn sack — minor coal loss | 10 percentage points |
+| Unstable cargo — significant coal loss | 30 percentage points |
+| Pressure buildup — pump rendered non-operational | 100 percentage points |
+| Missing signature — minor contractual violation | 10 percentage points |
+| Duplicate invoice — major accounting error | 30 percentage points |
+| Incorrect cargo quantity — major reporting error | 30 percentage points |
+| Incorrect ledger entry — minor violation | 10 percentage points |
+
+Successfully corrected equipment damage has no permanent deduction. Apply the authored consequence once, not once per retry or reconciliation. Deductions are abstract contractual measures, not physical simulations. Use the existing failed-payment formula; do not reduce earned practical XP by unusable-work deductions. These numerical defaults are provisional for playtesting. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
