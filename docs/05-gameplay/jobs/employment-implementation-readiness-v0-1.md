@@ -92,6 +92,21 @@ These are blockers for the affected implementation stages, not reasons to redesi
 | R-14 | Future branches and systems | Individual Rank IV challenges, higher-rank qualifying activities, Hidden Letter, higher-level jobs/wages, food, expedition and combat-specific XP remain separate |
 | R-15 | Runtime readiness | Re-read latest main, current Job Board and J1 PRs/tests. No assumptions of completion; resolve regression blockers and obtain approval per stage |
 
+## Readiness delta — 2026-12-07
+
+The following later owner approvals supersede stale entries in the initial register above. This is a design-status update, not runtime verification.
+
+- R-02 / XP-01: accepted [101-entry XP table](../../01-player/major-skill-xp-thresholds-v0-1.md), all eleven anchors and 99 strict marginal increases verified arithmetically. Runtime boundary/migration tests pending.
+- R-05 / XP-03/04/05/06: novice minimum 0; workload recommendation 5, practical Safe 0, Skilled/Risky 5; all use difficulty multiplier 1. Permanent learning floor 25% at relative +20 or higher replaces old zero at +30. Initial ten incident action practice amounts approved; 100% primary Major attribution. Mandatory corrections award zero XP even when the same direct Safe choice would grant XP. Original practical success 100%, failure 75%. Start Work and action commitment sampling approved.
+- R-06 / SET-02/03: usable fraction = clamp(productive fraction − irreversible deductions, 0, 1); minor 10pp, major 30pp, unusable 100pp; approved per-incident table. Deadline-only failure preserves usable work. Corrections without residual damage do not deduct. Tests pending.
+- R-08 / GEN-02/03/05/06/07: classification, eligibility, 2–2–2 preference, cap, diversity, least-recent representation, closest recommended level and persisted random ties approved. Direct bypasses board distribution criteria. Initial placeholders preserved. Exact candidate-history persistence and deficit implementation remain technical details.
+- R-11 / INC-06: at most one applicable attribute per initial novice action; bonus 3 × max(0, attribute−5) pp; associations approved. All basic actions rank-independent. All Skilled ordinary cap100; five specified hazardous Risky cap95, others cap100; no new injuries.
+- INC-06/07: replace linear 0.3pp Focus penalty with piecewise 0.5×(100−F) for F≥20, 60−F below20. Derived Focus unchanged. Ensure exact per-action applicability flags from the approved design discussion are captured in the final authored catalogue; do not silently apply Focus to every action.
+- R-12 / INC-01: replace variable 120s window with fixed ten productive seconds, or half adjusted duration if D≤10s. Persist selection and threshold at Start Work; offline crossing stops at selected incident. Probability interval and cooldown boundary tests still required.
+- Remaining launch closure: R-01 source precedence/reconciliation; R-03/04 real save and specialization-reference audit; R-07/09/13 compatible authored circumstances, objective predicates, precise action flags and coherent employer/incident text; R-10/R-12 technical precision, scheduling and roll/counter boundaries; R-15 latest runtime and PR verification. Expand all requirements into exhaustive staged tests. R-14 remains deliberately deferred.
+
+No further general novice numerical balancing is proposed before playtesting; any newly discovered material ambiguity must be identified explicitly rather than resolved by inventing mechanics. A master handoff may contain the whole approved architecture but must retain milestone implementation and verification gates. This delta does not authorize a runtime change, PR merge, deployment or new playable content.
+
 ## Handoff protocol
 
 1. Inspect current code and tests, confirm baseline commit and dependencies.
