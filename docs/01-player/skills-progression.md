@@ -287,6 +287,25 @@ Supersede the earlier rule awarding separate practical XP for mandatory correcti
 
 Example: Torn sack — choosing Repack directly awards 25 base XP; successful Patch awards 50; failed Patch followed by mandatory Repack awards 37.5 total, not 62.5 or 50. Stubborn valve — failed Force valve awards 18.75 base XP; its mandatory corrective repair adds zero. These fixtures use the proposed individual action practice assignments discussed with the owner; the complete ten-incident assignment table still requires explicit confirmation. Test direct Safe versus mandatory corrective execution of the same action, no XP from failure recovery, failure outcome factor, non-practical actions, idempotency and separate workload XP. No runtime implementation authorized.
 
+## Initial incident practical XP assignments — owner approved (2026-12-07)
+
+The following base practical XP amounts apply to the initial ten ordinary incident definitions when the action is chosen as the original resolution, before outcome, learning difficulty and activity difficulty modifiers.
+
+| Incident | Safe | Skilled | Risky |
+| --- | ---: | ---: | ---: |
+| Torn sack | 25 | 50 | 0 |
+| Damaged handcart | 0 | 50 | 0 |
+| Unstable cargo | 25 | 50 | 25 |
+| Stubborn valve | 0 | 50 | 25 |
+| Damaged tool | 0 | 50 | 0 |
+| Unexpected pressure buildup | 25 | 50 | 25 |
+| Missing signature | 0 | 50 | 0 |
+| Duplicate invoice | 0 | 50 | 0 |
+| Incorrect cargo quantity | 0 | 50 | 0 |
+| Incorrect ledger entry | 25 | 50 | 0 |
+
+Successful original practical actions earn 100% of assigned XP; failed original practical actions earn 75%. Mandatory corrections, non-practical actions and actions aborted before execution award zero additional XP. Strange Markings observation and ignoring grant no XP. Do not double count practical workload XP or distribute the full incident practice budget independently to multiple skills. Preserve the existing allocation and difficulty rules. Test every row and profile, both success and failure where applicable, direct Safe choice versus identical mandatory correction, and fractional exactly-once settlement. Exact per-action recommended levels and skill attribution metadata remain to be specified. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
