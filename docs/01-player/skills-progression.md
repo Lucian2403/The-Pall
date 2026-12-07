@@ -316,6 +316,12 @@ Replace the former zero-XP threshold for trivial but genuine practice with a per
 
 Verification: test every anchor, intermediate fractional interpolation, differences +20/+30/+100, negative differences below −5, and non-practical or corrective actions remaining zero. At recommended level 5 and character level 25 or higher, a successful 50-base-XP practical action earns 12.5 XP before other applicable multipliers. The proposed recommended levels for initial novice workloads and incident actions remain pending separate confirmation. No runtime implementation authorized.
 
+## Initial novice recommended difficulty calibration — provisional owner approval (2026-12-07)
+
+For the three initial reference families, set minimum Major Skill level to 0 for ordinary workload and all basic incident action profiles. Recommended Major Skill levels: ordinary workload 5; Safe practical action 0; Skilled practical action 5; Risky practical action 5. Risk alone does not increase learning difficulty. All these recommended levels use the existing ×1 activity difficulty multiplier. Preserve the permanent 25% relative learning floor, action practice budgets, outcome factors, mandatory correction XP exclusion, rank-independent novice access and other authored contextual requirements.
+
+Verification fixture: medium Coal Unloading, four base productive minutes, fully completed, no incident XP included: at Industry levels 0/5/10/15/25/50/100, calculated workload XP before cap is 600/400/300/200/100/100/100 respectively. At level 100 the cap prevents additional accumulation. Starting at zero cumulative XP, 600 XP advances Industry to level 2 (threshold 537), leaving 63 XP toward level 3 (threshold 1000). Use the approved 101-entry threshold table in major-skill-xp-thresholds-v0-1.md. Sample applicable skill levels at the start of the respective activity as previously approved. Values accepted for now and subject to playtesting. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
