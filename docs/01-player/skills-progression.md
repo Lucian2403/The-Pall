@@ -322,6 +322,10 @@ For the three initial reference families, set minimum Major Skill level to 0 for
 
 Verification fixture: medium Coal Unloading, four base productive minutes, fully completed, no incident XP included: at Industry levels 0/5/10/15/25/50/100, calculated workload XP before cap is 600/400/300/200/100/100/100 respectively. At level 100 the cap prevents additional accumulation. Starting at zero cumulative XP, 600 XP advances Industry to level 2 (threshold 537), leaving 63 XP toward level 3 (threshold 1000). Use the approved 101-entry threshold table in major-skill-xp-thresholds-v0-1.md. Sample applicable skill levels at the start of the respective activity as previously approved. Values accepted for now and subject to playtesting. No runtime implementation authorized.
 
+## Progression and employment calculation sampling — owner approved (2026-12-07)
+
+Sample workload XP effectiveness at Start Work and incident practice XP effectiveness at commitment to the respective incident action. Freeze adjusted productive duration, total workload resource costs and incident generation probabilities/selection at Start Work under the approved snapshot rules. Resolve action success probabilities using current authoritative conditions and applicable progression at action commitment, with the approved server revalidation. Subsequent skill gains do not retroactively modify committed calculations; they apply to subsequent activities. Preserve fractional and exactly-once XP settlement, the fixed ten-second novice incident threshold, and all previously approved recovery/lifecycle rules. Test skill-level changes between acceptance and Start Work, between Start Work and incident commitment, and after action commitment; reconnect and retry must preserve committed snapshots. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
