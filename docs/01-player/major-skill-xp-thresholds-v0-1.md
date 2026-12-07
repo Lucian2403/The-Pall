@@ -1,12 +1,12 @@
 # Common Major Skill XP thresholds — proposed validated table v0.1
 
-**Status 2026-12-05:** Calculated candidate implementing the owner-approved curve constraints, pending review of the selected interpolation method. All approved anchors preserved; no change to XP rates or activity multipliers. No runtime implementation authorized.
+**Status 2026-12-07:** Owner accepted the calculated table for provisional implementation balance. All approved anchors preserved; no change to XP rates or activity multipliers. No runtime implementation authorized.
 
 Source: [Skills and Progression](skills-progression.md#common-cumulative-xp-curve--provisional-owner-approval-2026-12-05).
 
 ## Construction
 
-Use shape-preserving piecewise cubic Hermite interpolation (PCHIP) on cumulative XP for levels 0–15 and on natural-log cumulative XP for levels 15–100, exponentiating the latter result. This gives smoothed exponential progression after level 15 without evaluating log(0). Round cumulative results to nearest integer (half up), preserve all eleven approved anchors exactly, then validate strictly increasing positive per-level costs. The table, rather than floating-point interpolation at runtime, is the proposed authoritative configurable data. Earned XP retains fractions separately. This method was selected for the candidate table, not separately owner-approved.
+Use shape-preserving piecewise cubic Hermite interpolation (PCHIP) on cumulative XP for levels 0–15 and on natural-log cumulative XP for levels 15–100, exponentiating the latter result. This gives smoothed exponential progression after level 15 without evaluating log(0). Round cumulative results to nearest integer (half up), preserve all eleven approved anchors exactly, then validate strictly increasing positive per-level costs. The table, rather than floating-point interpolation at runtime, is the authoritative configurable data. Earned XP retains fractions separately. This interpolation method produces the accepted table; future balance revisions require revalidation.
 
 ## Mathematical verification
 
