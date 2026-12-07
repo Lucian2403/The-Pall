@@ -391,6 +391,12 @@ Classify Major Skills using permanent raw levels, not display-only baselines: Es
 
 Generation priorities: (1) eligible authored playable content only; (2) preferred two Established, two Developing and two Exploratory listings; (3) maximum two board listings per Major Skill; (4) prioritize professions least recently represented; (5) fill unavailable category slots from other categories; (6) preserve existing offers until normal replacement. Preserve the previously approved diversity target of four to six distinct Major Skill/specialization combinations when sufficient eligible content exists and the initial three playable family/three non-playable placeholder arrangement. Direct employer offers remain independent of the board distribution. Exact deterministic tie-breaking and candidate compatibility details belong to final specification review, not a new gameplay system. No runtime implementation authorized.
 
+## Failed-job usable work calculation — owner approved (2026-12-07)
+
+Maintain a normalized usable-work fraction in [0,1], initially following completed productive workload progress, with authored incident consequences reducing usable work when completed work is lost or rendered unusable. Coal Unloading measures cargo successfully delivered, Steam Pump Maintenance measures useful completed maintenance that survives the outcome, and Checking Delivery Records measures correctly verified records. No simulation of individual sacks, components or documents is required. A deadline-only failure does not itself reduce otherwise usable work. Failed settlement = fixed contractual wage × 0.50 × usable-work fraction, rounded half up to a whole coin. Abandoned work always pays zero. XP follows actual practice independently of usable work.
+
+Approved illustrative fixtures: at a wage of 30, usable fractions 1, .5, 0 and .75 yield 15, 8, 0 and 11 coins. A large Careful Coal contract at 39 coins with 100% productive progress but 70% usable work after significant cargo loss yields 14 coins on Failed settlement; base workload XP remains 600 before learning/difficulty modifiers. The 30% loss is illustrative, not an approved universal or incident-specific deduction. Exact authored loss effects and their accounting over subsequent productive work remain to be defined. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
