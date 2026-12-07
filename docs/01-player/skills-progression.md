@@ -275,6 +275,12 @@ All eight Major Skills use one configurable table of 101 integer cumulative XP t
 
 The representative intermediate thresholds shown in discussion (levels 20, 40, 60, 80, 95) are provisional illustrations, not additional locked anchors. The actual final 101-entry table and smoothing method remain to be generated and verified; do not treat unsmoothed approximations as canonical. Activity difficulty and relative learning effectiveness affect earned XP separately, not level thresholds. Baseline-equivalent training time is XP divided by 6,000 per hour, not a prediction of actual elapsed training at higher reward rates. Preserve fractional earned XP, automatic advancement, onboarding grants and the level-100 cap. No runtime implementation authorized.
 
+## Revised Focus action-success penalty — owner approved (2026-12-07)
+
+Supersede the previous 0.3 percentage points per missing Focus point (maximum 30-point penalty). For authoritative Focus F clamped to [0,100], the penalty in percentage points is 0.5 × (100 − F) when F ≥ 20, and 60 − F when F < 20. Exact anchors: F100 = 0; F80 = 10; F50 = 25; F20 = 40; F0 = 60. Retain the existing derived Focus formula, precision-dependent applicability, guaranteed-action exceptions, additive composition with applicable specialization and attribute bonuses, and ordinary/hazardous probability bounds. No separate duplicate condition penalty.
+
+Approved fixture: adjusting a pressure regulator, base 75%, Pressure Systems II (+10 points), INT8 (+9 points), yields success probabilities 94%, 84%, 69%, 54%, 34% at Focus 100, 80, 50, 20, 0 respectively. Test both segments, continuity at 20, fractional Focus, clamping and guaranteed/non-applicable actions. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
