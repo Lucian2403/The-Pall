@@ -413,6 +413,10 @@ Calculate usable work as clamp(completed productive fraction − sum of irrevers
 
 Successfully corrected equipment damage has no permanent deduction. Apply the authored consequence once, not once per retry or reconciliation. Deductions are abstract contractual measures, not physical simulations. Use the existing failed-payment formula; do not reduce earned practical XP by unusable-work deductions. These numerical defaults are provisional for playtesting. No runtime implementation authorized.
 
+## Initial novice incident timing — owner approved (2026-12-07)
+
+Replace the previous variable first-two-minute incident window with a fixed trigger at exactly 10 seconds of accumulated productive work for initial novice jobs. For adjusted productive duration D of 10 seconds or less, trigger at D/2, strictly before productive completion. Select the incident (or no incident) secretly once at Start Work using the existing approved probability, compatibility and cooldown rules. Persist the selection and trigger threshold; neither refresh, reconnect, break nor offline reconciliation rerolls it. Breaks suspend productive accumulation; offline work stops at the threshold if an incident was selected, awaiting player resolution. Every actual trigger produces the previously approved deduplicated notification. If no incident was selected, continue uninterrupted; after resolving the one selected incident, remaining productive work continues subject to normal lifecycle and explicit resume rules. No second mandatory novice incident. Existing deadline, resource expenditure, cooldown and XP rules are unchanged. Multiple incident windows in future higher-difficulty jobs are deferred, not authorized. Tests must cover D above, equal to and below 10 seconds, breaks spanning the threshold, offline crossing, no-incident jobs, duplicate reconciliation and trigger-before-completion. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
