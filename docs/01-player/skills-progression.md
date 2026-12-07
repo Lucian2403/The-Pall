@@ -281,6 +281,12 @@ Supersede the previous 0.3 percentage points per missing Focus point (maximum 30
 
 Approved fixture: adjusting a pressure regulator, base 75%, Pressure Systems II (+10 points), INT8 (+9 points), yields success probabilities 94%, 84%, 69%, 54%, 34% at Focus 100, 80, 50, 20, 0 respectively. Test both segments, continuity at 20, fractional Focus, clamping and guaranteed/non-applicable actions. No runtime implementation authorized.
 
+## Mandatory incident correction XP exclusion — owner approved (2026-12-07)
+
+Supersede the earlier rule awarding separate practical XP for mandatory corrective actions following a failed incident resolution. A successful original practical action earns 100% of its authored practice XP; a failed original practical action earns 75%; a non-practical or pre-execution aborted action earns zero. Any mandatory correction caused by failure earns zero additional XP, even if the same action would award practice XP when chosen as the original resolution. Preserve correction time, resource costs, guaranteed success and contractual effects; ordinary productive workload XP remains independent. Apply existing relevant skill allocation, learning and activity difficulty modifiers to eligible original practice only.
+
+Example: Torn sack — choosing Repack directly awards 25 base XP; successful Patch awards 50; failed Patch followed by mandatory Repack awards 37.5 total, not 62.5 or 50. Stubborn valve — failed Force valve awards 18.75 base XP; its mandatory corrective repair adds zero. These fixtures use the proposed individual action practice assignments discussed with the owner; the complete ten-incident assignment table still requires explicit confirmation. Test direct Safe versus mandatory corrective execution of the same action, no XP from failure recovery, failure outcome factor, non-practical actions, idempotency and separate workload XP. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
