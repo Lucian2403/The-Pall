@@ -306,6 +306,10 @@ The following base practical XP amounts apply to the initial ten ordinary incide
 
 Successful original practical actions earn 100% of assigned XP; failed original practical actions earn 75%. Mandatory corrections, non-practical actions and actions aborted before execution award zero additional XP. Strange Markings observation and ignoring grant no XP. Do not double count practical workload XP or distribute the full incident practice budget independently to multiple skills. Preserve the existing allocation and difficulty rules. Test every row and profile, both success and failure where applicable, direct Safe choice versus identical mandatory correction, and fractional exactly-once settlement. Exact per-action recommended levels and skill attribution metadata remain to be specified. No runtime implementation authorized.
 
+## Initial novice incident XP skill attribution — owner approved (2026-12-07)
+
+Allocate 100% of eligible original practical incident XP to the primary Major Skill of the initial reference job: Coal Unloading → Industry (Hauling); Steam Pump Maintenance → Mechanics (Pressure Systems); Checking Delivery Records → Commerce (Contracts). No secondary Major Skill allocation for these novice incidents, including handcart repair. Specializations do not accumulate independent XP. Retain the approved general 75/25 and 50/50 practice allocation models for future genuinely interdisciplinary activities; do not apply them to the initial reference incidents. Preserve action-specific base practice amounts, successful/failed outcome factors, zero additional XP for mandatory corrections, relevant learning and activity difficulty modifiers, fractional XP, and exactly-once settlement. Verify all ten ordinary incidents award XP exclusively to their primary Major Skill; Strange Markings grants none. No runtime implementation authorized.
+
 ## Breakthroughs
 
 Specialization advancement requires demonstrated practical competence; only Rank IV requires a dedicated Breakthrough. Major Skill levels advance automatically through XP, as approved on 2026-12-03. Qualifications and content access may have separate authored requirements.
