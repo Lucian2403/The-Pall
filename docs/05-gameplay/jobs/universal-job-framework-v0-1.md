@@ -1,5 +1,7 @@
 # Universal Job Framework v0.1
 
+**Consolidation notice (2026-12-07):** Core employment design and initial numerical calibration are owner-approved through the dated decisions below. Later explicit approvals supersede conflicting older passages, including the original first-two-minute window, nine-incident catalogue, Hidden Letter release content and earlier unresolved generator/settlement statements. Use the [initial incident catalogue](initial-incident-catalogue-v0-1.md) and [readiness register](employment-implementation-readiness-v0-1.md) for consolidated metadata, source precedence and remaining launch blockers. Historical text is retained for traceability; it is not independent implementation authority. No new runtime work is authorized here.
+
 **Status (2026-12-01):** Part 1 — Job Definition approved by owner. Generator (apart from the approved board availability rule), lifecycle transition details, interaction contracts, outcome resolution and technical architecture remain pending review. Design only; no runtime implementation authorized.
 
 ## 1. Job definition — approved
