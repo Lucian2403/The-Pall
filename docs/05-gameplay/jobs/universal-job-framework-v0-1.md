@@ -469,6 +469,10 @@ Hazardous is an action-level probability classification, not a separate incident
 
 Apply the ceiling after all applicable success modifiers, retaining the existing rule for stricter authored failure floors. Safe actions remain guaranteed. The owner's explicit approval covers Risky actions; the proposed hazardous classification of the Skilled pressure-regulator action remains unconfirmed. No new injury consequences, incident categories or incident probability modifiers are introduced. The alternative suggestion to defer all hazardous classifications to later content is not adopted for these Risky actions. No runtime implementation authorized.
 
+## Final novice Skilled action probability ceiling — owner approved (2026-12-07)
+
+All initial novice Skilled actions, including adjusting the pressure regulator, are ordinary skill-dependent actions with a maximum success probability of 100%. Safe actions remain guaranteed at 100%; ordinary Risky actions have a 100% ceiling; the five previously approved hazardous Risky actions have a 95% ceiling. Apply applicable modifiers before clamping. The earlier proposal to classify Skilled pressure-regulator adjustment as hazardous is superseded. Preserve the possibility of explicitly authored hazardous actions in future content without introducing new incident categories or injury mechanics. Test all initial Skilled actions at sufficiently high applicable bonuses, the five hazardous Risky actions at their ceiling, and guaranteed actions independently. No runtime implementation authorized.
+
 ## Remaining design parts
 
 2. Procedural job generation: valid circumstances, offer creation, persistence, replacement and incident-selection boundaries.
