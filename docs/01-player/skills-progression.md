@@ -1,5 +1,7 @@
 # Skills and Progression
 
+**Consolidation notice (2026-12-07):** Apply the latest explicit owner approvals below over conflicting earlier proposals. The [accepted 101-level threshold table](major-skill-xp-thresholds-v0-1.md), permanent 25% learning floor, revised piecewise Focus penalty, zero additional XP for mandatory corrections, initial novice XP assignments/difficulty and commitment sampling replace the corresponding older values. Six ranks and the revised 28-branch tree supersede older catalogues; preserve the explicit tutorial grant exception and automatic Major Skill advancement. Do not infer migrations or new content from historical examples. See [employment readiness register](../05-gameplay/jobs/employment-implementation-readiness-v0-1.md) for remaining audit and handoff gates.
+
 ## Structure
 
 The character uses a small number of Major Skills with long progression, plus specialization branches.
