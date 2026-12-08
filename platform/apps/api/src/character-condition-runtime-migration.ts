@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import {migrateCharacterCondition} from './character-condition-migration.js';
+import {migrateCharacterCondition,validateConditionHandoffs} from './character-condition-migration.js';
 
 /** Controlled J1.3 cutover. API writers MUST be stopped and a consistent
  * backup verified. The caller owns a single transaction. No old recovery
@@ -14,6 +14,7 @@ export async function migrateConditionRuntime(db:pg.PoolClient,legacySchema:stri
   if(active){
     // Reapplying storage constraints is safe; never move an already-active cursor.
     await db.query(runtimeSchema);
+    await validateConditionHandoffs(db);
     const invalid=await db.query(`SELECT c.id FROM player_characters c
       LEFT JOIN player_character_condition k ON k.character_id=c.id
       WHERE c.tutorial_stage=8 AND c.tutorial_status='COMPLETED'
