@@ -114,9 +114,9 @@
         if(!unchanged){clockBase=Date.parse(snapshot.serverNow);clockAt=performance.now();}
         const clock=unchanged?activityTimeSample!:sampleActivityClock(snapshot.serverNow,clockAt);
         activityTimeSample=clock;
-        time = clockBase;
+        time = clockBase+Math.max(0,performance.now()-clockAt);
         const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
-        if(!unchanged||snapshot.activity?.id!==previous?.activity?.id||snapshot.activity?.stoppedAt!==previous?.activity?.stoppedAt)activitySync?.update(snapshot.serverNow,deadline);
+        activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt);
         city = snapshot;
         onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer});
         status = "ready";
