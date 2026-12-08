@@ -27,9 +27,10 @@
     if(!acceptsActivitySnapshot(activityStatus,snapshot))return;
     const clock=activityStatus?.serverNow===snapshot.serverNow?activityStatus.clock:sampleActivityClock(snapshot.serverNow);
     activityStatus={...snapshot,clock};
-    sync?.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+    sync?.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null,clock.receivedAt);
   }
   async function loadActivity(){
+    if(!character||character.tutorial.stage!==8||character.tutorial.status!=='COMPLETED')return false;
     const id=page.params.id!,requestGeneration=generation;
     try{
       const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/free-play/activity',{cache:'no-store'});
@@ -43,11 +44,12 @@
 
   onMount(()=>{
     sync=createActivitySync(loadActivity);
+    if(activityStatus)sync.update(activityStatus.serverNow,activityRunning(activityStatus.activity)?activityStatus.activity?.endsAt:null,activityStatus.clock.receivedAt);
     return ()=>{sync?.dispose();sync=undefined;};
   });
   $effect(()=>{
     const id=page.params.id!,requested=++generation;
-    character=null;activityStatus=null;status='loading';
+    character=null;activityStatus=null;status='loading';sync?.update(undefined,null);
     void (async () => {
       try {
         const response = await fetch('/api/characters/' + encodeURIComponent(page.params.id!), {cache: 'no-store'});
