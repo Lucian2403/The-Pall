@@ -1,12 +1,17 @@
 import type pg from 'pg';
 import {initializeCharacterCondition} from './character-condition-store.js';
-import {settleActivity} from './activity-engine.js';
+import {settleLegacyActivity} from './activity-engine.js';
 
 /** Controlled cutover only. Caller owns a transaction and has stopped API writers.
  * The runner and integration tests use exactly the same migration. */
 export async function migrateCharacterCondition(db:pg.PoolClient,schema:string){
   await db.query('LOCK TABLE player_characters IN SHARE ROW EXCLUSIVE MODE');
   await db.query('LOCK TABLE player_character_tutorial_home,player_character_activity,player_character_city_travel IN SHARE ROW EXCLUSIVE MODE');
+  const existing=await db.query("SELECT to_regclass('player_character_condition') AS name");
+  if(existing.rows[0]?.name){
+    const activated=await db.query("SELECT 1 FROM player_character_condition k WHERE (to_jsonb(k)->>'runtime_active')::boolean IS TRUE LIMIT 1");
+    if(activated.rowCount)throw Error('condition_runtime_already_active');
+  }
   await db.query(schema);
   const at=(await db.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0].now;
   const invalid=await db.query<{id:string}>(`SELECT c.id FROM player_characters c
@@ -38,6 +43,6 @@ export async function migrateCharacterCondition(db:pg.PoolClient,schema:string){
   // Due legacy rests settle through the existing hook and notification transaction.
   const due=await db.query<{character_id:string}>(`SELECT character_id FROM player_character_activity
     WHERE completed_at IS NULL AND ends_at<=$1 ORDER BY character_id`,[at]);
-  for(const {character_id:id} of due.rows)await settleActivity(db,id,at);
+  for(const {character_id:id} of due.rows)await settleLegacyActivity(db,id,at);
   return {initialized,existing:characters.rows.length-initialized,settled:due.rows.length,cutover:at.toISOString()};
 }
