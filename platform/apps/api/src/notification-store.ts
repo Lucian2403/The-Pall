@@ -29,6 +29,6 @@ export async function readNotifications(db:pg.PoolClient,id:string){
 /** All adapters use the same snapshot shape; no second timer or notification poll. */
 export async function activityStatus(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot):Promise<ActivityStatusSnapshot>{
   const notifications=await notificationInbox(db,id);
-  const {stamina}=await readCharacterCondition(db,id);
+  const {stamina}=snapshot.conditionSample?.values??await readCharacterCondition(db,id);
   return {...snapshot,notifications,stamina};
 }
