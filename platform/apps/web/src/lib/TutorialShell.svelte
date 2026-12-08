@@ -260,6 +260,29 @@
   // exposes this button, even if someone manually opens an onboarding URL.
   let canRewind=$state(false);
   let canDebugTime=$state(false);
+  let debugResourcePending=$state(false);
+  let debugResourceMessage=$state('');
+  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health';
+  async function changeDebugResource(action:DebugResourceAction){
+    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending)return;
+    const id=character.id;
+    debugResourcePending=true;debugResourceMessage='';
+    try{
+      const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/dev/condition',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({action,requestId:crypto.randomUUID()})
+      });
+      if(character.id!==id)return;
+      if(!response.ok){
+        const result=await response.json();
+        debugResourceMessage='Debug resource change blocked: '+(result.error??response.status);
+        return;
+      }
+      window.location.reload();
+    }catch{
+      if(character.id===id)debugResourceMessage='Debug request interrupted. Reload to check saved values.';
+    }finally{if(character.id===id)debugResourcePending=false;}
+  }
   let timedActions=$state(true);
   function toggleTimedActions(){
     timedActions=!timedActions;
@@ -640,6 +663,19 @@
       {/if}
       {#if canDebugTime&&tutorialComplete}
         <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
+         {#if currentStatus?.conditionSample}
+           <details class="debug-resources">
+             <summary>Debug · Resources</summary>
+             <div class="debug-resource-buttons">
+               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('stamina');}}>Drain Stamina to 40</button>
+               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
+               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
+               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
+             </div>
+             {#if activityRunning(currentActivity)}<small>Stop rest before changing resources.</small>{/if}
+             {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
+           </details>
+         {/if}
       {/if}
       {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
         <div class="hud-activity" aria-label="Current activity">
@@ -993,6 +1029,11 @@
   @media(prefers-reduced-motion:reduce){
     .meter-fill{transition:none}
   }
+  .debug-resources{min-width:0;max-width:100%;color:#eed1aa;font:12px/1.4 sans-serif}
+  .debug-resources summary{cursor:pointer;padding:7px 10px;border:1px solid #aa7841;background:#3a2a1b}
+  .debug-resource-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
+  .debug-resource-buttons button{min-height:36px;white-space:normal}
+  .debug-resources small{display:block;overflow-wrap:anywhere}
   .hud-activity{display:flex;gap:10px;align-items:center;min-width:0;padding:4px 9px;border:1px solid #82613b;background:#38291c;color:#f1d8b3}
   .stop-rest{min-height:44px;white-space:nowrap}
    .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
