@@ -3860,3 +3860,46 @@ test('J1.4 completed character detail exposes the authoritative sample to its ow
  assert.equal(stopped.conditionSample.context,'passive');
  assert.equal(stopped.notifications.unread,0);
 });
+
+
+test('Local debug resource controls isolate each target, enforce ownership and preserve rest commitments',async()=>{
+ const f=await runtimeFixture({stamina:100,composure:100,fatigue:0,stress:0});
+ const route=base+f.id+'/dev/condition';
+ const cmd=(action:string)=>({action,requestId:randomUUID()});
+ const status=async()=>(await request('GET',f.free+'/activity')).body!.conditionSample.values;
+ const health=async()=>(await db.query('SELECT current_health,max_health FROM player_characters WHERE id=$1',[f.id])).rows[0];
+ const original=await health();
+ const stamina=cmd('stamina');
+ assert.equal((await request('POST',route,null,stamina)).status,401);
+ assert.equal((await request('POST',route,stranger,stamina)).status,404);
+ assert.equal((await request('POST',route,owner,{...stamina,amount:999})).status,400);
+ assert.equal((await request('POST',route,owner,cmd('fatigue'))).status,400);
+ const tutorial=await character();
+ assert.equal((await request('POST',base+tutorial.id+'/dev/condition',owner,cmd('health'))).status,409);
+ const first=await Promise.all([request('POST',route,owner,stamina),request('POST',route,owner,stamina)]);
+ for(const r of first)assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.deepEqual(first[0].body,first[1].body);
+ assert.equal((await request('POST',route,owner,{...stamina,action:'composure'})).body?.error,'idempotency_key_reuse');
+ const a=await status();
+ assert.ok(a.stamina>=40&&a.stamina<41);
+ assert.equal(a.composure,100);assert.equal(a.fatigue,0);assert.equal(a.stress,0);
+ assert.deepEqual(await health(),original);
+ assert.equal((await request('POST',route,owner,cmd('composure'))).status,200);
+ const b=await status();
+ assert.ok(b.composure>=40&&b.composure<41);
+ assert.ok(b.stamina>=a.stamina&&b.stamina<41);
+ assert.equal(b.fatigue,0);assert.equal(b.stress,0);
+ assert.equal((await request('POST',route,owner,cmd('health'))).status,200);
+ assert.equal(Number((await health()).current_health),Math.min(Number(original.current_health),Math.max(1,Math.floor(Number(original.max_health)/2))));
+ const h=await status();
+ assert.ok(h.stamina>=b.stamina&&h.composure>=b.composure);
+ assert.equal(h.fatigue,0);assert.equal(h.stress,0);
+ assert.equal((await request('POST',route,owner,cmd('restore_health'))).status,200);
+ assert.equal((await health()).current_health,original.max_health);
+ const rest=await offeredRest(f);
+ const started=await request('POST',f.home,owner,rest,{cookie:'pall_timed_actions=on'});
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ assert.equal((await request('POST',route,owner,cmd('stamina'))).body?.error,'activity_in_progress');
+ assert.equal((await request('POST',route,owner,cmd('health'))).body?.error,'activity_in_progress');
+ assert.equal((await request('GET',f.free+'/activity')).body?.activity.endsAt,started.body?.activity.endsAt);
+});
