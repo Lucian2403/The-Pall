@@ -2,6 +2,8 @@ name: Verify independent inventory windows
 on:
   pull_request:
     paths:
+      - 'platform/packages/game-core/src/character/condition.ts'
+      - 'platform/apps/api/src/character-condition-store.ts'
       - 'platform/apps/api/src/inventory-*.ts'
       - 'platform/apps/web/src/lib/*Inventory*.svelte'
       - 'platform/apps/web/src/lib/*Window*.svelte'

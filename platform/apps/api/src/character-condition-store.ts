@@ -1,8 +1,8 @@
 import type pg from 'pg';
 import type {HomeCondition} from './shared-home-state.js';
 
-export const CONDITION_UNITS_PER_POINT=1_260_000;
-export const MAX_CONDITION_UNITS=100*CONDITION_UNITS_PER_POINT;
+import {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS} from '@the-pall/game-core';
+export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS};
 type Row={stamina_units:number;composure_units:number;fatigue_units:number;stress_units:number};
 
 export class CharacterConditionMissing extends Error {

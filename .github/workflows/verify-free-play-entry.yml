@@ -8,6 +8,8 @@ on:
       - 'platform/apps/api/src/activity-*.ts'
       - 'platform/apps/api/src/developer-timing.ts'
       - 'platform/packages/game-core/src/activity.ts'
+      - 'platform/packages/game-core/src/character/condition.ts'
+      - 'platform/packages/game-core/test/character-condition.test.mjs'
       - 'platform/db/migrations/0027_activity_engine.sql'
       - 'platform/db/migrations/0028_character_notifications.sql'
       - 'platform/db/migrations/0029_character_condition.sql'
@@ -84,6 +86,8 @@ jobs:
           cache-dependency-path: platform/package-lock.json
       - run: npm ci
       - run: npm run build:packages
+      - name: Contract and game-core unit tests (including J1.2)
+        run: npm run test:unit
       - name: Free Play entry contracts
         run: npm run verify:free-play-entry
       - name: Stage VIII canonical ending and saved states
