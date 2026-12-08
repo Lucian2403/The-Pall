@@ -7,12 +7,14 @@ function browser(t:TestContext){
  const window=new EventTarget();
  const document=Object.assign(new EventTarget(),{hidden:false});
  let now=0;
+ let cleanup=()=>{};
  Object.defineProperties(globalThis,{
    window:{configurable:true,value:window},document:{configurable:true,value:document},
    performance:{configurable:true,value:{now:()=>now}}
  });
  t.mock.timers.enable({apis:['setTimeout']});
  t.after(()=>{
+   cleanup();
    t.mock.timers.reset();
    for(const [key,descriptor] of descriptors){
      if(descriptor)Object.defineProperty(globalThis,key,descriptor);
@@ -23,7 +25,7 @@ function browser(t:TestContext){
    now+=ms;t.mock.timers.tick(ms);
    await Promise.resolve();await Promise.resolve();
  };
- return {window,document,tick};
+ return {window,document,tick,onCleanup:(fn:()=>void)=>{cleanup=fn;}};
 }
 const start=new Date(0).toISOString(),end=new Date(1000).toISOString();
 
@@ -35,7 +37,7 @@ test('J1.5 stale successful deadline response retains one bounded confirmation r
    if(calls===2)sync.update(undefined,null);
    return true;
  });
- t.after(()=>sync.dispose());
+ b.onCleanup(()=>sync.dispose());
  sync.update(start,end,0);
  await b.tick(1150);assert.equal(calls,1);
  await b.tick(4999);assert.equal(calls,1);
@@ -55,7 +57,7 @@ test('J1.5 failed and hidden deadline confirmations resume without background po
    if(calls===1)return false;
    sync.update(undefined,null);return true;
  });
- t.after(()=>sync.dispose());
+ b.onCleanup(()=>sync.dispose());
  sync.update(start,end,0);
  await b.tick(1150);assert.equal(calls,1);
  b.document.hidden=true;b.document.dispatchEvent(new Event('visibilitychange'));
