@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {before,after,test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import pg from 'pg';
-import {CONDITION_UNITS_PER_POINT as U,MAX_CONDITION_UNITS as MAX,type Condition} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT as U,MAX_CONDITION_UNITS as MAX,type Condition,type ReserveBandSegment} from '@the-pall/game-core';
 import {ConditionSession,loadConditionRecord} from '../apps/api/src/character-condition-service.ts';
 
 const connectionString=process.env.STAGE6_TEST_DATABASE_URL;
@@ -65,6 +65,11 @@ before(async()=>{
     await db.query(sql('0027_activity_engine.sql'));
     await db.query(sql('0029_character_condition.sql'));
     await db.query(migration);
+    // Test-only receipt store, matching the existing gameplay receipt pattern.
+    await db.query(`CREATE TABLE synthetic_expenditure_receipts(
+      character_id UUID NOT NULL REFERENCES player_characters(id) ON DELETE CASCADE,
+      request_id UUID NOT NULL, request_hash TEXT NOT NULL, response JSONB NOT NULL,
+      PRIMARY KEY(character_id,request_id))`);
   });
 });
 after(async()=>{
@@ -221,4 +226,65 @@ test('J13 accounting: physical and mental contexts suspend independently',async(
   assert.equal(row.condition.composure,4200000);
   assert.equal(row.condition.fatigue,MAX-2520000);
   assert.equal(row.condition.stress,MAX-2520000);
+});
+
+
+/** Test-only command boundary. There is no playable workload endpoint in J1.
+ * The owner lock, receipt and condition update share one real transaction.
+ * J2 must implement this guarantee at its actual workload command boundary. */
+type SyntheticExpenditure =
+  | {requestId:string;mode:'immediate';costUnits:number}
+  | {requestId:string;mode:'continuous';segments:readonly ReserveBandSegment[]};
+async function commitSynthetic(id:string,command:SyntheticExpenditure,fail=false){
+  const keys=Object.keys(command).sort().join(',');
+  if((command.mode==='immediate'&&keys!=='costUnits,mode,requestId')||
+    (command.mode==='continuous'&&keys!=='mode,requestId,segments')||
+    !['immediate','continuous'].includes(command.mode))throw Error('ambiguous_expenditure');
+  const hash=createHash('sha256').update(JSON.stringify(command)).digest('hex');
+  return transaction(async db=>{
+    await lock(db,id);
+    const existing=(await db.query('SELECT request_hash,response FROM synthetic_expenditure_receipts WHERE character_id=$1 AND request_id=$2',[id,command.requestId])).rows[0];
+    if(existing){
+      if(existing.request_hash!==hash)throw Error('idempotency_key_reuse');
+      return existing.response as {condition:Condition;revision:string};
+    }
+    const s=await ConditionSession.open(db,id,new Date(base));
+    s.reconcileToNow('passive');
+    if(command.mode==='immediate')s.spendImmediate('stamina',command.costUnits);
+    else s.accrueContinuous('stamina',command.segments);
+    const row=await s.flush();
+    const response={condition:row.condition,revision:row.revision};
+    await db.query('INSERT INTO synthetic_expenditure_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+      [id,command.requestId,hash,JSON.stringify(response)]);
+    if(fail)throw Error('simulated_expenditure_failure');
+    return response;
+  });
+}
+
+test('J1.5 synthetic committed expenditure: parallel duplicate, conflicting mechanism, and atomic rollback/retry',async()=>{
+  const id=await fixture({...full,stamina:10*U});
+  const immediate={requestId:randomUUID(),mode:'immediate' as const,costUnits:20*U};
+  const continuous={requestId:randomUUID(),mode:'continuous' as const,segments:[{reserveUnits:0,elapsedMs:60000}]};
+  await assert.rejects(commitSynthetic(id,{...immediate,segments:continuous.segments} as SyntheticExpenditure),/ambiguous_expenditure/);
+  assert.equal((await read(id)).condition.stamina,10*U);
+  const receipts=await Promise.all(Array.from({length:4},()=>commitSynthetic(id,immediate)));
+  for(const receipt of receipts)assert.deepEqual(receipt,receipts[0]);
+  assert.equal(receipts[0].condition.stamina,0);
+  assert.equal(receipts[0].condition.fatigue,7.5*U);
+  assert.equal(receipts[0].revision,'1');
+  assert.equal((await read(id)).revision,'1');
+  await assert.rejects(commitSynthetic(id,{...continuous,requestId:immediate.requestId}),/idempotency_key_reuse/);
+  await assert.rejects(commitSynthetic(id,continuous,true),/simulated_expenditure_failure/);
+  assert.equal((await read(id)).condition.fatigue,7.5*U);
+  const again=await Promise.all([commitSynthetic(id,continuous),commitSynthetic(id,continuous)]);
+  assert.deepEqual(again[0],again[1]);
+  assert.equal(again[0].condition.fatigue,12.5*U);
+  assert.equal(again[0].condition.composure,MAX);
+  assert.equal(again[0].condition.stress,0);
+  assert.equal((await read(id)).revision,'2');
+  // Replaying a historical receipt does not reapply the original spend.
+  assert.deepEqual(await commitSynthetic(id,immediate),receipts[0]);
+  assert.equal((await read(id)).condition.fatigue,12.5*U);
+  const count=await transaction(async db=>db.query('SELECT 1 FROM synthetic_expenditure_receipts WHERE character_id=$1',[id]));
+  assert.equal(count.rowCount,2);
 });
