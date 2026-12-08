@@ -19,8 +19,8 @@
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,refreshRequested=0,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;refreshRequested?:number } = $props();
+        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -36,8 +36,8 @@
         disposed = false;
     let controller: AbortController | undefined;
     let activitySync:ReturnType<typeof createActivitySync>|undefined;
-    // One explicit refresh after a shell command; no new poller.
-    $effect(()=>{if(refreshRequested>0)void load();});
+    // The owning shell requests one fresh city snapshot after Stop Rest.
+    export function refreshActivity(){return load();}
     let audio: ReturnType<typeof createCityMapAudio> | undefined;
     let failedIcons = $state<Record<string, boolean>>({});
     const base = $derived(
