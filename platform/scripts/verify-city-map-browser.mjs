@@ -102,6 +102,39 @@ try{
       shortfall:140,rentPaid:false,rentPaidAt:null,rentDue:150,noticeTitle:'FINAL NOTICE',noticeText:'Rent due.',
       closingSpeech:'',completed:true,condition:homeCondition(),activity:rest,serverNow:new Date().toISOString(),
       restOffer:{key:'home.rest',label:'Resting',durationSeconds:15},notifications:{items:rest?.completedAt?[{id:'activity.completed:'+rest.id,kind:'activity.completed',title:'Rest complete',message:'You have finished resting.',createdAt:rest.completedAt,readAt:noticeReadAt}]:[],unread:rest?.completedAt&&!noticeReadAt?1:0}});
+    // Opt-in browser fixture for the active J1.3 contract; persisted only in
+    // this disposable Chromium session to test remounts and navigation.
+    const j14=new URL(location.href).searchParams.has('conditionFixture');
+    const fixtureKey='pall-j14-browser-fixture';
+    let runtime=j14?JSON.parse(sessionStorage.getItem(fixtureKey)||'null'):null;
+    if(j14&&!runtime)runtime={values:{stamina:40,composure:50,fatigue:20,stress:10},at:Date.now(),revision:3,sampleRevision:1,activity:null};
+    const saveRuntime=()=>sessionStorage.setItem(fixtureKey,JSON.stringify(runtime));
+    const running=()=>runtime.activity&&!runtime.activity.completedAt&&!runtime.activity.stoppedAt;
+    function runtimeStatus(){
+      const now=Date.now(),bed=running(),elapsed=Math.max(0,now-runtime.at);
+      const v=runtime.values;
+      const reserveRate=100/(bed?420000:1800000),harmRate=100/(bed?900000:3000000);
+      for(const key of ['stamina','composure'])v[key]=Math.min(100,v[key]+elapsed*reserveRate);
+      for(const key of ['fatigue','stress'])v[key]=Math.max(0,v[key]-elapsed*harmRate);
+      if(bed&&now>=Date.parse(runtime.activity.endsAt)){
+        runtime.activity.completedAt=runtime.activity.endsAt;runtime.revision++;
+        runtime.values={stamina:100,composure:100,fatigue:0,stress:0};
+      }
+      runtime.at=now;runtime.sampleRevision++;saveRuntime();
+      const stamp=new Date(now).toISOString(),s=runtime.values;
+      const durationMs=Math.ceil(Math.max((100-s.stamina)*4200,(100-s.composure)*4200,s.fatigue*9000,s.stress*9000));
+      return {activity:runtime.activity,activityRevision:runtime.revision,serverNow:stamp,stamina:s.stamina,
+        conditionSample:{values:{...s},revision:String(runtime.sampleRevision),reconciledAt:stamp,sampledAt:stamp,context:running()?'bedRest':'passive',deadline:running()?runtime.activity.endsAt:null},
+        restOffer:running()?null:{key:'home.rest',label:'Resting',durationSeconds:Math.ceil(durationMs/1000),durationMs,confirmationRequired:durationMs>=15000},
+        notifications:{items:[],unread:0}};
+    }
+    const runtimeHome=()=>{const status=runtimeStatus();return {...homeSnapshot(),...status,revision:runtime.revision,condition:status.conditionSample.values};};
+    if(j14){
+      window.j14Full=()=>{runtime.values={stamina:100,composure:100,fatigue:0,stress:0};runtime.at=Date.now();saveRuntime();};
+      window.j14Run=()=>runtime.activity;
+      window.j14Values=()=>({...runtime.values});
+      window.homeCounts.stop=0;
+    }
     const root='/api/characters/qa-city';
     const points=[{id:'starter-rented-room',name:'Home',description:'Room',symbol:'⌂',icon:'',position:{x:.2,y:.6},displayOrder:1,availability:'available',destination:'home'},
      {id:'job-board',name:'Job Board',description:'Find paid work',symbol:'▤',icon:'',position:{x:.7,y:.3},displayOrder:2,availability:'available',destination:'qa-only'},
@@ -112,7 +145,32 @@ try{
     window.fetch=(input,options)=>{
       const route=new URL(typeof input==='string'?input:input.url,location.href).pathname;
       if(route.startsWith(homeRoot)){
-        if(route===homeRoot)return Promise.resolve(json({character:{id:'qa-home',name:'QA Home',origin:'Millhand',sex:'Male',coins:10,avatarId:null,welcomeSeen:true,startingLocation:'Home',health:{current:43,maximum:50},tutorial:{stage:8,status:'COMPLETED'}}}));
+        if(route===homeRoot)return Promise.resolve(json({character:{id:'qa-home',name:'QA Home',origin:'Millhand',sex:'Male',coins:10,avatarId:null,welcomeSeen:true,startingLocation:'Home',health:{current:43,maximum:50},tutorial:{stage:8,status:'COMPLETED'},attributes:{STR:5,DEX:5,INT:5,RES:5},majorSkillBonuses:{Craftsmanship:3},starterItemRequirements:[]},...(j14?{activityStatus:runtimeStatus()}:{})}));
+        if(j14&&route===homeRoot+'/tutorial/home'){
+          if(options?.method==='POST'){
+            const request=JSON.parse(options.body),offer=runtimeStatus().restOffer;
+            if(request.action!=='rest'||request.expectedRevision!==runtime.revision||!offer||request.offeredDurationMs<offer.durationMs||(offer.confirmationRequired&&!request.confirmed))
+              return Promise.resolve(json({error:'rest_confirmation_required'},409));
+            if(offer.durationMs>0){
+              window.homeCounts.start++;window.j14StartPayload=request;
+              const now=runtime.at;runtime.revision++;
+              runtime.activity={id:request.requestId,key:'home.rest',label:'Resting',location:'Home',accountingPolicy:'gradual_rest',startedAt:new Date(now).toISOString(),endsAt:new Date(now+offer.durationMs).toISOString(),completedAt:null,stoppedAt:null};
+              saveRuntime();
+            }
+          }else window.homeCounts.get++;
+          return Promise.resolve(json(runtimeHome()));
+        }
+        if(j14&&route===homeRoot+'/free-play/activity/stop-rest'){
+          const request=JSON.parse(options.body);runtimeStatus();
+          if(!running()||request.runId!==runtime.activity.id||request.expectedRevision!==runtime.revision)return Promise.resolve(json({error:'stale_rest_run'},409));
+          window.homeCounts.stop++;window.j14StopPayload=request;
+          runtime.activity.stoppedAt=new Date(runtime.at).toISOString();runtime.revision++;saveRuntime();
+          return Promise.resolve(json({...runtimeStatus(),outcome:'stopped'}));
+        }
+        if(j14&&route===homeRoot+'/free-play/activity')return Promise.resolve(json(runtimeStatus()));
+        if(j14&&route===homeRoot+'/free-play')return Promise.resolve(json({unlocked:true,announcementSeen:true}));
+        if(j14&&route===homeRoot+'/free-play/city')return Promise.resolve(json({...snapshot(),...runtimeStatus(),currentLocationId:'starter-rented-room',revision:0,journey:null,arrived:false}));
+
         if(route===homeRoot+'/tutorial/home'){
           if(options?.method==='POST'){
             const request=JSON.parse(options.body);
@@ -205,6 +263,60 @@ try{
   await delay(2000);
   assert.equal(await evalJS("window.homeCounts.get"),runningCounts.get+1,'No idle polling after completion');
   console.log('PASS: activity confirmation, cancel without request, local countdown, stable journal and room, one deadline GET');
+  // Active condition contract: exact backend offer, local HUD, character
+  // record and city control. Reopen real pages against the same fixture run.
+  await evalJS("sessionStorage.removeItem('pall-j14-browser-fixture')");
+  async function openConditionPage(suffix,width){
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    await evalJS('window.__pallLeaving=true').catch(()=>{});
+    await cmd('Page.navigate',{url:origin+'/characters/qa-home'+suffix+'?conditionFixture=1'});
+    await until(()=>evalJS("!window.__pallLeaving&&!!window.j14Run&&!!document.querySelector('.resource-cluster')&&document.querySelector('.resource-cluster').textContent.includes('Composure')"),30000,'Condition HUD '+suffix);
+  }
+  async function startConditionRest(){
+    await evalJS("document.querySelector('.hotspot.bed').click()");
+    await until(()=>evalJS("!!document.querySelector('dialog[open]')"),5000,'Dynamic confirmation');
+    assert.ok(await evalJS("document.querySelector('dialog[open]').textContent.includes('keep the recovery earned')"));
+    await evalJS("[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()==='Confirm').click()");
+    await until(()=>evalJS("!!document.querySelector('.stop-rest')"),5000,'Stop Rest control');
+    const payload=await evalJS("window.j14StartPayload");
+    assert.ok(payload.confirmed&&payload.offeredDurationMs>15000&&payload.requestId);
+  }
+  const stamina=()=>evalJS("Number(document.querySelector('[role=progressbar][aria-label=Stamina]').getAttribute('aria-valuenow'))");
+  await openConditionPage('/home',1440);
+  await startConditionRest();
+  const startStamina=await stamina(),runningGets=await evalJS("window.homeCounts.get");
+  await delay(1800);
+  assert.ok(await stamina()>startStamina,'Enhanced recovery advances locally');
+  assert.equal(await evalJS("window.homeCounts.get"),runningGets,'No per-tick Home fetch');
+  const runId=await evalJS("window.j14Run().id");
+  await openConditionPage('',390);
+  await until(()=>evalJS("!!document.querySelector('.stop-rest')&&document.querySelector('.resource-grid')?.textContent.includes('Stress')"),5000,'Character sheet active condition');
+  const agreement=await evalJS("(()=>{const hud=document.querySelector('.resource-cluster');const cards=[...document.querySelectorAll('.resource-item')];return ['Stamina','Composure','Fatigue','Stress'].every(label=>{const node=cards.find(c=>c.querySelector('.resource-label')?.textContent===label);return !!node&&hud.textContent.includes(node.querySelector('.resource-value').textContent);});})()");
+  assert.equal(agreement,true,'HUD and sheet share one displayed sample');
+  assert.equal(await evalJS("window.j14Run().id"),runId);
+  assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'Character condition at phone width');
+  await evalJS("document.querySelector('.stop-rest').click()");
+  await until(()=>evalJS("!document.querySelector('.stop-rest')&&document.querySelector('.stop-rest-message')?.textContent.includes('Earned recovery')"),5000,'Stop from Character page');
+  assert.ok(await evalJS("window.j14Run().stoppedAt&&!window.j14Run().completedAt&&window.j14Values().stamina<100"));
+  assert.equal(await evalJS("window.homeCounts.stop"),1);
+  assert.equal(await evalJS("!!document.querySelector('.notification-toast')"),false);
+  await openConditionPage('/home',390);
+  await until(()=>evalJS("document.querySelector('.rest-dialogue h1')?.textContent==='Rest stopped'"),5000,'Stopped result on Home');
+  await startConditionRest();
+  const secondRun=await evalJS("window.j14Run().id");
+  await openConditionPage('/overview',320);
+  await until(()=>evalJS("!!document.querySelector('.stop-rest')&&document.querySelectorAll('.marker').length===3"),8000,'City activity status');
+  assert.equal(await evalJS("window.j14Run().id"),secondRun);
+  assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'Stop control at 320px');
+  await evalJS("document.querySelector('.stop-rest').click()");
+  await until(()=>evalJS("!document.querySelector('.stop-rest')&&window.j14Run().stoppedAt"),5000,'Stop from City page');
+  await openConditionPage('/home',390);
+  await evalJS("window.j14Full();document.querySelector('.hotspot.bed').click()");
+  await until(()=>evalJS("document.querySelector('.rest-dialogue h1')?.textContent==='No rest needed'"),5000,'Full condition no-op');
+  assert.equal(await evalJS("window.homeCounts.start"),0);
+  assert.equal(await evalJS("!!document.querySelector('dialog[open]')"),false);
+  await evalJS("sessionStorage.removeItem('pall-j14-browser-fixture')");
+  console.log('PASS: dynamic condition offer, local projection, shared HUD and Character record, Stop Rest on Character/city, 390/320px layout, no-op at full condition');
   for(const width of [1600,1440,1024,390,320]){
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await evalJS('window.__pallLeaving=true').catch(()=>{});

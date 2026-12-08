@@ -3829,3 +3829,34 @@ test('J1.3 runtime: ordinary and debug travel only award actual elapsed passive 
  assert.ok(result.body?.stamina-before.body!.stamina<1,'Instant travel must not mint journey-duration recovery');
  assert.equal(result.body?.conditionSample.sampledAt,result.body?.serverNow);
 });
+
+test('J1.4 completed character detail exposes the authoritative sample to its owner',async()=>{
+ const f=await runtimeFixture();
+ const detail=await request('GET',base+f.id);
+ assert.equal(detail.status,200,JSON.stringify(detail.body));
+ const status=detail.body?.activityStatus;
+ assert.ok(status?.conditionSample);
+ assert.equal(status.conditionSample.context,'passive');
+ assert.equal(status.conditionSample.sampledAt,status.serverNow);
+ assert.equal((await request('GET',base+f.id,stranger)).status,404);
+ assert.equal((await request('GET',base+f.id,null)).status,401);
+ const cmd=await offeredRest(f);
+ const started=await request('POST',f.home,owner,cmd,{cookie:'pall_timed_actions=on'});
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ await shiftRest(f.id,60000);
+ const reading=await request('GET',base+f.id);
+ assert.equal(reading.status,200,JSON.stringify(reading.body));
+ const sample=reading.body?.activityStatus;
+ assert.equal(sample.activity.id,started.body?.activity.id);
+ assert.equal(sample.conditionSample.context,'bedRest');
+ assert.equal(sample.conditionSample.deadline,sample.activity.endsAt);
+ assert.ok(sample.conditionSample.values.stamina>30&&sample.conditionSample.values.stamina<100);
+ assert.ok(sample.conditionSample.values.fatigue<60&&sample.conditionSample.values.fatigue>0);
+ const stop=await request('POST',f.free+'/activity/stop-rest',owner,{
+   requestId:randomUUID(),runId:sample.activity.id,expectedRevision:sample.activityRevision});
+ assert.equal(stop.status,200,JSON.stringify(stop.body));
+ const stopped=(await request('GET',base+f.id)).body?.activityStatus;
+ assert.ok(stopped.activity.stoppedAt);
+ assert.equal(stopped.conditionSample.context,'passive');
+ assert.equal(stopped.notifications.unread,0);
+});

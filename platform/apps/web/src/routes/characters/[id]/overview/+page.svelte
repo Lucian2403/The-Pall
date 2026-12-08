@@ -1,6 +1,8 @@
 <script lang="ts">
   import {page} from '$app/state';
-  import type {TimedActivityStatus} from '$lib/activity-clock';
+  import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import type {ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {acceptsActivitySnapshot} from '$lib/condition-view';
   import TutorialShell from '$lib/TutorialShell.svelte';
   import FreePlayAnnouncement from '$lib/FreePlayAnnouncement.svelte';
   import CityOverview from '$lib/CityOverview.svelte';
@@ -21,6 +23,19 @@
   let message=$state('');
   let reviewOpen=$state(false);
   let activityStatus=$state<TimedActivityStatus|null>(null);
+  let cityView:ReturnType<typeof CityOverview>|undefined;
+  async function refreshActivity(){
+    if(cityView)return cityView.refreshActivity();
+    const requestedId=id;
+    try{
+      const response=await fetch('/api/characters/'+encodeURIComponent(requestedId)+'/free-play/activity',{cache:'no-store'});
+      if(!response.ok||id!==requestedId)return false;
+      const next=await response.json() as ActivityStatusSnapshot;
+      if(id!==requestedId||!acceptsActivitySnapshot(activityStatus,next))return false;
+      activityStatus={...next,clock:activityStatus?.serverNow===next.serverNow?activityStatus.clock:sampleActivityClock(next.serverNow)};
+      return true;
+    }catch{return false;}
+  }
   let requestGeneration=0;
   const showJobs=$derived(page.url.searchParams.get('view')==='jobs'&&access?.announcementSeen===true);
   async function refresh(requestedId:string){
@@ -38,12 +53,14 @@
       if(gate.status===409){status='locked';return;}
       if(gate.status===503){status='schema';return;}
       if(!person.ok||!gate.ok)throw Error('free_play_unavailable');
-      const saved=(await person.json() as {character:SavedCharacter}).character;
+      const detail=await person.json() as {character:SavedCharacter;activityStatus?:ActivityStatusSnapshot};
+      const saved=detail.character;
       const boundary=await gate.json() as Access;
       if(!current())return;
       if(boundary.unlocked!==true||typeof boundary.announcementSeen!=='boolean'||saved.id!==requestedId||
         saved.tutorial.stage!==8||saved.tutorial.status!=='COMPLETED')
         throw Error('free_play_state_mismatch');
+      if(detail.activityStatus)activityStatus={...detail.activityStatus,clock:sampleActivityClock(detail.activityStatus.serverNow)};
       character=saved;access=boundary;status='ready';
     }catch(error){
       if(current()){
@@ -61,7 +78,7 @@
 <svelte:head><title>The Pall — {showJobs?'Job Board':'Grand Cylinder City'}</title></svelte:head>
 
 {#if status==='ready'&&character?.id===id&&access?.unlocked}
-  <TutorialShell {character} {activityStatus} activePage={showJobs?'jobs':'overview'} sceneLocation={showJobs?'Job Board · Notice preview':'Grand Cylinder City · City Map'} cityMap={{href:href+'/overview'}}>
+  <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={showJobs?'jobs':'overview'} sceneLocation={showJobs?'Job Board · Notice preview':'Grand Cylinder City · City Map'} cityMap={{href:href+'/overview'}}>
     {#if access.announcementSeen===false}
       {#key character.id}
         {@const announcementId=character.id}
@@ -73,7 +90,7 @@
       {/key}
     {:else if access.announcementSeen===true}
       {#key character.id}
-        <CityOverview characterId={character.id} requestedJobBoard={showJobs} onActivityStatus={(snapshot)=>{activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
+        <CityOverview bind:this={cityView} characterId={character.id} requestedJobBoard={showJobs} onActivityStatus={(snapshot)=>{if(!snapshot||acceptsActivitySnapshot(activityStatus,snapshot))activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
         {#if reviewOpen}
           <FreePlayAnnouncement characterId={character.id} reviewOnly onAcknowledged={()=>{reviewOpen=false;}}/>
         {/if}
