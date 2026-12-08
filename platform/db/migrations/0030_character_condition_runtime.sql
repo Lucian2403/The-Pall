@@ -1,6 +1,7 @@
 -- J1.3 candidate: additive storage only. Does not activate recovery or move any cursor.
 -- Existing rows and fixed-rest commitments retain their original semantics.
 ALTER TABLE player_character_condition
+  ADD COLUMN IF NOT EXISTS runtime_active BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS fatigue_remainder SMALLINT NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS stress_remainder SMALLINT NOT NULL DEFAULT 0;
 ALTER TABLE player_character_activity
