@@ -308,6 +308,23 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   await dbClient.query('SAVEPOINT bounds');
   await assert.rejects(dbClient.query('UPDATE player_character_condition SET stamina_units=-1 WHERE character_id=$1',[fractional]),/check constraint/);
   await dbClient.query('ROLLBACK TO SAVEPOINT bounds');
+  // Rehearse J1.3 cutover in the SAME disposable transaction.
+  const runtimeSchema=readFileSync(resolve(root,'db/migrations/0030_character_condition_runtime.sql'),'utf8');
+  const cutover=await migrateConditionRuntime(dbClient,sql,runtimeSchema);
+  assert.equal(cutover.activated,6);
+  assert.equal(cutover.alreadyActive,false);
+  const activated=await stored(fractional);
+  assert.equal(activated.stamina_units,changed.stamina_units);
+  assert.equal(activated.runtime_active,true);
+  assert.equal(activated.reconciled_at.toISOString(),cutover.cutover);
+  assert.equal(activated.fatigue_remainder,0);
+  assert.equal((await stored(running)).stamina_units,12.25*CONDITION_UNITS_PER_POINT);
+  const runtimeRun=(await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0];
+  assert.equal(runtimeRun.accounting_policy,'legacy');
+  assert.equal(runtimeRun.ends_at.toISOString(),beforeRunning.ends_at.toISOString());
+  assert.equal(runtimeRun.stopped_at,null);
+  assert.equal((await migrateConditionRuntime(dbClient,sql,runtimeSchema)).alreadyActive,true);
+  assert.deepEqual(await stored(fractional),activated);
   await dbClient.query('ROLLBACK');
   // The original empty schema survives; every fixture/effect is rolled back.
   assert.equal((await dbClient.query('SELECT 1 FROM player_character_condition WHERE character_id=ANY($1::uuid[])',[ids])).rowCount,0);
