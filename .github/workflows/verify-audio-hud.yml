@@ -3,6 +3,8 @@ name: Verify HUD and audio behavior
 on:
   pull_request:
     paths:
+      - 'platform/packages/game-core/src/character/condition.ts'
+      - 'platform/apps/api/src/character-condition-store.ts'
       - 'platform/apps/web/src/lib/pall-audio.ts'
       - 'platform/apps/web/src/lib/PallAudioControls.svelte'
       - 'platform/apps/web/src/lib/CharacterHome.svelte'

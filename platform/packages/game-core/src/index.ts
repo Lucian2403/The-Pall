@@ -35,3 +35,6 @@ export type {ActivityOffer} from './activity.js';
 
 export {PHYSICAL_ACTIONS,activityBlocks,ACTIVITY_NOTIFICATION_SECONDS,requiresActivityNotification} from './activity.js';
 export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot} from './activity.js';
+
+export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
+export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
