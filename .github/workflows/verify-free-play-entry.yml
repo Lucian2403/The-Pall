@@ -47,6 +47,10 @@ on:
       - 'platform/apps/web/src/lib/Activity*.svelte'
       - 'platform/apps/web/src/lib/activity-sync.ts'
       - 'platform/apps/web/src/lib/activity-clock.ts'
+      - 'platform/apps/web/src/lib/condition-view.ts'
+      - 'platform/apps/api/src/character-routes.ts'
+      - 'platform/scripts/verify-j1-4-condition-view.test.ts'
+      - 'platform/scripts/verify-character-home.mjs'
       - 'platform/apps/web/src/lib/NotificationCenter.svelte'
       - 'platform/apps/web/src/lib/InventoryWorkspace.svelte'
       - 'platform/apps/web/src/lib/pall-audio.ts'
@@ -90,6 +94,8 @@ jobs:
       - run: npm run build:packages
       - name: Contract and game-core unit tests (including J1.2)
         run: npm run test:unit
+      - name: J1.4 condition projection and snapshot ordering
+        run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts
       - name: Free Play entry contracts
         run: npm run verify:free-play-entry
       - name: Stage VIII canonical ending and saved states

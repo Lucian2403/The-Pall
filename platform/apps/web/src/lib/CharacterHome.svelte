@@ -5,6 +5,8 @@
   import {isFinaleOrigin,clinicHref} from '$lib/shared-finale-origins';
   import CharacterSkills from '$lib/CharacterSkills.svelte';
   import ActivityLayout from '$lib/ActivityLayout.svelte';
+  import {activityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import {projectCondition,conditionMeasurement,conditionSeverity} from '$lib/condition-view';
 
   type SavedCharacter = {
     id:string; name:string; sex:string; origin:string; avatarId?:string|null;
@@ -19,7 +21,8 @@
     tutorial:{stage:number;status:string};
   };
   type WorkAction={title:string;description:string;label:string;href:string};
-  let {character}:{character:SavedCharacter}=$props();
+  let {character,activityStatus}:{character:SavedCharacter;activityStatus?:TimedActivityStatus|null}=$props();
+  const projected=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock):undefined);
 
   const base=$derived('/characters/'+encodeURIComponent(character.id));
   const newArrival=$derived(character.tutorial.stage===1&&character.tutorial.status==='NOT_STARTED');
@@ -151,7 +154,7 @@
   function formatted(value:Measured|undefined){
     return isMeasured(value)?value.current+' / '+value.maximum:'—';
   }
-  const resources=$derived([
+  const tutorialResources=$derived([
     {id:'health',label:'Health',value:formatted(character.health),known:isMeasured(character.health)},
     {id:'stamina',label:'Stamina',value:formatted(character.stamina??{current:100,maximum:100}),
       known:true,provisional:!isMeasured(character.stamina)},
@@ -160,6 +163,15 @@
     {id:'coins',label:'Coins',value:String(character.coins),known:true},
     {id:'stage',label:'Onboarding',value:character.tutorial.stage+' / 8',known:true}
   ]);
+
+  const resources=$derived(projected?[
+    tutorialResources[0],
+    {id:'stamina',label:'Stamina',value:formatted(conditionMeasurement(projected,'stamina')),known:true,provisional:false},
+    {id:'composure',label:'Composure',value:formatted(conditionMeasurement(projected,'composure')),known:true,provisional:false},
+    {id:'fatigue',label:'Fatigue',value:formatted(conditionMeasurement(projected,'fatigue')),known:true,provisional:false},
+    {id:'stress',label:'Stress',value:formatted(conditionMeasurement(projected,'stress')),known:true,provisional:false},
+    ...tutorialResources.slice(3)
+  ]:tutorialResources);
 
   // Approved, short versions of docs/01-player/character-system.md.
   const attributes=[
@@ -190,11 +202,12 @@
             <li class:untracked={!resource.known} class="resource-item"
               title={resource.provisional?'Starting Stamina display baseline until combat tracking is connected'
                 :resource.known?resource.label:'Not tracked yet'}>
-              <img src={'/ui-kit/icons/character-'+resource.id+'.svg'} alt="" aria-hidden="true"
-                width="32" height="32"/>
+              {#if resource.id!=='composure'&&resource.id!=='stress'}<img src={'/ui-kit/icons/character-'+resource.id+'.svg'} alt="" aria-hidden="true"
+                width="32" height="32"/>{/if}
               <span class="resource-details">
                 <span class="resource-label">{resource.label}</span>
                 <strong class="resource-value">{resource.value}</strong>
+                {#if projected&&(resource.id==='fatigue'||resource.id==='stress')}<small>{conditionSeverity(projected[resource.id])}</small>{/if}
               </span>
             </li>
           {/each}

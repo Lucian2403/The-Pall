@@ -23,7 +23,7 @@ for(const fragment of [
   '<TutorialShell {character} activePage="character"',
   "smithingBackdrop={character.origin==='Millhand'}",
   "cityMap={character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'",
-  '<CharacterHome {character}/>',
+  '<CharacterHome {character} {activityStatus}/>',
   'avatarId?: string | null;',
   'href="/characters"','href="/account"'
 ]) assert.ok(route.includes(fragment),'Lost route contract: '+fragment);

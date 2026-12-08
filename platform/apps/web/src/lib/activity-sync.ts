@@ -24,9 +24,11 @@ export function createActivitySync(load:()=>Promise<boolean>){
    }
   }finally{busy=false;}
  }
- function update(serverNow:string|undefined,endsAt:string|null|undefined){
+ function update(serverNow:string|undefined,endsAt:string|null|undefined,receivedAt=performance.now()){
   const remaining=endsAt?Date.parse(endsAt)-Date.parse(serverNow??new Date().toISOString()):NaN;
-  deadline=Number.isFinite(remaining)?performance.now()+Math.max(0,remaining):null;
+  const next=Number.isFinite(remaining)?receivedAt+Math.max(0,remaining):null;
+  if(deadline===next&&timer!==undefined)return;
+  deadline=next;
   schedule();
  }
  const resume=()=>{if(document.hidden)clear();else void refresh();};

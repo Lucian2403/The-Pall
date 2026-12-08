@@ -15,6 +15,7 @@
     import {createActivitySync} from "./activity-sync";
     import { cityMapAssets as assets } from "./city-map-assets";
     import { createCityMapAudio } from "./city-map-audio";
+    import {acceptsActivitySnapshot} from "./condition-view";
 
     let {
         characterId,
@@ -35,6 +36,8 @@
         disposed = false;
     let controller: AbortController | undefined;
     let activitySync:ReturnType<typeof createActivitySync>|undefined;
+    // The owning shell requests one fresh city snapshot after Stop Rest.
+    export function refreshActivity(){return load();}
     let audio: ReturnType<typeof createCityMapAudio> | undefined;
     let failedIcons = $state<Record<string, boolean>>({});
     const base = $derived(
@@ -106,15 +109,16 @@
     }
     async function apply(snapshot: CityOverviewSnapshot) {
         const previous = city;
-        clockBase = Date.parse(snapshot.serverNow);
-        clockAt = performance.now();
-        const clock=sampleActivityClock(snapshot.serverNow,clockAt);
+        if(previous&&(snapshot.revision<previous.revision||!acceptsActivitySnapshot({...previous,activity:previous.activity??null},{...snapshot,activity:snapshot.activity??null})))return;
+        const unchanged=activityTimeSample?.serverNow===snapshot.serverNow;
+        if(!unchanged){clockBase=Date.parse(snapshot.serverNow);clockAt=performance.now();}
+        const clock=unchanged?activityTimeSample!:sampleActivityClock(snapshot.serverNow,clockAt);
         activityTimeSample=clock;
-        time = clockBase;
+        time = clockBase+Math.max(0,performance.now()-clockAt);
         const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
-        activitySync?.update(snapshot.serverNow,deadline);
+        activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt);
         city = snapshot;
-        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina});
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer});
         status = "ready";
         errorMessage = "";
         if (

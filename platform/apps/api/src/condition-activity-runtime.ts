@@ -154,6 +154,11 @@ export class ConditionActivityRuntime {
     this.run={...run,stoppedAt:iso(stoppedAt)};
     return 'stopped';
   }
+  /** Debug fixtures must never invalidate a committed rest deadline. */
+  debugDrainReserve(reserve:'stamina'|'composure'){
+    if(activityRunning(this.run))throw new RestConflict('activity_in_progress');
+    this.condition.debugDrainReserve(reserve);
+  }
   async flush():Promise<ActivitySnapshot>{
     if(this.flushed)throw Error('activity_runtime_flushed');
     this.flushed=true;

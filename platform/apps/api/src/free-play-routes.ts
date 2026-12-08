@@ -10,11 +10,11 @@ import {getGameplayPool} from './database-pool.js';
 import {HOME_ID} from './shared-home-state.js';
 import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
-import {activityBlocks,type CityCatalogue} from '@the-pall/game-core';
+import {activityBlocks,activityRunning,type CityCatalogue} from '@the-pall/game-core';
 import {settleActivity,serverTime} from './activity-engine.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict} from './condition-activity-runtime.js';
 import {createHash} from 'node:crypto';
-import {instantTimedActions} from './developer-timing.js';
+import {developerToolsEnabled,instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
@@ -150,6 +150,57 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
   }
  }});
  }
+ // Local QA only. Fixed resource targets, owner lock and existing durable receipts.
+ if(developerToolsEnabled())app.post<{Params:{id:string}}>('/api/characters/:id/dev/condition',async(req,reply)=>{
+   reply.header('Cache-Control','no-store');
+   if(!developerToolsEnabled())return reply.code(404).send({error:'not_found'});
+   const owner=await identity(req.headers);
+   if(!owner)return reply.code(401).send({error:'unauthorized'});
+   if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+   if(req.headers.origin&&req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))
+     return reply.code(403).send({error:'invalid_origin'});
+   if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))
+     return reply.code(415).send({error:'json_required'});
+   const body=req.body as Record<string,unknown>|null;
+   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='action,requestId'||
+     typeof body.requestId!=='string'||!UUID.test(body.requestId)||
+     !['stamina','composure','health','restore_health'].includes(String(body.action))||typeof body.action!=='string')
+     return reply.code(400).send({error:'invalid_body'});
+   const action=body.action,requestId=body.requestId,id=req.params.id;
+   const hash=createHash('sha256').update(JSON.stringify({kind:'debug_condition',action,requestId})).digest('hex');
+   const db=await pool.connect();let open=false;
+   try{
+     await db.query('BEGIN');open=true;
+     const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[id,owner]);
+     if(!found.rowCount)return reply.code(404).send({error:'not_found'});
+     if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
+     if(!await runtimeConditionActive(db,id))return reply.code(409).send({error:'condition_runtime_not_active'});
+     const receipt=await db.query<{request_hash:string;response:unknown}>(
+       'SELECT request_hash,response FROM player_character_tutorial_home_receipts WHERE character_id=$1 AND request_id=$2',[id,requestId]);
+     if(receipt.rowCount)return receipt.rows[0].request_hash===hash?receipt.rows[0].response:reply.code(409).send({error:'idempotency_key_reuse'});
+     const runtime=await ConditionActivityRuntime.open(db,id,await serverTime(db));
+     if(activityRunning(runtime.snapshot.activity))return reply.code(409).send({error:'activity_in_progress'});
+     if(action==='stamina'||action==='composure')runtime.debugDrainReserve(action);
+     else if(action==='health'){
+       // Nonlethal; do not apply combat damage or alter clinic records.
+       await db.query('UPDATE player_characters SET current_health=LEAST(current_health,GREATEST(1,FLOOR(max_health/2.0)::integer)) WHERE id=$1',[id]);
+     }else{
+       await db.query('UPDATE player_characters SET current_health=max_health WHERE id=$1',[id]);
+     }
+     await runtime.flush();
+     const result={ok:true,action};
+     await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+       [id,requestId,hash,JSON.stringify(result)]);
+     await db.query('COMMIT');open=false;
+     return result;
+   }catch(error){
+     if(error instanceof RestConflict)return reply.code(409).send({error:error.message});
+     if(error instanceof CharacterConditionMissing||schemaMissing(error))return reply.code(503).send({error:'condition_runtime_not_ready'});
+     throw error;
+   }finally{
+     try{if(open)await db.query('ROLLBACK');}finally{db.release();}
+   }
+ });
  // One narrow authenticated stop command, using the existing Home receipt store.
  app.post<{Params:{id:string}}>(base+'/activity/stop-rest',async(req,reply)=>{
    reply.header('Cache-Control','no-store');

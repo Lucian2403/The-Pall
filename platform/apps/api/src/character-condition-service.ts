@@ -104,6 +104,13 @@ export class ConditionSession {
     this.state=applyImmediateCost(this.state,reserve,costUnits);
     this.markBoundary();
   }
+  /** Local developer fixture only: change one reserve without exertion or harm. */
+  debugDrainReserve(reserve:Reserve){
+    this.mutable();
+    if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
+    this.state={...this.state,[reserve]:Math.min(this.state[reserve],MAX_CONDITION_UNITS*0.4)};
+    this.markBoundary();
+  }
   /** Synthetic continuous workload accounting only; adapter supplies actual bands
    * and must not also call spendImmediate for the same exertion. */
   accrueContinuous(reserve:Reserve,segments:readonly ReserveBandSegment[]){

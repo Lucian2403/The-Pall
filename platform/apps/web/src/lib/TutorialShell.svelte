@@ -5,7 +5,8 @@
   import {activityRunning,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
-  import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import {activityClock,sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import {acceptsActivitySnapshot,projectCondition,conditionMeasurement,conditionSeverity} from '$lib/condition-view';
   import NotificationCenter from '$lib/NotificationCenter.svelte';
   import {SCENE_JOURNAL_CONTEXT,type SceneJournalController,type SceneJournalRecord,type SceneJournalRegistrar} from '$lib/scene-journal';
   import {isFinaleOrigin,clinicHref} from '$lib/shared-finale-origins';
@@ -44,7 +45,7 @@
     industrialCourtyardBackdrop = false,clinicBackdrop = false,
     combatStamina,sceneStage,backToStageFive,backStageBusy = false,backStageError = '',
     cityMap,travelLocked = false,activityStatus,services = {},dock,journalController,journalContent,
-    onStorageClosed,onStorageOpened
+    onStorageClosed,onStorageOpened,onActivityRefresh
   }:{
     character:SavedCharacter;
     children:Snippet;
@@ -74,6 +75,7 @@
     travelLocked?:boolean;
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
     activityStatus?:TimedActivityStatus|null;
+    onActivityRefresh?:()=>Promise<boolean>;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -109,6 +111,9 @@
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
   const freePlayView=$derived(activePage==='overview'||activePage==='jobs');
   let fallbackStatus=$state<TimedActivityStatus|null>(null);
+  let fallbackRefresh:(()=>Promise<boolean>)|undefined;
+  let stopPending=$state(false),stopMessage=$state('');
+  let stopAttempt:{characterId:string;runId:string;revision:number;requestId:string}|null=null;
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
   const currentActivity=$derived(currentStatus?.activity??null);
@@ -117,6 +122,7 @@
     const completed=tutorialComplete;
     const managed=managedStatus;
     fallbackStatus=null;
+    fallbackRefresh=undefined;
     if(!completed||managed)return;
     let disposed=false;
     const load=async()=>{
@@ -125,15 +131,53 @@
         if(!response.ok||disposed)return false;
         const snapshot=await response.json() as ActivityStatusSnapshot;
         if(disposed)return false;
-        fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
-        sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+        if(!acceptsActivitySnapshot(fallbackStatus,snapshot))return true;
+        if(fallbackStatus?.serverNow===snapshot.serverNow){
+          fallbackStatus={...snapshot,clock:fallbackStatus.clock};
+        }else{
+          fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
+        }
+        sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null,fallbackStatus.clock.receivedAt);
         return true;
       }catch{return false;}
     };
     const sync=createActivitySync(load);
+    fallbackRefresh=load;
     untrack(()=>{void sync.refresh();});
-    return ()=>{disposed=true;sync.dispose();};
+    return ()=>{disposed=true;fallbackRefresh=undefined;sync.dispose();};
   });
+  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock):undefined);
+  const stoppableRest=$derived(currentActivity?.key==='home.rest'&&currentActivity.accountingPolicy==='gradual_rest'&&activityRunning(currentActivity)&&currentStatus?.activityRevision!==undefined);
+  $effect(()=>{const id=character.id;untrack(()=>{if(stopAttempt?.characterId!==id){stopAttempt=null;stopMessage='';stopPending=false;}});});
+  async function stopRest(){
+    const run=currentActivity,revision=currentStatus?.activityRevision,id=character.id;
+    if(!stoppableRest||!run||revision===undefined||stopPending)return;
+    if(stopAttempt?.characterId!==id||stopAttempt.runId!==run.id||stopAttempt.revision!==revision){
+      stopAttempt={characterId:id,runId:run.id,revision,requestId:crypto.randomUUID()};
+    }
+    const attempt=stopAttempt;
+    stopPending=true;stopMessage='';
+    const refresh=onActivityRefresh??fallbackRefresh;
+    try{
+      const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/free-play/activity/stop-rest',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({requestId:attempt.requestId,runId:attempt.runId,expectedRevision:attempt.revision})
+      });
+      if(character.id!==id)return;
+      if(!response.ok){
+        if(response.status<500)stopAttempt=null;
+        stopMessage=response.status===409?'The rest activity has changed. Current progress is being reloaded.':'Rest could not be stopped.';
+      }else{
+        const result=await response.json() as {outcome:'stopped'|'completed'};
+        stopAttempt=null;
+        stopMessage=result.outcome==='stopped'?'Rest stopped. Earned recovery is retained.':'Rest has already completed.';
+      }
+      // Never install a historical command receipt as the current sample.
+      if(!await refresh?.()&&character.id===id)stopMessage='Current progress could not be reloaded. Refresh before taking another action.';
+    }catch{
+      if(character.id===id){stopMessage='Connection interrupted. Retry Stop Rest or refresh.';await refresh?.();}
+    }finally{if(character.id===id)stopPending=false;}
+  }
   const mapState=$derived(!tutorialComplete?'introduction':travelLocked&&!activityRunning(currentActivity)?'activity':!cityMap?'unavailable':'open');
   const mapStatus=$derived(mapState==='introduction'?'Opens after the introduction'
     :mapState==='activity'?'Travel is locked during this activity'
@@ -184,7 +228,9 @@
   // Outside combat, retain the existing saved-resource/provisional HUD behavior.
   const staminaShown=$derived(isMeasured(combatStamina)
     ?combatStamina
-    :typeof currentStatus?.stamina==='number'
+    :projectedCondition
+      ?conditionMeasurement(projectedCondition,'stamina')!
+      :typeof currentStatus?.stamina==='number'
       ?{current:currentStatus.stamina,maximum:100}
       :isMeasured(character.stamina)
         ?character.stamina:{current:100,maximum:100});
@@ -193,7 +239,9 @@
     {id:'stamina',label:'Stamina',data:staminaShown}
   ] as const);
   const minorResources=$derived([
-    {id:'fatigue',label:'Fatigue',data:character.fatigue},
+    {id:'composure',label:'Composure',data:conditionMeasurement(projectedCondition,'composure')},
+    {id:'fatigue',label:'Fatigue',data:conditionMeasurement(projectedCondition,'fatigue')??character.fatigue},
+    {id:'stress',label:'Stress',data:conditionMeasurement(projectedCondition,'stress')},
     {id:'focus',label:'Focus',data:character.focus}
   ] as const);
   // The HUD only shows extra condition values the server actually provides.
@@ -212,6 +260,29 @@
   // exposes this button, even if someone manually opens an onboarding URL.
   let canRewind=$state(false);
   let canDebugTime=$state(false);
+  let debugResourcePending=$state(false);
+  let debugResourceMessage=$state('');
+  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health';
+  async function changeDebugResource(action:DebugResourceAction){
+    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending)return;
+    const id=character.id;
+    debugResourcePending=true;debugResourceMessage='';
+    try{
+      const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/dev/condition',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({action,requestId:crypto.randomUUID()})
+      });
+      if(character.id!==id)return;
+      if(!response.ok){
+        const result=await response.json();
+        debugResourceMessage='Debug resource change blocked: '+(result.error??response.status);
+        return;
+      }
+      window.location.reload();
+    }catch{
+      if(character.id===id)debugResourceMessage='Debug request interrupted. Reload to check saved values.';
+    }finally{if(character.id===id)debugResourcePending=false;}
+  }
   let timedActions=$state(true);
   function toggleTimedActions(){
     timedActions=!timedActions;
@@ -501,9 +572,9 @@
         {#if measuredMinorResources.length}
           <div class="minor-resources" aria-label="Other condition indicators">
             {#each measuredMinorResources as resource (resource.id)}
-              <span class="minor-resource">
-                <img src={'/ui-kit/icons/character-'+resource.id+'.svg'}
-                  width="18" height="18" alt="" aria-hidden="true"/>
+              <span class="minor-resource" title={(resource.id==='fatigue'||resource.id==='stress')&&resource.data?conditionSeverity(resource.data.current):resource.label}>
+                {#if resource.id==='fatigue'||resource.id==='focus'}<img src={'/ui-kit/icons/character-'+resource.id+'.svg'}
+                  width="18" height="18" alt="" aria-hidden="true"/>{/if}
                 <span>{resource.label}</span>
                 <strong>{resource.data?.current} / {resource.data?.maximum}</strong>
               </span>
@@ -570,7 +641,6 @@
         <span class="location-icon" aria-hidden="true">⚒</span>
         <span class="chapter-location">{sceneLocation ?? character.startingLocation}</span>
       </div>
-      <div class="chapter-meta">{freePlayView?'Free Play':'Stage '+(sceneStage??character.tutorial.stage)} · {character.origin}</div>
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && !canRewind}
         <button type="button" class="rewind-button" disabled={backStageBusy}
           title={character.origin==='Bellrunner'
@@ -583,23 +653,17 @@
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && backStageError}
         <span class="back-stage-error" role="alert">{backStageError}</span>
       {/if}
-      {#if canRewind && rewindFromStage!==null && rewindTargetStage!==null}
-        <button type="button" class="rewind-button" disabled={rewinding}
-          title="Developer testing only: reset the current stage to replay the previous one"
-          onclick={() => {void rewindOneStage();}}>
-          {rewinding?'Rewinding…':'← Back to Stage '+rewindTargetStage}
-        </button>
-      {/if}
-      {#if canDebugTime&&tutorialComplete}
-        <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
-      {/if}
       {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
         <div class="hud-activity" aria-label="Current activity">
-          <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
-          <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
+          <div class="activity-readout">
+            <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
+            <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
+          </div>
+          {#if stoppableRest}<button type="button" class="stop-rest" disabled={stopPending} onclick={()=>{void stopRest();}}>{stopPending?'Stopping…':'Stop Rest'}</button>{/if}
         </div>
       {/if}
-      <div class="scene-journal-bar" aria-label="Personal journal controls">
+      {#if stopMessage}<span class="stop-rest-message" role="status">{stopMessage}</span>{/if}
+       <div class="scene-journal-bar" aria-label="Personal journal controls">
         <button type="button" class="scene-journal-button" data-pall-sfx="paper"
           aria-expanded={journalExpanded}
           aria-controls="personal-journal"
@@ -608,6 +672,37 @@
         </button>
       </div>
       <a href="/characters" class="exit-link">Character selection</a>
+      {#if canDebugTime}
+        <details class="admin-mode">
+          <summary>Admin mode</summary>
+          <div class="admin-controls" aria-label="Local developer controls">
+            <div class="chapter-meta">{freePlayView?'Free Play':'Stage '+(sceneStage??character.tutorial.stage)} · {character.origin}</div>
+            {#if canRewind && rewindFromStage!==null && rewindTargetStage!==null}
+              <button type="button" class="rewind-button" disabled={rewinding}
+                title="Developer testing only: reset the current stage to replay the previous one"
+                onclick={() => {void rewindOneStage();}}>
+                {rewinding?'Rewinding…':'← Back to Stage '+rewindTargetStage}
+              </button>
+            {/if}
+            {#if canDebugTime&&tutorialComplete}
+              <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
+               {#if currentStatus?.conditionSample}
+                 <details class="debug-resources">
+                   <summary>Debug · Resources</summary>
+                   <div class="debug-resource-buttons">
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('stamina');}}>Drain Stamina to 40</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
+                   </div>
+                   {#if activityRunning(currentActivity)}<small>Stop rest before changing resources.</small>{/if}
+                   {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
+                 </details>
+               {/if}
+            {/if}
+          </div>
+        </details>
+      {/if}
     </div>
 
     {#if rewindError}<p class="rewind-error" role="alert">{rewindError}</p>{/if}
@@ -759,9 +854,9 @@
   }
   .meter-fill.health{background:linear-gradient(180deg,#d65b47,#9e2e23 58%,#651b17)}
   .meter-fill.stamina{background:linear-gradient(180deg,#648e60,#315c39 52%,#183b2b)}
-  .minor-resources{display:flex;align-items:center;gap:clamp(10px,1.4vw,22px);min-width:0}
+  .minor-resources{display:flex;flex-wrap:wrap;align-items:center;gap:5px clamp(10px,1.4vw,22px);min-width:0;max-width:100%}
   .minor-resource{
-    display:flex;align-items:center;gap:5px;min-width:0;
+    display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;flex:0 0 auto;
     color:#bca585;font:12px/1.1 var(--pall-font-reading,Georgia,serif);
   }
   .minor-resource img{display:block;width:18px;height:18px;flex:none;opacity:.85}
@@ -838,14 +933,14 @@
   /* One stable location for Review/Close journal through every illustrated
      scene, conversation, physical task, clinic and active combat. */
   .scene-journal-bar{display:flex;align-items:center;margin-left:auto}
-  .scene-journal-button{appearance:none;cursor:pointer;min-height:38px;
+  .scene-journal-button,.stop-rest,.activity-readout{appearance:none;cursor:pointer;min-height:38px;
     border:solid transparent;border-width:8px 13px;
     border-image-source:url('/ui-kit/buttons/button-normal-trim.png');
     border-image-slice:50 180 45 180 fill;border-image-width:8px 13px;
     background:transparent;color:#2e1d11;white-space:nowrap;
     font:700 14px/1.3 var(--pall-font-reading,Georgia,serif)}
-  .scene-journal-button:is(:hover,:focus-visible){border-image-source:url('/ui-kit/buttons/button-hover-trim.png')}
-  .scene-journal-button:focus-visible{outline:2px solid #efd092;outline-offset:2px}
+  .scene-journal-button:is(:hover,:focus-visible),.stop-rest:is(:hover,:focus-visible):not(:disabled){border-image-source:url('/ui-kit/buttons/button-hover-trim.png')}
+  .scene-journal-button:focus-visible,.stop-rest:focus-visible{outline:2px solid #efd092;outline-offset:2px}
   .chapter-content{display:flex;flex-direction:column;flex:1;min-width:0;padding:0}
   /* The sole Journal anchor is #personal-journal, outside activity. */
   .journal-nav,.inventory-nav{appearance:none;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left;width:100%}
@@ -863,7 +958,7 @@
     .player{grid-column:1;grid-row:1;min-height:56px}
     .top-extras{grid-column:2;grid-row:1}
     .resource-cluster{grid-column:1/-1;grid-row:2;border-right:0;border-top:1px solid #59432e;padding:6px 14px 8px}
-    .chapter-meta{display:none}
+    .admin-controls .chapter-meta{white-space:normal;overflow-wrap:anywhere}
   }
   @container pall-shell (max-width:599px){
     .topbar{grid-template-columns:minmax(0,1fr) auto}
@@ -881,7 +976,7 @@
     .meter-label{font-size:12px}
     .meter-number{font-size:11px}
     .resource-track{height:15px}
-    .minor-resources{gap:12px}
+    .minor-resources{gap:5px 12px}
     .minor-resource{font-size:11px}
     .stat img{width:21px;height:21px}
     .stat strong{font-size:15px}
@@ -898,6 +993,10 @@
     .gateway-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .stat small{font-size:11px}
     .meter-heading{flex-direction:column;align-items:flex-start;gap:3px}
+     .minor-resources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+     .minor-resource{flex-wrap:wrap;gap:3px 5px}
+     .minor-resource strong{white-space:normal}
+     .chapter-meta{min-width:0;white-space:normal;overflow-wrap:anywhere}
   }
 
   /* Compact icon rail: keeps the shell recognisable while handing the width
@@ -924,7 +1023,7 @@
     .chapter-bar{padding:3px 9px;gap:7px}
     .exit-link{display:none}
     .rewind-button{padding:6px;font-size:11px;white-space:normal;max-width:125px}
-    .scene-journal-button{font-size:13px}
+    .scene-journal-button,.stop-rest{font-size:13px}
     .chapter-content{padding:0}
     .mobile-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#11100f;border-top:1px solid #89643c;z-index:30;min-height:65px;padding-bottom:env(safe-area-inset-bottom)}
     .mobile-nav a,.mobile-nav>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 2px;color:#dec8aa;text-decoration:none;font:11px sans-serif}
@@ -939,9 +1038,27 @@
   @media(prefers-reduced-motion:reduce){
     .meter-fill{transition:none}
   }
-  .hud-activity{display:flex;gap:10px;align-items:center;min-width:0;padding:4px 9px;border:1px solid #82613b;background:#38291c;color:#f1d8b3}
-  .hud-activity span{display:grid;gap:2px;min-width:0}
-  .hud-activity small{font-size:9px;letter-spacing:.08em;color:#c3a57e}
-  .hud-activity strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:700px){.hud-activity{flex:1 1 100%;justify-content:space-between}}
+  .debug-resources{min-width:0;max-width:100%;color:#eed1aa;font:12px/1.4 sans-serif}
+  .debug-resources summary{cursor:pointer;padding:7px 10px;border:1px solid #aa7841;background:#3a2a1b}
+  .debug-resource-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
+  .debug-resource-buttons button{min-height:36px;white-space:normal}
+  .debug-resources small{display:block;overflow-wrap:anywhere}
+  .admin-mode{min-width:0;max-width:100%;color:#c1aa8d;font:12px/1.4 sans-serif}
+  .admin-mode summary{cursor:pointer;padding:7px 10px;border:1px dashed #82613b;background:#27221c;color:#d7be99}
+  .admin-mode[open]{flex:1 1 100%;box-sizing:border-box;border-top:1px dashed #68503a;padding-top:5px}
+  .admin-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;min-width:0;max-width:100%}
+  .admin-controls .chapter-meta{border:0;padding:0;font-size:13px}
+  .hud-activity{display:flex;gap:5px;align-items:center;min-width:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap}
+  .activity-readout{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0;max-width:100%;box-sizing:border-box;cursor:default;font-weight:400}
+  .activity-readout span{display:grid;gap:2px;min-width:0}
+  .activity-readout small{font:700 9px/1.1 var(--pall-font-reading,Georgia,serif);letter-spacing:.08em;color:#503820}
+  .activity-readout strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  .stop-rest{min-height:44px;max-width:100%;white-space:nowrap}
+  .stop-rest:disabled{opacity:.55;cursor:wait}
+  .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
+  @media(max-width:700px){
+    .hud-activity{flex:1 1 100%;justify-content:flex-start}
+    .activity-readout{flex:1 1 auto}
+    .stop-rest{flex:none}
+  }
 </style>
