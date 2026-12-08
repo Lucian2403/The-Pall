@@ -366,7 +366,7 @@ test('Universal activity timing uses elapsed time and waits for unresolved requi
  assert.ok(engine.includes('activityDefinition(activity.key).complete'));
  assert.ok(definition.includes('restoreLegacyRestCondition(db,id,at)'));
  assert.ok(api.includes('initializeCharacterCondition(db,c.id,new Date(activity.serverNow))'));
- assert.ok(api.includes("startActivity(db,c.id,'home.rest',cmd.requestId,activity)"));
+ assert.ok(api.includes("startActivity(db,c.id,'home.rest',cmd.requestId,activity,instantTimedActions(req.headers.cookie))"));
  assert.ok(source('apps/api/src/free-play-routes.ts').includes("error:'activity_in_progress'"));
 });
 

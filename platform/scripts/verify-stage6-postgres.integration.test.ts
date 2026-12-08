@@ -1676,6 +1676,8 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
  assert.equal((await request('POST',route,owner,{...restCommand,requestId:randomUUID(),expectedRevision:5})).body?.error,'activity_in_progress');
  assert.equal((await request('POST',route,owner,{...restCommand,requestId:randomUUID(),expectedRevision:5,action:'pay_rent'})).body?.error,'activity_in_progress');
  assert.deepEqual((await request('GET',route)).body!.condition,tired);
+ const duringDebug=await request('GET',route,owner,undefined,{cookie:'pall_timed_actions=off'});
+ assert.equal(duringDebug.body?.activity.completedAt,null,'Toggling does not change an existing activity');
  assert.equal((await request('GET',route,stranger)).status,404);
  const freePlay=base+c.id+'/free-play';
  assert.equal((await request('POST',freePlay+'/announcement',owner,{})).status,200);
@@ -1733,6 +1735,19 @@ test('Stage 8 bed Rest is persistent, replay-safe, and available after tutorial 
  );
  assert.deepEqual(clinic.rows[0].state.after,discharge,
    'Rest cannot alter injuries or Stage 7 clinic history');
+ // Debug completion goes through the real condition owner and normal receipt.
+ await db.query('UPDATE player_character_condition SET stamina_units=$2,composure_units=$3,fatigue_units=$4,stress_units=$5 WHERE character_id=$1',
+  [c.id,...Object.values(tired).map(value=>value*CONDITION_UNITS_PER_POINT)]);
+ const instantCommand={kind:'action',requestId:randomUUID(),expectedRevision:6,action:'rest'};
+ const debugHeaders={cookie:'pall_timed_actions=off'};
+ const instant=await request('POST',route,owner,instantCommand,debugHeaders);
+ assert.equal(instant.status,200,JSON.stringify(instant.body));
+ assert.equal(instant.body?.revision,8);
+ assert.ok(instant.body?.activity.completedAt);
+ assert.deepEqual(instant.body?.condition,{stamina:100,composure:100,fatigue:0,stress:0});
+ assert.deepEqual((await request('POST',route,owner,instantCommand)).body,instant.body,'Receipt remains replay-safe after time is switched back on');
+ assert.equal((await db.query('SELECT revision FROM player_character_condition WHERE character_id=$1',[c.id])).rows[0].revision,'2');
+ assert.equal((await request('GET',freePlay+'/activity')).body?.notifications.items.length,1,'Instant rest is below the notification threshold');
 });
 
 test('Stage 8 refuses entry without completed clinic or earlier tutorial state',async()=>{
@@ -3534,11 +3549,11 @@ test('Free Play is owner-scoped, phase-checked, idempotent and has no economic e
  assert.equal(snapshot.body?.currentLocationId,'starter-rented-room');
  assert.equal(snapshot.body?.journey,null);
  assert.equal(snapshot.body?.pointsOfInterest.length,16);
- assert.equal(snapshot.body?.pointsOfInterest.filter((p:any)=>p.availability==='available').length,1);
+ assert.equal(snapshot.body?.pointsOfInterest.filter((p:any)=>p.availability==='available').length,2);
  const travel=city+'/travel';
  const command={destinationId:'job-board',expectedRevision:0,requestId:randomUUID()};
  assert.equal((await request('POST',travel,stranger,command)).status,404);
- assert.equal((await request('POST',travel,owner,command)).body?.error,'destination_unavailable');
+ assert.equal((await request('POST',travel,owner,{...command,destinationId:'clinic'})).body?.error,'destination_unavailable');
  assert.equal((await request('POST',travel,owner,{...command,destinationId:'starter-rented-room'})).body?.error,'already_at_destination');
  assert.equal((await request('GET',city)).body?.revision,0);
  assert.equal((await request('GET',city,stranger)).status,404);
@@ -3604,6 +3619,35 @@ test('City travel starts and arrives once across duplicate requests and owner-sc
   assert.equal((await call('POST',city+'/travel',start)).body.revision,2);
   assert.equal((await call('POST',city+'/travel',{...start,requestId:randomUUID()})).body.error,'stale_city_revision');
  }finally{await fixture.close();}
+});
+
+test('Developer time switch instant city travel retains location, ownership and revision guards',async()=>{
+ const c=await character();
+ await db.query("UPDATE player_characters SET tutorial_stage=8,tutorial_status='COMPLETED' WHERE id=$1",[c.id]);
+ await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',
+  [c.id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',revision:3})]);
+ await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[c.id]);
+ const root=base+c.id+'/free-play';
+ assert.equal((await request('POST',root+'/announcement',owner,{})).status,200);
+ const debug={cookie:'pall_timed_actions=off'};
+ const start={destinationId:'job-board',expectedRevision:0,requestId:randomUUID()};
+ assert.equal((await request('POST',root+'/city/travel',stranger,start,debug)).status,404);
+ assert.equal((await request('POST',root+'/city/travel',owner,{...start,destinationId:'clinic'},debug)).body?.error,'destination_unavailable');
+ const result=await request('POST',root+'/city/travel',owner,start,debug);
+ assert.equal(result.status,200,JSON.stringify(result.body));
+ assert.equal(result.body?.currentLocationId,'job-board');
+ assert.equal(result.body?.revision,2);
+ assert.equal(result.body?.journey,null);
+ assert.equal(result.body?.arrived,true);
+ const replay=await request('POST',root+'/city/travel',owner,start);
+ assert.equal(replay.body?.revision,2);
+ assert.equal(replay.body?.currentLocationId,'job-board');
+ assert.equal((await request('GET',base+c.id+'/tutorial/home')).body?.error,'not_at_home');
+ const back=await request('POST',root+'/city/travel',owner,{destinationId:'starter-rented-room',expectedRevision:2,requestId:randomUUID()},{cookie:'pall_timed_actions=on'});
+ assert.equal(back.status,200,JSON.stringify(back.body));
+ assert.ok(back.body?.journey);
+ assert.equal(back.body?.currentLocationId,'job-board');
+ assert.equal((await request('GET',root+'/city',owner,undefined,debug)).body?.journey.arrivesAt,back.body?.journey.arrivesAt,'Debug does not fast-forward an already running journey');
 });
 
 test('Initial rent is owner-only, affordable, atomic and persists independently of tutorial replay',async()=>{

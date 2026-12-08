@@ -1,3 +1,4 @@
+import {developerToolsEnabled} from './developer-timing.js';
 /**
  * Local developer tool for replaying Millhand and Bellrunner introduction stages with one
  * existing character. Registered only when the API binds to loopback AND
@@ -30,9 +31,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
   const db=getGameplayPool(app,options.pool);
   const resolveSession=options.resolveSession??(async(headers:IncomingHttpHeaders)=>
     auth.api.getSession({headers:fromNodeHeaders(headers)}));
-  const host=process.env.API_HOST??'127.0.0.1';
-  const loopback=host==='127.0.0.1'||host==='::1'||host==='localhost';
-  if(process.env.NODE_ENV==='production'||!loopback)return;
+  if(!developerToolsEnabled())return;
 
   app.get<{Params:Params}>('/api/characters/:id/dev/rewind-stage',async(req,reply)=>{
     const session=await resolveSession(req.headers);

@@ -12,6 +12,7 @@ import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
 import {activityBlocks,type CityCatalogue} from '@the-pall/game-core';
 import {settleActivity} from './activity-engine.js';
+import {instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
@@ -101,7 +102,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
-   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command);
+   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie));
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
    return {...snapshot,...status};

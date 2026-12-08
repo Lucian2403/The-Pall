@@ -17,6 +17,7 @@ import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
 import {notificationInbox} from './notification-store.js';
 import {settleActivity,startActivity} from './activity-engine.js';
+import {instantTimedActions} from './developer-timing.js';
 import {activityDefinition} from './activity-definitions.js';
 import {physicallyAtHome} from './character-location.js';
 import {CharacterConditionMissing,initializeCharacterCondition,readCharacterCondition} from './character-condition-store.js';
@@ -219,8 +220,7 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
       state=payment.state;coins=payment.coins;paidAt=paid.rows[0].paid_at;
      }else if(cmd.action==='rest'&&old.phase==='COMPLETE'){
       if(c.tutorial_status!=='COMPLETED')throw new HomeInvalidAction('home_completion_mismatch');
-      activity=await startActivity(db,c.id,'home.rest',cmd.requestId,activity);
-      // Starting reserves this revision but does not restore any resources.
+      // Reserve the Home revision before the engine can complete an instant run.
       state={...old,revision:old.revision+1};
      }else state=advance(old,cmd.action);
     }catch(error){
@@ -235,6 +235,12 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     await db.query('UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
      [c.id,state.revision,JSON.stringify(state)]);
      if(initializeCondition)await initializeCharacterCondition(db,c.id,new Date(activity.serverNow));
+     if(cmd.action==='rest'&&old.phase==='COMPLETE'){
+      activity=await startActivity(db,c.id,'home.rest',cmd.requestId,activity,instantTimedActions(req.headers.cookie));
+      if(activity.activity?.completedAt){
+       state=(await db.query<{state:State}>('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[c.id])).rows[0].state;
+      }
+     }
    }
    const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
    const homeView=view(state,c.name,coins,paidAt);
