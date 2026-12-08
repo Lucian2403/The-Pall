@@ -16,7 +16,9 @@ import type {Action,State,Branch,Outcome} from './shared-home-state.js';
 import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
 import {notificationInbox} from './notification-store.js';
-import {settleActivity,startActivity} from './activity-engine.js';
+import {settleActivity,startActivity,serverTime} from './activity-engine.js';
+import {ConditionActivityRuntime,runtimeConditionActive,RestConflict,type RestConfirmation} from './condition-activity-runtime.js';
+import type {ActivitySnapshot} from '@the-pall/game-core';
 import {instantTimedActions} from './developer-timing.js';
 import {activityDefinition} from './activity-definitions.js';
 import {physicallyAtHome} from './character-location.js';
@@ -25,7 +27,7 @@ import {CharacterConditionMissing,initializeCharacterCondition,readCharacterCond
 type Session={user:{id:string;emailVerified:boolean}}|null;
 type Resolver=(headers:IncomingHttpHeaders)=>Promise<Session>;
 type Character={id:string;name:string;origin:string;tutorial_stage:number;tutorial_status:string;coins:string|number;rent_paid_at:string|null};
-type Command={kind:'start';requestId:string}|{kind:'action';requestId:string;expectedRevision:number;action:Action|'pay_rent'};
+type Command={kind:'start';requestId:string}|{kind:'action';requestId:string;expectedRevision:number;action:Action|'pay_rent';confirmation?:RestConfirmation};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parse(input:unknown):Command{
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_body');
@@ -33,10 +35,13 @@ function parse(input:unknown):Command{
  if(typeof v.requestId!=='string'||!UUID.test(v.requestId))throw Error('invalid_request_id');
  const keys=Object.keys(v).sort().join(',');
  if(v.kind==='start'&&keys==='kind,requestId')return {kind:'start',requestId:v.requestId};
- if(v.kind!=='action'||keys!=='action,expectedRevision,kind,requestId')throw Error('invalid_fields');
+ const restConfirmation=v.action==='rest'&&keys==='action,confirmed,expectedRevision,kind,offeredDurationMs,requestId';
+ if(v.kind!=='action'||(keys!=='action,expectedRevision,kind,requestId'&&!restConfirmation))throw Error('invalid_fields');
+ if(restConfirmation&&(!Number.isSafeInteger(v.offeredDurationMs)||Number(v.offeredDurationMs)<0||Number(v.offeredDurationMs)>900000||typeof v.confirmed!=='boolean'))
+  throw Error('invalid_rest_confirmation');
  if(!Number.isSafeInteger(v.expectedRevision)||(v.expectedRevision as number)<0)throw Error('invalid_revision');
  if(!['read_notice','put_down','finish','rest','pay_rent'].includes(String(v.action)))throw Error('invalid_action');
- return {kind:'action',requestId:v.requestId,expectedRevision:v.expectedRevision as number,action:v.action as Action|'pay_rent'};
+ return {kind:'action',requestId:v.requestId,expectedRevision:v.expectedRevision as number,action:v.action as Action|'pay_rent',...(restConfirmation?{confirmation:{offeredDurationMs:Number(v.offeredDurationMs),confirmed:v.confirmed as boolean}}:{})};
 }
 const missing=(e:unknown)=>['42P01','42883'].includes((e as {code?:string})?.code??'');
 const ready=(s:ClinicState|undefined)=>!!s&&s.phase==='LEFT'&&s.paid&&
@@ -44,7 +49,8 @@ const ready=(s:ClinicState|undefined)=>!!s&&s.phase==='LEFT'&&s.paid&&
 const base='/api/characters/:id/tutorial/home';
 // Read old schemas without breaking the tutorial; actual payment requires 0026.
 const characterSQL="SELECT id,name,origin,tutorial_stage,tutorial_status,coins,to_jsonb(player_characters)->>'starter_rent_paid_at' AS rent_paid_at FROM player_characters WHERE id=$1 AND account_id=$2";
-function restOffer(state:State){
+function restOffer(state:State,activity:ActivitySnapshot){
+ if(activity.conditionSample)return state.phase==='COMPLETE'?activity.restOffer??null:null;
  const definition=activityDefinition('home.rest');
  return state.phase==='COMPLETE'?{key:'home.rest',label:definition.label,durationSeconds:definition.durationSeconds}:null;
 }
@@ -75,7 +81,7 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     const homeView=view(state,c.name,Number(c.coins),c.rent_paid_at);
     if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
     await db.query('COMMIT');open=false;
-    return {...homeView,...activity,notifications,restOffer:restOffer(state)};
+    return {...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
    }
    if(c.tutorial_status!=='NOT_STARTED')return reply.code(409).send({error:'home_not_started'});
    const clinic=await db.query<{state:ClinicState}>('SELECT state FROM player_character_clinic WHERE character_id=$1',[c.id]);
@@ -124,9 +130,12 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    if(c.tutorial_stage!==8){
     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'home_not_ready'});
    }
-   let activity=await settleActivity(db,c.id);
+   const runtime=c.tutorial_status==='COMPLETED'&&await runtimeConditionActive(db,c.id)
+    ?await ConditionActivityRuntime.open(db,c.id,await serverTime(db)):null;
+   let activity=runtime?.snapshot??await settleActivity(db,c.id);
    if(cmd.kind==='action'&&(cmd.action==='pay_rent'?activityBlocks(activity.activity,'rent.pay'):
      cmd.action==='rest'?activityBlocks(activity.activity,'activity.start'):activityRunning(activity.activity))){
+    if(runtime)await runtime.flush();
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
    const saved=await db.query<{state:State}>(
@@ -220,32 +229,38 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
       state=payment.state;coins=payment.coins;paidAt=paid.rows[0].paid_at;
      }else if(cmd.action==='rest'&&old.phase==='COMPLETE'){
       if(c.tutorial_status!=='COMPLETED')throw new HomeInvalidAction('home_completion_mismatch');
-      // Reserve the Home revision before the engine can complete an instant run.
-      state={...old,revision:old.revision+1};
+      if(runtime){
+       await runtime.start(cmd.requestId,cmd.confirmation,instantTimedActions(req.headers.cookie));
+       state=(await db.query<{state:State}>('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[c.id])).rows[0].state;
+      }else{
+       // Reserve the Home revision before the legacy engine can complete an instant run.
+       state={...old,revision:old.revision+1};
+      }
      }else state=advance(old,cmd.action);
     }catch(error){
-     if(!(error instanceof HomeInvalidAction))throw error;
-     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:error.message});
+     if(!(error instanceof HomeInvalidAction)&&!(error instanceof RestConflict))throw error;
+     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:error.message,...(runtime&&error instanceof RestConflict?{restOffer:runtime.offer}:{})});
     }
     if(state.phase==='COMPLETE'&&old.phase!=='COMPLETE'){
      await db.query("UPDATE player_characters SET tutorial_status='COMPLETED' WHERE id=$1",[c.id]);
      await archiveJournalTask(db,homeTask(c.id,state));
      initializeCondition=true;
     }
-    await db.query('UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
+    if(!(runtime&&cmd.action==='rest'&&old.phase==='COMPLETE'))await db.query('UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
      [c.id,state.revision,JSON.stringify(state)]);
      if(initializeCondition)await initializeCharacterCondition(db,c.id,new Date(activity.serverNow));
-     if(cmd.action==='rest'&&old.phase==='COMPLETE'){
+     if(!runtime&&cmd.action==='rest'&&old.phase==='COMPLETE'){
       activity=await startActivity(db,c.id,'home.rest',cmd.requestId,activity,instantTimedActions(req.headers.cookie));
       if(activity.activity?.completedAt){
        state=(await db.query<{state:State}>('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[c.id])).rows[0].state;
       }
      }
    }
+   if(runtime)activity=await runtime.flush();
    const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
    const homeView=view(state,c.name,coins,paidAt);
    if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
-   const result={...homeView,...activity,notifications,restOffer:restOffer(state)};
+   const result={...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
    await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
     [c.id,cmd.requestId,hash,JSON.stringify(result)]);
    await db.query('COMMIT');open=false;
