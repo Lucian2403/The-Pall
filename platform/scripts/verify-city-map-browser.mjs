@@ -283,12 +283,18 @@ try{
   }
   const stamina=()=>evalJS("Number(document.querySelector('[role=progressbar][aria-label=Stamina]').getAttribute('aria-valuenow'))");
   await openConditionPage('/home',1440);
-  await until(()=>evalJS("!!document.querySelector('.debug-resources summary')"),5000,'Debug resource controls');
+  await until(()=>evalJS("!!document.querySelector('.admin-mode summary')"),5000,'Local Admin mode');
+  assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false,'Admin tools are collapsed by default');
+  assert.ok(await evalJS("document.querySelector('.admin-mode .chapter-meta')?.textContent.includes('Stage 8')"));
+  await evalJS("document.querySelector('.admin-mode summary').click()");
+  await until(()=>evalJS("!!document.querySelector('.admin-mode[open] .debug-resources summary')"),5000,'Debug resource controls');
   await evalJS("document.querySelector('.debug-resources summary').click()");
   assert.deepEqual(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].map(b=>b.textContent.trim())"),['Drain Stamina to 40','Drain Composure to 40','Drain Health to 50%','Restore Health']);
   assert.equal(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].every(b=>!b.disabled)"),true);
-  await evalJS("document.querySelector('.debug-resources summary').click()");
+  await evalJS("document.querySelector('.debug-resources summary').click();document.querySelector('.admin-mode summary').click()");
   await startConditionRest();
+  assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false);
+  assert.ok(await evalJS("(()=>{const stop=document.querySelector('.stop-rest'),journal=document.querySelector('.scene-journal-button'),readout=document.querySelector('.activity-readout');const trim=el=>getComputedStyle(el).borderImageSource;return !stop.closest('.admin-mode')&&!readout.closest('.admin-mode')&&trim(stop)===trim(journal)&&trim(readout)===trim(journal)&&trim(journal).includes('button-normal-trim.png')})()"),'Official activity controls reuse Journal trim outside Admin mode');
   assert.equal(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].every(b=>b.disabled)"),true);
   const startStamina=await stamina(),runningGets=await evalJS("window.homeCounts.get");
   await delay(1800);
