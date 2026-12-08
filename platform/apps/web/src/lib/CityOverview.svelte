@@ -15,11 +15,12 @@
     import {createActivitySync} from "./activity-sync";
     import { cityMapAssets as assets } from "./city-map-assets";
     import { createCityMapAudio } from "./city-map-audio";
+    import {acceptsActivitySnapshot} from "./condition-view";
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean } = $props();
+        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,refreshRequested=0,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;refreshRequested?:number } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -35,6 +36,8 @@
         disposed = false;
     let controller: AbortController | undefined;
     let activitySync:ReturnType<typeof createActivitySync>|undefined;
+    // One explicit refresh after a shell command; no new poller.
+    $effect(()=>{if(refreshRequested>0)void load();});
     let audio: ReturnType<typeof createCityMapAudio> | undefined;
     let failedIcons = $state<Record<string, boolean>>({});
     const base = $derived(
@@ -106,15 +109,16 @@
     }
     async function apply(snapshot: CityOverviewSnapshot) {
         const previous = city;
-        clockBase = Date.parse(snapshot.serverNow);
-        clockAt = performance.now();
-        const clock=sampleActivityClock(snapshot.serverNow,clockAt);
+        if(previous&&(snapshot.revision<previous.revision||!acceptsActivitySnapshot({...previous,activity:previous.activity??null},{...snapshot,activity:snapshot.activity??null})))return;
+        const unchanged=activityTimeSample?.serverNow===snapshot.serverNow;
+        if(!unchanged){clockBase=Date.parse(snapshot.serverNow);clockAt=performance.now();}
+        const clock=unchanged?activityTimeSample!:sampleActivityClock(snapshot.serverNow,clockAt);
         activityTimeSample=clock;
         time = clockBase;
         const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
-        activitySync?.update(snapshot.serverNow,deadline);
+        if(!unchanged||snapshot.activity?.id!==previous?.activity?.id||snapshot.activity?.stoppedAt!==previous?.activity?.stoppedAt)activitySync?.update(snapshot.serverNow,deadline);
         city = snapshot;
-        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina});
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer});
         status = "ready";
         errorMessage = "";
         if (
