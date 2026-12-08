@@ -16,40 +16,44 @@ If no approved compatible notice exists, exclude that candidate until an approve
 
 Proposed objective predicate representation (no new score): track productive completion, current authored fault/discrepancy resolution and residual minor/major/unusable consequences. At productive completion, normal required task steps resolve the contracted initial work; an incident may introduce a residual violation. A bonus may remain unmet without a violation where the initial contract explicitly distinguishes essential work from optional quality work. Do not require invented extra interactions to satisfy quality objectives. Evaluate abandonment first; incomplete essential work or major irreversible consequence is Failed; minor residual violation caps Poor; otherwise primary+bonus Excellent, primary only Satisfactory. Apply urgent deadline caps afterward, never upgrading a worse outcome. Use approved deductions for usable work, not a second performance score. Preserve all existing approved family-specific objectives.
 
-## B. Employer dialogue — proposed first batch
+## B. Employer dialogue — revised voice draft, pending owner approval
+
+Voice direction: Depot Foreman takes restrained West Yorkshire working-class speech as a reference; Maintenance Foreman takes Birmingham/Black Country speech as a reference; Delivery Clerk takes working-class London clerical speech as a reference. These are external performance references, not in-world geography or newly established biographical facts. Use vocabulary and sentence rhythm, not exaggerated phonetic spellings or caricature. Preserve the locked literal-language standard, no personification or invented backstory. The previous draft was too interchangeable: “I'm taking that into account when I pay you” sounded administrative; “You've done what I asked. Here's your pay” lacked occupational voice; “Use whichever of the available carts you need” sounded like an interface instruction.
 
 | Context | Depot Foreman — Coal | Maintenance Foreman — Pump | Delivery Clerk — Records |
 | --- | --- | --- | --- |
-| Report | The coal goes in the bunker. Have a look at the load first. | Have a look at the pump before you start. | The delivery papers are here. Check them against the ledger. |
-| Inspect / prepare | Use whichever of the available carts you need, or carry the coal yourself. | The tools for the job are here. | Use the records I've set out for you. |
-| Start | All right. Get the coal unloaded. | All right. See to the pump. | Right. Let me know when you've finished checking them. |
-| Excellent | That's all in order. Here's your pay. | The pump's working properly. Here's your pay. | Everything checks out. Here's your pay. |
-| Satisfactory | That's the load taken care of. Here's your pay. | The pump's working again. Here's your pay. | You've done what I asked. Here's your pay. |
-| Poor | There's a problem with the delivery. I'm taking that into account when I pay you. | It runs, but there's still work to be done. | Some of the entries still need checking. |
-| Failed | I'll pay you for what can still be used. | I'll have to get someone else to finish it. | These records can't be accepted as they are. |
-| Abandoned | Right. I'll find someone to finish it. | Leave the tools here. | Leave the papers with me. |
+| Report | Now then. All this coal's for the bunker. Have a look at the sacks first. | It's that pump there. Have a look at it before you start pulling anything apart. | Right, the delivery papers. I need you to check them against the depot ledger. |
+| Inspect / prepare | There's a cart you can use. Carry it by hand if you'd rather. | Have a look through the tools. Make sure you've got what you need. | I've put the records out for you. If a figure doesn't match, tell me which one. |
+| Start | Go on, then. Mind the sacks. | Right, then. Get on with the pump. | That's it. Bring me the papers when you're done. |
+| Excellent | Aye, that's a proper job. There's a bit extra for you. | That's working as it should. You've earned the extra. | Good. All in order. I'll put the extra on your pay. |
+| Satisfactory | That'll do. Here's what we agreed. | It's running again. Here's your money. | That's the lot checked, then. Here's your pay. |
+| Poor | Some of that coal's been lost. I can't pay you the full amount for it. | It's running, but there's still a fault. I can't pay you the full amount. | There are mistakes in these entries. It'll have to be less than we agreed. |
+| Failed | I'll have to see what's left of the load. | I'll need someone else on that pump. | I can't accept these papers as they are. |
+| Abandoned | Leave it, then. I'll get someone to finish. | All right. Leave the tools here. | Leave the papers with me. I'll see to them. |
 
-Only play a line when its assertion is true. If no usable work, do not say payment will be made; show zero pay in UI. If urgent failure is deadline-only, use neutral outcome text rather than claiming faulty work: “You've missed the deadline.” No claim of physical defects if none exist. For Coal preparation, suppress cart wording when no cart is available; alternative “You can carry the coal yourself.” Lines are proposals subject to the spoken dialogue standard. Numerical costs, chances, time and payout remain UI data, not dialogue.
+Context guard: only use a line when its assertions are true. Coal preparation cart line requires at least one cart option; if only manual carrying is available use “You'll have to carry it by hand.” If basic work is correctly completed but the urgent deadline is missed, replace defect-specific Poor/Failed lines with employer-specific late variants: Depot Foreman “You're late. I'll have to cut the pay.”; Maintenance Foreman “You've taken too long on it.”; Delivery Clerk “You were meant to have these back sooner.” If zero usable work, never promise payment. Actual pay and performance remain authoritative UI data; dialogue creates no extra payment, task, equipment or deadline. Excellent lines referring to extra pay require the existing Excellent wage settlement. Suppress any line referring to unavailable tools, cart, or unsupported records. No automatic new consequence from a spoken instruction.
 
-## C. Incident prompt text — proposed
+## C. Incident descriptions — revised draft, pending owner approval
 
-| Incident | Player-facing prompt |
+Write in immediate second-person observation, without asserting the player has already committed an incident action. Keep potential loss separate from actual irreversible loss. Regional accent is a property of speakers, not written observations; use plain concrete industrial vocabulary rather than phonetic dialect in descriptions.
+
+| Incident | Player-facing description |
 | --- | --- |
-| Torn sack | One of the sacks has torn. Coal is spilling out. |
-| Damaged handcart | One of the handcart wheels is damaged. |
-| Unstable cargo | The load has shifted and may fall. |
-| Stubborn valve | The valve won't move. |
-| Damaged tool | The tool you're using is damaged. |
-| Unexpected pressure buildup | Pressure in the pump is rising. |
-| Missing signature | A signature appears to be missing from one of the papers. |
-| Duplicate invoice | Two invoices appear to cover the same delivery. |
-| Incorrect cargo quantity | The cargo quantity on the papers may be wrong. |
-| Incorrect ledger entry | One of the entries you've made may be wrong. |
-| Strange Markings — Coal | There are unfamiliar markings on one of the coal sacks. |
-| Strange Markings — Pump | There are unfamiliar markings beneath the pump housing. |
-| Strange Markings — Records | There are unfamiliar symbols in the margin of one of the papers. |
+| Torn sack | The side of a coal sack has split. The coal is starting to come through. |
+| Damaged handcart | Something's wrong with one of the handcart wheels. It isn't turning properly. |
+| Unstable cargo | The load has shifted. Move it as it is and some of the coal could fall. |
+| Stubborn valve | The valve won't turn. It seems to be stuck. |
+| Damaged tool | The tool you're using is damaged. It might not hold if you carry on with it. |
+| Unexpected pressure buildup | The pressure in the pump is rising while you're working on it. |
+| Missing signature | One of the delivery papers doesn't seem to have the required signature. |
+| Duplicate invoice | Two invoices list what looks like the same delivery. |
+| Incorrect cargo quantity | The quantity written on the delivery papers doesn't look right. |
+| Incorrect ledger entry | The entry you've just made may not match the original document. |
+| Strange Markings — Coal | There are some unfamiliar marks on the side of one of the sacks. |
+| Strange Markings — Pump | You notice unfamiliar markings beneath the pump housing. |
+| Strange Markings — Records | Someone has drawn unfamiliar symbols in the margin of a delivery paper. |
 
-Keep the approved action labels and mechanical outcomes from the catalogue. For Records risky shortcuts, frame the discrepancy as unconfirmed at the time of choice: success means the apparent issue is not a remaining contractual error (e.g. authorization is accepted, invoices prove distinct, quantity is correct, entry is correct); failure means the authored violation is confirmed. This clarifies narrative meaning of the existing roll without adding another roll or verification action. If a known error is already confirmed, do not present an outcome that makes it correct by chance. In that circumstance use a compatible authored setup, or omit the incident until content is clarified. Do not explain Strange Markings or award a quest/reward.
+Keep the approved action labels and mechanical outcomes from the catalogue. For Records risky shortcuts, frame the discrepancy as unconfirmed at the time of choice: success means the apparent issue is not a remaining contractual error (e.g. authorization is accepted, invoices prove distinct, quantity is correct, entry is correct); failure means the authored violation is confirmed. This clarifies narrative meaning of the existing roll without adding another roll or verification action. If a known error is already confirmed, do not present an outcome that makes it correct by chance. In that circumstance use a compatible authored setup, or omit the incident until content is clarified. Do not explain Strange Markings or award a quest/reward. The revised text introduces no injury, literal cargo loss before resolution, additional cost or new mechanic.
 
 ## D. Handoff boundary
 
