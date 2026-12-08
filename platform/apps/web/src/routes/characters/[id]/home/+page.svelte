@@ -36,7 +36,7 @@
   let home=$state<Home|null>(null);
   let status=$state<'loading'|'ready'|'unauthorized'|'missing'|'prerequisite'|'schema'|'error'>('loading');
   let pending=$state(false),errorMessage=$state(''),restMessage=$state('');
-  let restAnimating=$state(false);
+  let restAnimating=$state(false),offerLoading=$state(false);
   const activityBusy=$derived(activityRunning(home?.activity));
   let homeClock=$state<ActivityClockSample|null>(null);
   const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer}:null);
@@ -45,9 +45,8 @@
   const REST_RESULT='Stamina and Composure restored. Fatigue and Stress cleared.';
   function syncClock(saved:Home){
     const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
-    if(homeClock?.serverNow===serverNow)return;
-    homeClock=sampleActivityClock(serverNow);
-    activitySync?.update(homeClock.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null);
+    if(homeClock?.serverNow!==serverNow)homeClock=sampleActivityClock(serverNow);
+    activitySync?.update(homeClock.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null,homeClock.receivedAt);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock));
@@ -84,7 +83,7 @@
     const requestedApi='/api/characters/'+encodeURIComponent(requestedId)+'/tutorial/home';
     const current=()=>generation===requestGeneration&&requestedId===id;
     character=null;home=null;homeClock=null;status='loading';pending=false;
-    errorMessage='';restMessage='';restAnimating=false;retryKey=null;retryId=null;
+    errorMessage='';restMessage='';restAnimating=false;offerLoading=false;retryKey=null;retryId=null;
     noticeExpanded=false;kitchenOpen=false;restConfirmation=null;activitySync?.update(undefined,null);
     closeContextWindows();
     try{
@@ -169,7 +168,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home&&homeClock)sync.update(homeClock.serverNow,activityRunning(home.activity)?home.activity?.endsAt:null);
+    if(home&&homeClock)sync.update(homeClock.serverNow,activityRunning(home.activity)?home.activity?.endsAt:null,homeClock.receivedAt);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{
@@ -224,8 +223,16 @@
     finally{if(current())pending=false;}
   }
   async function restInBed(){
-    if(restAnimating||pending||activityBusy||!home)return;
+    if(restAnimating||pending||offerLoading||activityBusy||!home)return;
     if(home.completed){
+      if(home.conditionSample){
+        const actingId=id,actingGeneration=requestGeneration;
+        offerLoading=true;errorMessage='';
+        let ok=false;
+        try{ok=await reconcileHome();}finally{if(actingId===id&&actingGeneration===requestGeneration)offerLoading=false;}
+        if(actingId!==id||actingGeneration!==requestGeneration||!home||activityBusy)return;
+        if(!ok){errorMessage='Current rest duration could not be loaded. Try again.';return;}
+      }
       if(!home.restOffer){errorMessage='Rest is unavailable. Reload the room.';return;}
       if(home.restOffer.durationMs===0){restMessage='All four conditions are fully recovered. No rest is needed.';return;}
       if(home.restOffer.confirmationRequired??requiresActivityConfirmation(home.restOffer.durationSeconds)){restConfirmation=home.restOffer;return;}
@@ -246,8 +253,9 @@
     restConfirmation=null;
     if(pending||activityBusy||!home?.completed)return;
     restMessage='';kitchenOpen=false;noticeExpanded=false;
+    const previousRun=home.activity?.id;
     if(await perform('rest',offer,confirmed)){
-      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&!home.activity?.completedAt)restMessage='All four conditions are fully recovered. No rest is needed.';
+      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&home.activity?.id===previousRun)restMessage='All four conditions are fully recovered. No rest is needed.';
       else if(home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
     }
   }
@@ -300,7 +308,7 @@
         </button>
         <button type="button" class="hotspot bed" aria-label="Rest in bed"
           title="Rest — restore Stamina and Composure, clear Fatigue and Stress"
-          disabled={pending||restAnimating||activityBusy} onclick={()=>{void restInBed();}}>
+          disabled={pending||restAnimating||offerLoading||activityBusy} onclick={()=>{void restInBed();}}>
           <span class="object-caption">Rest</span>
         </button>
         {#if home?.completed}
