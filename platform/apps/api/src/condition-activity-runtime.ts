@@ -57,7 +57,7 @@ export class ConditionActivityRuntime {
     await runtime.reconcile();
     return runtime;
   }
-  get snapshot():ActivitySnapshot{return {activity:this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision};}
+  get snapshot():ActivitySnapshot{return {activity:this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision,restOffer:this.offer};}
   get offer():ActivityOffer|null{
     if(activityRunning(this.run))return null;
     const durationMs=this.condition.restDurationMs;
@@ -153,6 +153,7 @@ export class ConditionActivityRuntime {
     if(this.flushed)throw Error('activity_runtime_flushed');
     this.flushed=true;
     const record=await this.condition.flush();
+    this.revision=(await this.db.query<{revision:number}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1',[this.id])).rows[0].revision;
     const s=record.condition;
     const running=activityRunning(this.run);
     return {...this.snapshot,conditionSample:{
