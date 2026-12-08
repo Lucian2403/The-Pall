@@ -19,9 +19,6 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
     return Date.parse(b.sampledAt)>=Date.parse(a.sampledAt);
   }catch{return false;}
 }
-export function sameActivityClock(previous:ActivityClockSample|null|undefined,serverNow:string){
-  return previous?.serverNow===serverNow?previous:null;
-}
 
 /** Display only. The sample values include the exact quarter-unit fractions.
  * The current activity clock is the sole elapsed-time source. Never mutate a
