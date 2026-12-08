@@ -25,6 +25,15 @@ async function savedHome(db: pg.PoolClient, id: string): Promise<State> {
   return state;
 }
 
+/** Increment only the existing Home command revision. Historical condition is immutable. */
+export async function advanceHomeActivityRevision(db:pg.PoolClient,id:string){
+  const state=await savedHome(db,id);
+  const next={...state,revision:state.revision+1};
+  await db.query('UPDATE player_character_tutorial_home SET revision=$2,state=$3::jsonb,updated_at=NOW() WHERE character_id=$1',
+    [id,next.revision,JSON.stringify(next)]);
+  return next.revision;
+}
+
 export const ACTIVITIES: Readonly<Record<string, ActivityDefinition>> = {
   'home.rest': {
     label: 'Resting',
