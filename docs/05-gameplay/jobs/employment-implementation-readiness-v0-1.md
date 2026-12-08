@@ -1,10 +1,10 @@
 # Employment implementation readiness — design audit and traceability register v0.1
 
-**Status: consolidated design review, 2026-12-07. Runtime verification and full subrule/test expansion pending.** Core employment and associated progression decisions approved. This register indexes the approved design; it is not a runtime implementation, completed verification report, or authorization to merge/deploy. Each requirement must be expanded into precise implementation tasks and tests in its staged handoff. No test below is represented as having been run. Later owner approvals supersede conflicting earlier proposals, not unrelated rules.
+**Status: expanded design traceability, 2026-12-08. Runtime verification and implementation-level test mapping pending.** Core employment and associated progression decisions approved. This register indexes the approved design; it is not a runtime implementation, completed verification report, or authorization to merge/deploy. Each requirement must be expanded into precise implementation tasks and tests in its staged handoff. No test below is represented as having been run. Later owner approvals supersede conflicting earlier proposals, not unrelated rules.
 
 ## Source baseline
 
-- [Universal Job Framework](universal-job-framework-v0-1.md), including final profession classification and all dated additions through 2026-12-07.
+- [Universal Job Framework](universal-job-framework-v0-1.md), including final profession classification and all dated additions through 2026-12-08.
 - [Skills and Progression](../../01-player/skills-progression.md), including the revised 28-specialization tree, XP rules, ordinary qualification and single Rank IV Breakthrough.
 - [Character Condition and Recovery](../../01-player/character-condition-and-recovery.md) and [J1 technical plan](../../../platform/docs/character-condition.md).
 - [Coal Unloading](coal-unloading-v0-1.md), [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md), [Checking Delivery Records](checking-delivery-records-v0-1.md), [Jobs and Time](jobs-and-time.md), [Job System Design](job-system-design-v0-1.md), and [Dialogue Style](../interactions/dialogue-style-guide.md).
@@ -115,6 +115,14 @@ Repository PR search on 2026-12-07 reports [PR #77](https://github.com/Lucian240
 
 Outstanding content decisions are limited to precise applicability/compatibility, missing authored dialogue and genuine ambiguities. Do not reopen approved coefficients. Focus applicability proposal was retained in the subsequent penalty discussion, but no standalone incident-by-incident approval exists; confirm the authored flags in the final content review rather than silently extending Focus. Mixed physical/mental workload is not required by the three initial job families; do not invent a combined multiplier to implement them. Rank migration and references to retired specializations require an actual code/data audit; do not infer replacement ranks.
 
+## Final content and migration approvals — 2026-12-08
+
+The owner approved raw-grant migration and removal of the provisional UI baseline (stored level3 → 1000XP, level1 → 200XP, absent/zero → 0XP), and the six origin Rank I assignments: Millhand Smithing; Bellrunner Hauling; Squatter Foraging; Stitcher First Aid; Scrapper Industrial Machinery; Inkbound Investigation. See [migration audit](../../01-player/progression-migration-audit-v0-1.md). R-03/04 now have approved gameplay semantics, but live data preflight, code integration, actual legacy item-gate audit and migration verification remain outstanding.
+
+All ten Skilled actions use Focus; only the pressure-buildup Risky action uses Focus; Safe and mandatory corrections unaffected. See [initial incident catalogue](initial-incident-catalogue-v0-1.md). This supersedes the earlier unconfirmed flags. The [approved reference content batch](reference-job-content-review-v0-1.md) records contextual notice compatibility, objective predicates, exact employer dialogue, regional voice directions and incident descriptions. R-05/07/09/11/13 have sufficient approved initial content direction; technical content validation and any unsupported combination remain implementation review items. Do not invent additional text, injury consequences or gameplay.
+
+The [expanded acceptance matrix](employment-acceptance-matrix-v0-1.md) maps all 53 parent requirements to 204 named acceptance groups. All runtime tests remain NOT RUN. Before any milestone is implemented, expand applicable groups against full source clauses and map them to actual code and individual named tests. Preserve every approved exception, worked example and exact data/string row. This is not yet proof of exhaustive source-to-code coverage. R-10/12 technical precision and R-15 runtime/CI baseline verification remain open; R-14 remains intentionally deferred. No new balancing or gameplay approval is sought here.
+
 ## Handoff protocol
 
 1. Inspect current code and tests, confirm baseline commit and dependencies.
@@ -123,4 +131,4 @@ Outstanding content decisions are limited to precise applicability/compatibility
 4. Require actual test output and commit/PR evidence, including real PostgreSQL integration, browser behavior, concurrency, retries, offline progression and existing tutorial regression as applicable.
 5. Update the register with evidence and remaining gaps. Do not mark a requirement complete without verification; do not merge, deploy or proceed to the next stage without the agreed review gate.
 
-This is the initial traceability register, not the final exhaustive subrule/test matrix. The next consolidation must expand it against every canonical rule and reconcile legacy documents; no runtime changes are made here.
+The expanded acceptance matrix is the current design handoff checklist. Exact source-clause and implementation-file/test mapping must be verified in each staged development prompt; no runtime changes are made here.
