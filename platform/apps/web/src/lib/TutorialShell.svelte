@@ -641,7 +641,6 @@
         <span class="location-icon" aria-hidden="true">⚒</span>
         <span class="chapter-location">{sceneLocation ?? character.startingLocation}</span>
       </div>
-      <div class="chapter-meta">{freePlayView?'Free Play':'Stage '+(sceneStage??character.tutorial.stage)} · {character.origin}</div>
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && !canRewind}
         <button type="button" class="rewind-button" disabled={backStageBusy}
           title={character.origin==='Bellrunner'
@@ -654,34 +653,13 @@
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && backStageError}
         <span class="back-stage-error" role="alert">{backStageError}</span>
       {/if}
-      {#if canRewind && rewindFromStage!==null && rewindTargetStage!==null}
-        <button type="button" class="rewind-button" disabled={rewinding}
-          title="Developer testing only: reset the current stage to replay the previous one"
-          onclick={() => {void rewindOneStage();}}>
-          {rewinding?'Rewinding…':'← Back to Stage '+rewindTargetStage}
-        </button>
-      {/if}
-      {#if canDebugTime&&tutorialComplete}
-        <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
-         {#if currentStatus?.conditionSample}
-           <details class="debug-resources">
-             <summary>Debug · Resources</summary>
-             <div class="debug-resource-buttons">
-               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('stamina');}}>Drain Stamina to 40</button>
-               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
-               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
-               <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
-             </div>
-             {#if activityRunning(currentActivity)}<small>Stop rest before changing resources.</small>{/if}
-             {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
-           </details>
-         {/if}
-      {/if}
       {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
         <div class="hud-activity" aria-label="Current activity">
-          <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
-          <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
-          {#if stoppableRest}<button type="button" class="rewind-button stop-rest" disabled={stopPending} onclick={()=>{void stopRest();}}>{stopPending?'Stopping…':'Stop Rest'}</button>{/if}
+          <div class="activity-readout">
+            <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
+            <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
+          </div>
+          {#if stoppableRest}<button type="button" class="stop-rest" disabled={stopPending} onclick={()=>{void stopRest();}}>{stopPending?'Stopping…':'Stop Rest'}</button>{/if}
         </div>
       {/if}
       {#if stopMessage}<span class="stop-rest-message" role="status">{stopMessage}</span>{/if}
@@ -694,6 +672,37 @@
         </button>
       </div>
       <a href="/characters" class="exit-link">Character selection</a>
+      {#if canDebugTime}
+        <details class="admin-mode">
+          <summary>Admin mode</summary>
+          <div class="admin-controls" aria-label="Local developer controls">
+            <div class="chapter-meta">{freePlayView?'Free Play':'Stage '+(sceneStage??character.tutorial.stage)} · {character.origin}</div>
+            {#if canRewind && rewindFromStage!==null && rewindTargetStage!==null}
+              <button type="button" class="rewind-button" disabled={rewinding}
+                title="Developer testing only: reset the current stage to replay the previous one"
+                onclick={() => {void rewindOneStage();}}>
+                {rewinding?'Rewinding…':'← Back to Stage '+rewindTargetStage}
+              </button>
+            {/if}
+            {#if canDebugTime&&tutorialComplete}
+              <button type="button" class="rewind-button" aria-pressed={timedActions} title="Developer only: changes waiting time for newly started actions" onclick={toggleTimedActions}>Debug · Time: {timedActions?'ON':'OFF'}</button>
+               {#if currentStatus?.conditionSample}
+                 <details class="debug-resources">
+                   <summary>Debug · Resources</summary>
+                   <div class="debug-resource-buttons">
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('stamina');}}>Drain Stamina to 40</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
+                   </div>
+                   {#if activityRunning(currentActivity)}<small>Stop rest before changing resources.</small>{/if}
+                   {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
+                 </details>
+               {/if}
+            {/if}
+          </div>
+        </details>
+      {/if}
     </div>
 
     {#if rewindError}<p class="rewind-error" role="alert">{rewindError}</p>{/if}
@@ -924,14 +933,14 @@
   /* One stable location for Review/Close journal through every illustrated
      scene, conversation, physical task, clinic and active combat. */
   .scene-journal-bar{display:flex;align-items:center;margin-left:auto}
-  .scene-journal-button{appearance:none;cursor:pointer;min-height:38px;
+  .scene-journal-button,.stop-rest,.activity-readout{appearance:none;cursor:pointer;min-height:38px;
     border:solid transparent;border-width:8px 13px;
     border-image-source:url('/ui-kit/buttons/button-normal-trim.png');
     border-image-slice:50 180 45 180 fill;border-image-width:8px 13px;
     background:transparent;color:#2e1d11;white-space:nowrap;
     font:700 14px/1.3 var(--pall-font-reading,Georgia,serif)}
-  .scene-journal-button:is(:hover,:focus-visible){border-image-source:url('/ui-kit/buttons/button-hover-trim.png')}
-  .scene-journal-button:focus-visible{outline:2px solid #efd092;outline-offset:2px}
+  .scene-journal-button:is(:hover,:focus-visible),.stop-rest:is(:hover,:focus-visible):not(:disabled){border-image-source:url('/ui-kit/buttons/button-hover-trim.png')}
+  .scene-journal-button:focus-visible,.stop-rest:focus-visible{outline:2px solid #efd092;outline-offset:2px}
   .chapter-content{display:flex;flex-direction:column;flex:1;min-width:0;padding:0}
   /* The sole Journal anchor is #personal-journal, outside activity. */
   .journal-nav,.inventory-nav{appearance:none;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left;width:100%}
@@ -949,7 +958,7 @@
     .player{grid-column:1;grid-row:1;min-height:56px}
     .top-extras{grid-column:2;grid-row:1}
     .resource-cluster{grid-column:1/-1;grid-row:2;border-right:0;border-top:1px solid #59432e;padding:6px 14px 8px}
-    .chapter-meta{display:none}
+    .admin-controls .chapter-meta{white-space:normal;overflow-wrap:anywhere}
   }
   @container pall-shell (max-width:599px){
     .topbar{grid-template-columns:minmax(0,1fr) auto}
@@ -1014,7 +1023,7 @@
     .chapter-bar{padding:3px 9px;gap:7px}
     .exit-link{display:none}
     .rewind-button{padding:6px;font-size:11px;white-space:normal;max-width:125px}
-    .scene-journal-button{font-size:13px}
+    .scene-journal-button,.stop-rest{font-size:13px}
     .chapter-content{padding:0}
     .mobile-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#11100f;border-top:1px solid #89643c;z-index:30;min-height:65px;padding-bottom:env(safe-area-inset-bottom)}
     .mobile-nav a,.mobile-nav>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 2px;color:#dec8aa;text-decoration:none;font:11px sans-serif}
@@ -1034,11 +1043,22 @@
   .debug-resource-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
   .debug-resource-buttons button{min-height:36px;white-space:normal}
   .debug-resources small{display:block;overflow-wrap:anywhere}
-  .hud-activity{display:flex;gap:10px;align-items:center;min-width:0;padding:4px 9px;border:1px solid #82613b;background:#38291c;color:#f1d8b3}
-  .stop-rest{min-height:44px;white-space:nowrap}
-   .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
-   .hud-activity span{display:grid;gap:2px;min-width:0}
-  .hud-activity small{font-size:9px;letter-spacing:.08em;color:#c3a57e}
-  .hud-activity strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:700px){.hud-activity{flex:1 1 100%;max-width:100%;box-sizing:border-box;justify-content:space-between;flex-wrap:wrap}.stop-rest{flex:none;max-width:100%}}
+  .admin-mode{min-width:0;max-width:100%;color:#c1aa8d;font:12px/1.4 sans-serif}
+  .admin-mode summary{cursor:pointer;padding:7px 10px;border:1px dashed #82613b;background:#27221c;color:#d7be99}
+  .admin-mode[open]{flex:1 1 100%;box-sizing:border-box;border-top:1px dashed #68503a;padding-top:5px}
+  .admin-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;min-width:0;max-width:100%}
+  .admin-controls .chapter-meta{border:0;padding:0;font-size:13px}
+  .hud-activity{display:flex;gap:5px;align-items:center;min-width:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap}
+  .activity-readout{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0;max-width:100%;box-sizing:border-box;cursor:default;font-weight:400}
+  .activity-readout span{display:grid;gap:2px;min-width:0}
+  .activity-readout small{font:700 9px/1.1 var(--pall-font-reading,Georgia,serif);letter-spacing:.08em;color:#503820}
+  .activity-readout strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  .stop-rest{min-height:44px;max-width:100%;white-space:nowrap}
+  .stop-rest:disabled{opacity:.55;cursor:wait}
+  .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
+  @media(max-width:700px){
+    .hud-activity{flex:1 1 100%;justify-content:flex-start}
+    .activity-readout{flex:1 1 auto}
+    .stop-rest{flex:none}
+  }
 </style>
