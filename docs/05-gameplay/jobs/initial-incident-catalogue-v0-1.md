@@ -40,9 +40,9 @@ Safe45s/2 resource/100%; Skilled25s/5/75% base; Risky5s/10/50% base. All are ran
 
 All Skilled actions cap100%. Ordinary Risky cap100%, hazardous Risky cap95%. Guaranteed actions unaffected by chance modifiers. Applicable rank +5pp/rank, applicable attribute +3×max(0,A−5)pp, applicable Focus penalty as revised on December7. No multiple attributes. All practical XP to primary Major; base XP only for original action, success ×1, failure ×.75, mandatory correction zero. Safe recommendation0, Skilled/Risky recommendation5, minimum0, difficulty ×1; learning floor25% for genuine eligible practice; sampling at commitment. Deduct losses from total productive fraction, bounded [0,1]; 100pp for pressure-buildup failure when pump rendered non-operational. Corrected handcart/tool/valve failures deduct zero. Failed payment follows shared formula.
 
-## Focus applicability review
+## Focus applicability — owner approved (2026-12-08)
 
-The preceding discussion proposed every Skilled action as precision-dependent and only the pressure-buildup Risky action as precision-dependent. The owner then revised the Focus penalty and accepted retaining applicability. Record this interpretation for final content review, not as an independently approved new rule: Skilled all ten = yes; Risky pressure buildup = yes; other Risky = no; Safe guaranteed unaffected. Confirm flags explicitly in final handoff review if interpretation is disputed.
+All ten initial Skilled actions use the revised Focus penalty. Only the Risky action Continue repair under pressure uses Focus; the other nine Risky actions do not. All Safe and guaranteed corrective actions are unaffected. This is authored action metadata, not an extra incident-generation modifier. Test each profile, including high and low Focus, with unrelated attributes and rank held constant.
 
 ## Strange Markings
 
