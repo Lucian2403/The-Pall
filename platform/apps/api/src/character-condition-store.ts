@@ -3,7 +3,7 @@ import type {HomeCondition} from './shared-home-state.js';
 
 import {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS} from '@the-pall/game-core';
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS};
-type Row={stamina_units:number;composure_units:number;fatigue_units:number;stress_units:number};
+type Row={stamina_units:number;composure_units:number;fatigue_units:number;stress_units:number;fatigue_remainder:number;stress_remainder:number};
 
 export class CharacterConditionMissing extends Error {
   constructor(){super('character_condition_missing');}
@@ -11,14 +11,16 @@ export class CharacterConditionMissing extends Error {
 
 /** Caller holds the owning character lock. Never fall back to historical Home data. */
 export async function readCharacterCondition(db:pg.PoolClient,id:string):Promise<HomeCondition>{
-  const row=(await db.query<Row>(`SELECT stamina_units,composure_units,fatigue_units,stress_units
-    FROM player_character_condition WHERE character_id=$1`,[id])).rows[0];
+  const row=(await db.query<Row>(`SELECT stamina_units,composure_units,fatigue_units,stress_units,
+    COALESCE((to_jsonb(k)->>'fatigue_remainder')::integer,0) AS fatigue_remainder,
+    COALESCE((to_jsonb(k)->>'stress_remainder')::integer,0) AS stress_remainder
+    FROM player_character_condition k WHERE character_id=$1`,[id])).rows[0];
   if(!row)throw new CharacterConditionMissing();
   return {
     stamina:row.stamina_units/CONDITION_UNITS_PER_POINT,
     composure:row.composure_units/CONDITION_UNITS_PER_POINT,
-    fatigue:row.fatigue_units/CONDITION_UNITS_PER_POINT,
-    stress:row.stress_units/CONDITION_UNITS_PER_POINT
+    fatigue:(row.fatigue_units+row.fatigue_remainder/4)/CONDITION_UNITS_PER_POINT,
+    stress:(row.stress_units+row.stress_remainder/4)/CONDITION_UNITS_PER_POINT
   };
 }
 

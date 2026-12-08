@@ -11,7 +11,9 @@ import {HOME_ID} from './shared-home-state.js';
 import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
 import {activityBlocks,type CityCatalogue} from '@the-pall/game-core';
-import {settleActivity} from './activity-engine.js';
+import {settleActivity,serverTime} from './activity-engine.js';
+import {ConditionActivityRuntime,runtimeConditionActive,RestConflict} from './condition-activity-runtime.js';
+import {createHash} from 'node:crypto';
 import {instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
@@ -102,7 +104,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
-   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie));
+   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
    return {...snapshot,...status};
@@ -148,6 +150,54 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
   }
  }});
  }
+ // One narrow authenticated stop command, using the existing Home receipt store.
+ app.post<{Params:{id:string}}>(base+'/activity/stop-rest',async(req,reply)=>{
+   reply.header('Cache-Control','no-store');
+   const owner=await identity(req.headers);
+   if(!owner)return reply.code(401).send({error:'unauthorized'});
+   if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+   if(req.headers.origin&&req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))
+     return reply.code(403).send({error:'invalid_origin'});
+   if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))
+     return reply.code(415).send({error:'json_required'});
+   const body=req.body as Record<string,unknown>|null;
+   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='expectedRevision,requestId,runId'||
+     typeof body.requestId!=='string'||!UUID.test(body.requestId)||typeof body.runId!=='string'||!UUID.test(body.runId)||
+     !Number.isSafeInteger(body.expectedRevision)||Number(body.expectedRevision)<0)
+     return reply.code(400).send({error:'invalid_body'});
+   const cmd={kind:'stop_rest',requestId:body.requestId,runId:body.runId,expectedRevision:Number(body.expectedRevision)};
+   const hash=createHash('sha256').update(JSON.stringify(cmd)).digest('hex');
+   const db=await pool.connect();let open=false;
+   try{
+     await db.query('BEGIN');open=true;
+     const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
+     if(!found.rowCount||!isPlayableCharacterOrigin(found.rows[0].origin))return reply.code(404).send({error:'not_found'});
+     if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
+     const receipt=await db.query<{request_hash:string;response:unknown}>(
+       'SELECT request_hash,response FROM player_character_tutorial_home_receipts WHERE character_id=$1 AND request_id=$2',
+       [req.params.id,cmd.requestId]);
+     if(receipt.rowCount){
+       await db.query('COMMIT');open=false;
+       return receipt.rows[0].request_hash===hash?receipt.rows[0].response:reply.code(409).send({error:'idempotency_key_reuse'});
+     }
+     if(!await runtimeConditionActive(db,req.params.id))return reply.code(409).send({error:'gradual_rest_not_active'});
+     const runtime=await ConditionActivityRuntime.open(db,req.params.id,await serverTime(db));
+     const outcome=await runtime.stop(cmd.runId,cmd.expectedRevision);
+     const status=await activityStatus(db,req.params.id,await runtime.flush());
+     const result={...status,outcome};
+     await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+       [req.params.id,cmd.requestId,hash,JSON.stringify(result)]);
+     await db.query('COMMIT');open=false;
+     return result;
+   }catch(error){
+     if(error instanceof RestConflict)return reply.code(409).send({error:error.message});
+     if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:runtime-migrate'});
+     if(schemaMissing(error))return reply.code(503).send({error:'condition_runtime_schema_missing',setup:'npm run condition:runtime-migrate'});
+     throw error;
+   }finally{
+     try{if(open)await db.query('ROLLBACK');}finally{db.release();}
+   }
+ });
  // The overview calls this endpoint when the one-time announcement is acknowledged.
  // Safe to retry across multiple tabs, refreshes and reconnects.
  app.post<{Params:{id:string}}>(base+'/announcement',async(req,reply)=>{

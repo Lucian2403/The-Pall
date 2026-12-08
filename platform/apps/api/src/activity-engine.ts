@@ -2,6 +2,7 @@ import type pg from 'pg';
 import {activityCanFinish, activityRunning, requiresActivityNotification, type ActivityRun, type ActivitySnapshot} from '@the-pall/game-core';
 import {activityDefinition} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
+import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 
 type Row = {
   run_id: string;
@@ -20,7 +21,7 @@ function toRun(row: Row): ActivityRun {
   };
 }
 
-async function serverTime(db: pg.PoolClient): Promise<Date> {
+export async function serverTime(db: pg.PoolClient): Promise<Date> {
   return (await db.query<{now: Date}>('SELECT clock_timestamp() AS now')).rows[0].now;
 }
 
@@ -28,6 +29,13 @@ async function serverTime(db: pg.PoolClient): Promise<Date> {
  * The outcome and completion marker are committed together. No worker or
  * browser callback is required: the first authorized read reconciles elapsed time. */
 export async function settleActivity(db: pg.PoolClient, id: string, at?:Date): Promise<ActivitySnapshot> {
+  const now=at??await serverTime(db);
+  if(await runtimeConditionActive(db,id))return (await ConditionActivityRuntime.open(db,id,now)).flush();
+  return settleLegacyActivity(db,id,now);
+}
+
+/** Pre-cutover path only; J1.1 migration uses this directly. */
+export async function settleLegacyActivity(db: pg.PoolClient, id: string, at?:Date): Promise<ActivitySnapshot> {
   const now = at ?? await serverTime(db);
   const exists = await db.query("SELECT to_regclass('player_character_activity') AS name");
   if (!exists.rows[0]?.name) return {activity: null, serverNow: now.toISOString()};
@@ -52,6 +60,7 @@ export async function settleActivity(db: pg.PoolClient, id: string, at?:Date): P
 export async function startActivity(
   db: pg.PoolClient, id: string, key: string, requestId: string, current: ActivitySnapshot, instant=false
 ): Promise<ActivitySnapshot> {
+  if(await runtimeConditionActive(db,id))throw Error('gradual_rest_adapter_required');
   if (activityRunning(current.activity)) throw Error('activity_in_progress');
   const definition = activityDefinition(key);
   // Fail before starting a run if its durable completion inbox has not been migrated.
@@ -73,7 +82,7 @@ export async function startActivity(
   if (!row) throw Error('activity_in_progress');
   if(instant){
     const finishedAt=await serverTime(db);
-    return settleActivity(db,id,new Date(Math.max(finishedAt.getTime(),end.getTime())));
+    return settleLegacyActivity(db,id,new Date(Math.max(finishedAt.getTime(),end.getTime())));
   }
   return {activity: toRun(row), serverNow: now.toISOString()};
 }

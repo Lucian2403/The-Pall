@@ -33,6 +33,7 @@ import {STAGE_FOUR_FACT,STAGE_FOUR_OPENING_LENGTH,STAGE_FOUR_REVELATION_LENGTH} 
 import {registerMillhandClinicRoutes,registerBellrunnerClinicRoutes,registerStitcherClinicRoutes} from '../apps/api/src/millhand-clinic-routes.ts';
 import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
 import {migrateCharacterCondition} from '../apps/api/src/character-condition-migration.ts';
+import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS} from '../apps/api/src/character-condition-store.ts';
 import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
 import {CITY_OVERVIEW} from '../apps/api/src/city-poi-catalogue.ts';
@@ -307,6 +308,23 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   await dbClient.query('SAVEPOINT bounds');
   await assert.rejects(dbClient.query('UPDATE player_character_condition SET stamina_units=-1 WHERE character_id=$1',[fractional]),/check constraint/);
   await dbClient.query('ROLLBACK TO SAVEPOINT bounds');
+  // Rehearse J1.3 cutover in the SAME disposable transaction.
+  const runtimeSchema=readFileSync(resolve(root,'db/migrations/0030_character_condition_runtime.sql'),'utf8');
+  const cutover=await migrateConditionRuntime(dbClient,sql,runtimeSchema);
+  assert.equal(cutover.activated,6);
+  assert.equal(cutover.alreadyActive,false);
+  const activated=await stored(fractional);
+  assert.equal(activated.stamina_units,changed.stamina_units);
+  assert.equal(activated.runtime_active,true);
+  assert.equal(activated.reconciled_at.toISOString(),cutover.cutover);
+  assert.equal(activated.fatigue_remainder,0);
+  assert.equal((await stored(running)).stamina_units,12.25*CONDITION_UNITS_PER_POINT);
+  const runtimeRun=(await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0];
+  assert.equal(runtimeRun.accounting_policy,'legacy');
+  assert.equal(runtimeRun.ends_at.toISOString(),beforeRunning.ends_at.toISOString());
+  assert.equal(runtimeRun.stopped_at,null);
+  assert.equal((await migrateConditionRuntime(dbClient,sql,runtimeSchema)).alreadyActive,true);
+  assert.deepEqual(await stored(fractional),activated);
   await dbClient.query('ROLLBACK');
   // The original empty schema survives; every fixture/effect is rolled back.
   assert.equal((await dbClient.query('SELECT 1 FROM player_character_condition WHERE character_id=ANY($1::uuid[])',[ids])).rowCount,0);
@@ -3682,4 +3700,132 @@ test('Initial rent is owner-only, affordable, atomic and persists independently 
  assert.equal((await request('GET',route)).body?.rentPaid,true);
  assert.equal((await request('POST',route,owner,command(3))).body?.error,'rent_already_paid');
  assert.equal(Number((await db.query('SELECT coins FROM player_characters WHERE id=$1',[c.id])).rows[0].coins),50);
+});
+
+/** Runtime-specific fixtures are activated only after the existing J1.1
+ * regression scenarios. No global cutover of the other fixture characters. */
+async function runtimeFixture(values={stamina:20,composure:30,fatigue:60,stress:40}){
+ await db.query(readFileSync(resolve(root,'db/migrations/0030_character_condition_runtime.sql'),'utf8'));
+ const c=await character();
+ const id=c.id;
+ const state={revision:3,phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',branch:'restamp',outcome:'player_victory',condition:values};
+ await db.query("UPDATE player_characters SET tutorial_stage=8,tutorial_status='COMPLETED',free_play_intro_seen_at=clock_timestamp() WHERE id=$1",[id]);
+ await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',[id,JSON.stringify(state)]);
+ await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[id]);
+ await db.query('UPDATE player_character_condition SET runtime_active=TRUE WHERE character_id=$1',[id]);
+ const home=base+id+'/tutorial/home',free=base+id+'/free-play';
+ return {id,home,free};
+}
+async function offeredRest(f:Awaited<ReturnType<typeof runtimeFixture>>){
+ const result=await request('GET',f.home);
+ assert.equal(result.status,200,JSON.stringify(result.body));
+ const offer=result.body!.restOffer;
+ assert.ok(offer&&offer.durationMs>0);
+ return {kind:'action',action:'rest',expectedRevision:result.body!.revision,
+  offeredDurationMs:offer.durationMs,confirmed:true,requestId:randomUUID()};
+}
+async function shiftRest(id:string,milliseconds:number){
+ // Move the fixture's clock boundary AND persisted cursor together; no
+ // gameplay API or production time bypass is introduced.
+ const client=await db.connect();
+ try{
+  await client.query('BEGIN');
+  await client.query('SELECT id FROM player_characters WHERE id=$1 FOR UPDATE',[id]);
+  await client.query("UPDATE player_character_activity SET started_at=started_at-$2*INTERVAL '1 millisecond',ends_at=ends_at-$2*INTERVAL '1 millisecond' WHERE character_id=$1",[id,milliseconds]);
+  await client.query("UPDATE player_character_condition SET reconciled_at=reconciled_at-$2*INTERVAL '1 millisecond' WHERE character_id=$1",[id,milliseconds]);
+  await client.query('COMMIT');
+ }catch(error){await client.query('ROLLBACK');throw error;}
+ finally{client.release();}
+}
+
+test('J1.3 runtime: computed offer, stale confirmation, authenticated stop, receipt replay, and released slot',async()=>{
+ const f=await runtimeFixture();
+ const cmd=await offeredRest(f);
+ assert.ok(cmd.offeredDurationMs>500000&&cmd.offeredDurationMs<=540000);
+ const bad=await request('POST',f.home,owner,{...cmd,offeredDurationMs:1000});
+ assert.equal(bad.status,409);assert.equal(bad.body?.error,'rest_confirmation_required');
+ const started=await request('POST',f.home,owner,cmd,{cookie:'pall_timed_actions=on'});
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ const run=started.body!.activity;
+ assert.equal(run.accountingPolicy,'gradual_rest');
+ assert.equal(run.completedAt,null);assert.equal(run.stoppedAt,null);
+ assert.ok(Date.parse(run.endsAt)-Date.parse(run.startedAt)<=cmd.offeredDurationMs);
+ assert.deepEqual((await request('POST',f.home,owner,cmd)).body,started.body);
+ const status=await request('GET',f.free+'/activity');
+ assert.equal(status.body?.conditionSample.context,'bedRest');
+ assert.equal((await request('POST',f.free+'/city/travel',owner,{destinationId:'job-board',expectedRevision:0,requestId:randomUUID()})).body?.error,'activity_in_progress');
+ await shiftRest(f.id,60000);
+ const stop={requestId:randomUUID(),runId:run.id,expectedRevision:started.body!.revision};
+ assert.equal((await request('POST',f.free+'/activity/stop-rest',stranger,stop)).status,404);
+ assert.equal((await request('POST',f.free+'/activity/stop-rest',null,stop)).status,401);
+ assert.equal((await request('POST',f.free+'/activity/stop-rest',owner,{...stop,runId:randomUUID()})).status,409);
+ const both=await Promise.all([request('POST',f.free+'/activity/stop-rest',owner,stop),request('POST',f.free+'/activity/stop-rest',owner,stop)]);
+ for(const response of both){
+  assert.equal(response.status,200,JSON.stringify(response.body));
+  assert.equal(response.body?.outcome,'stopped');
+  assert.ok(response.body?.activity.stoppedAt);
+  assert.equal(response.body?.activity.completedAt,null);
+  assert.equal(response.body?.conditionSample.context,'passive');
+  assert.ok(response.body?.conditionSample.values.stamina>30&&response.body?.conditionSample.values.stamina<100);
+  assert.ok(response.body?.conditionSample.values.fatigue<60&&response.body?.conditionSample.values.fatigue>0);
+  assert.equal(response.body?.notifications.unread,0);
+ }
+ assert.deepEqual(both[0].body,both[1].body);
+ assert.equal((await request('POST',f.free+'/activity/stop-rest',owner,{...stop,expectedRevision:0})).body?.error,'idempotency_key_reuse');
+ const second=await offeredRest(f);
+ const startedAgain=await request('POST',f.home,owner,second,{cookie:'pall_timed_actions=on'});
+ assert.equal(startedAgain.status,200,JSON.stringify(startedAgain.body));
+ assert.notEqual(startedAgain.body?.activity.id,run.id);
+ assert.equal((await request('POST',f.free+'/activity/stop-rest',owner,{...stop,requestId:randomUUID()})).status,409);
+});
+
+test('J1.3 runtime: natural deadline wins a stop race, one notification, no unnecessary rest',async()=>{
+ const f=await runtimeFixture();
+ const cmd=await offeredRest(f);
+ const started=await request('POST',f.home,owner,cmd,{cookie:'pall_timed_actions=on'});
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ const run=started.body!.activity;
+ await shiftRest(f.id,Date.parse(run.endsAt)-Date.parse(run.startedAt)+10000);
+ const stop={requestId:randomUUID(),runId:run.id,expectedRevision:started.body!.revision};
+ const responses=await Promise.all([request('POST',f.free+'/activity/stop-rest',owner,stop),request('GET',f.free+'/activity')]);
+ assert.equal(responses[0].status,200,JSON.stringify(responses[0].body));
+ assert.equal(responses[0].body?.outcome,'completed');
+ for(const response of responses){
+  assert.equal(response.body?.activity.completedAt,response.body?.activity.endsAt);
+  assert.equal(response.body?.activity.stoppedAt,null);
+  assert.deepEqual(response.body?.conditionSample.values,{stamina:100,composure:100,fatigue:0,stress:0});
+  assert.equal(response.body?.notifications.items.length,1);
+ }
+ const full=await request('GET',f.home);
+ assert.equal(full.body?.restOffer.durationMs,0);
+ const noop=await request('POST',f.home,owner,{kind:'action',action:'rest',expectedRevision:full.body!.revision,requestId:randomUUID(),offeredDurationMs:0,confirmed:false});
+ assert.equal(noop.status,200,JSON.stringify(noop.body));
+ assert.equal(noop.body?.revision,full.body?.revision);
+ assert.equal(noop.body?.activity.id,run.id);
+});
+
+test('J1.3 runtime: debug rest restores via normal receipt without future condition cursor or notification',async()=>{
+ const f=await runtimeFixture();
+ const cmd=await offeredRest(f);
+ const result=await request('POST',f.home,owner,cmd,{cookie:'pall_timed_actions=off'});
+ assert.equal(result.status,200,JSON.stringify(result.body));
+ assert.ok(result.body?.activity.completedAt);
+ assert.equal(Date.parse(result.body!.activity.endsAt)-Date.parse(result.body!.activity.startedAt),1);
+ assert.deepEqual(result.body?.conditionSample.values,{stamina:100,composure:100,fatigue:0,stress:0});
+ assert.equal(result.body?.conditionSample.reconciledAt,result.body?.serverNow);
+ assert.equal(result.body?.notifications.items.length,0);
+ assert.deepEqual((await request('POST',f.home,owner,cmd)).body,result.body);
+});
+
+test('J1.3 runtime: ordinary and debug travel only award actual elapsed passive recovery',async()=>{
+ const f=await runtimeFixture();
+ const before=await request('GET',f.free+'/city');
+ assert.equal(before.status,200,JSON.stringify(before.body));
+ const result=await request('POST',f.free+'/city/travel',owner,{destinationId:'job-board',expectedRevision:before.body!.revision,requestId:randomUUID()},{cookie:'pall_timed_actions=off'});
+ assert.equal(result.status,200,JSON.stringify(result.body));
+ assert.equal(result.body?.currentLocationId,'job-board');
+ assert.equal(result.body?.conditionSample.context,'passive');
+ assert.ok(result.body?.stamina>=before.body!.stamina);
+ assert.ok(result.body?.stamina-before.body!.stamina<1,'Instant travel must not mint journey-duration recovery');
+ assert.equal(result.body?.conditionSample.sampledAt,result.body?.serverNow);
 });

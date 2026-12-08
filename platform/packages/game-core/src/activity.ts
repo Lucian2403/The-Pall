@@ -8,15 +8,24 @@ export type ActivityRun = Readonly<{
   startedAt: string;
   endsAt: string;
   completedAt: string | null;
+  stoppedAt?: string | null;
+  accountingPolicy?: 'legacy'|'gradual_rest';
 }>;
 
 export type ActivitySnapshot = Readonly<{
   activity: ActivityRun | null;
   serverNow: string;
+  activityRevision?: number;
+  restOffer?: ActivityOffer|null;
+  conditionSample?: Readonly<{
+    values: Readonly<{stamina:number;composure:number;fatigue:number;stress:number}>;
+    revision: string; reconciledAt: string; sampledAt: string;
+    context: 'passive'|'bedRest'|'legacyRest'; deadline: string|null;
+  }>;
 }>;
 
 export function activityRunning(run: ActivityRun | null | undefined): boolean {
-  return !!run && run.completedAt === null;
+  return !!run && run.completedAt === null && !run.stoppedAt;
 }
 
 /** The clock continues during interaction. A mandatory unresolved interaction
@@ -30,14 +39,15 @@ export function activityRemainingSeconds(run: ActivityRun, now: number): number 
 }
 
 export function activityProgress(run: ActivityRun, now: number): number {
-  if (!activityRunning(run)) return 100;
+  if (run.stoppedAt) now=Date.parse(run.stoppedAt);
+  else if (!activityRunning(run)) return 100;
   const start = Date.parse(run.startedAt);
   const duration = Date.parse(run.endsAt) - start;
   return Math.max(0, Math.min(100, 100 * (now - start) / duration));
 }
 
 /** Server-owned preview of an available activity, not permission to start it. */
-export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number}>;
+export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number;durationMs?:number;confirmationRequired?:boolean}>;
 export const ACTIVITY_CONFIRMATION_SECONDS = 15;
 export function requiresActivityConfirmation(seconds:number):boolean {
   return seconds >= ACTIVITY_CONFIRMATION_SECONDS;

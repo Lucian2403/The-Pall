@@ -7,10 +7,10 @@ export type TravelCommand={destinationId:string;expectedRevision:number;requestI
 export class CityTravelConflict extends Error{}
 /** Caller holds the owning character row lock throughout. Lazy reconciliation
  * is transactional: refreshes and parallel tabs cannot apply arrival twice. */
-export async function citySnapshot(db:pg.PoolClient,id:string,catalogue:CityCatalogue,command?:TravelCommand,instant=false):Promise<CityOverviewSnapshot>{
+export async function citySnapshot(db:pg.PoolClient,id:string,catalogue:CityCatalogue,command?:TravelCommand,instant=false,at?:Date):Promise<CityOverviewSnapshot>{
  await db.query('INSERT INTO player_character_city_travel(character_id,current_location_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,HOME_ID]);
  const row=(await db.query<Row>('SELECT * FROM player_character_city_travel WHERE character_id=$1 FOR UPDATE',[id])).rows[0];
- const now=(await db.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0].now;
+ const now=at??(await db.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0].now;
  let state:CityTravelState={currentLocationId:row.current_location_id,revision:row.revision,
   journey:row.destination_id&&row.started_at&&row.arrives_at?{originId:row.current_location_id,destinationId:row.destination_id,startedAt:row.started_at.toISOString(),arrivesAt:row.arrives_at.toISOString()}:null};
  let requestId=row.last_request_id;
