@@ -88,6 +88,14 @@ export class ConditionSession {
       fatigue:0,stress:0,fatigueRemainder:0,stressRemainder:0};
     this.markBoundary();
   }
+  /** Developer-only instant rest. The authorized adapter owns this decision;
+   * grant exactly the intended recovery without manufacturing elapsed time. */
+  finishDebugRest(){
+    this.mutable();
+    if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
+    this.state=recoverCondition(this.state,remainingBedRestMs(this.state),'bedRest');
+    this.markBoundary();
+  }
   /** Adapter MUST validate the command/receipt and reconcile to now before debit.
    * No public resource-spending endpoint or job schedule is created here. */
   spendImmediate(reserve:Reserve,costUnits:number){
