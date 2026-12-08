@@ -16,6 +16,7 @@ export type ActivitySnapshot = Readonly<{
   activity: ActivityRun | null;
   serverNow: string;
   activityRevision?: number;
+  restOffer?: ActivityOffer|null;
   conditionSample?: Readonly<{
     values: Readonly<{stamina:number;composure:number;fatigue:number;stress:number}>;
     revision: string; reconciledAt: string; sampledAt: string;
