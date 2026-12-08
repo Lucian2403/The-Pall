@@ -14,6 +14,11 @@ type Row={run_id:string;activity_key:string;started_at:Date;ends_at:Date;complet
 const columns='run_id,activity_key,started_at,ends_at,completed_at,stopped_at,accounting_policy';
 const at=(ms:number)=>new Date(ms);
 const iso=(ms:number)=>at(ms).toISOString();
+function homeRevision(value:string|number){
+  const revision=Number(value);
+  if(!Number.isSafeInteger(revision)||revision<0)throw Error('invalid_home_revision');
+  return revision;
+}
 export class RestConflict extends Error{}
 export type RestConfirmation=Readonly<{offeredDurationMs:number;confirmed:boolean}>;
 
@@ -51,9 +56,9 @@ export class ConditionActivityRuntime {
     const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now));
     const row=(await db.query<Row>(`SELECT ${columns} FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
     runtime.run=row?toRun(row):null;
-    const home=(await db.query<{revision:number}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1 FOR UPDATE',[id])).rows[0];
+    const home=(await db.query<{revision:string}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1 FOR UPDATE',[id])).rows[0];
     if(!home)throw Error('activity_home_not_ready');
-    runtime.revision=home.revision;
+    runtime.revision=homeRevision(home.revision);
     await runtime.reconcile();
     return runtime;
   }
@@ -153,7 +158,7 @@ export class ConditionActivityRuntime {
     if(this.flushed)throw Error('activity_runtime_flushed');
     this.flushed=true;
     const record=await this.condition.flush();
-    this.revision=(await this.db.query<{revision:number}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1',[this.id])).rows[0].revision;
+    this.revision=homeRevision((await this.db.query<{revision:string}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1',[this.id])).rows[0].revision);
     const s=record.condition;
     const running=activityRunning(this.run);
     return {...this.snapshot,conditionSample:{
