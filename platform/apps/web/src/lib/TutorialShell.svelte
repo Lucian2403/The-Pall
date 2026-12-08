@@ -5,7 +5,8 @@
   import {activityRunning,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
-  import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import {activityClock,sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
+  import {acceptsActivitySnapshot,projectCondition,conditionMeasurement,conditionSeverity} from '$lib/condition-view';
   import NotificationCenter from '$lib/NotificationCenter.svelte';
   import {SCENE_JOURNAL_CONTEXT,type SceneJournalController,type SceneJournalRecord,type SceneJournalRegistrar} from '$lib/scene-journal';
   import {isFinaleOrigin,clinicHref} from '$lib/shared-finale-origins';
@@ -44,7 +45,7 @@
     industrialCourtyardBackdrop = false,clinicBackdrop = false,
     combatStamina,sceneStage,backToStageFive,backStageBusy = false,backStageError = '',
     cityMap,travelLocked = false,activityStatus,services = {},dock,journalController,journalContent,
-    onStorageClosed,onStorageOpened
+    onStorageClosed,onStorageOpened,onActivityRefresh,onActivityStatusChange
   }:{
     character:SavedCharacter;
     children:Snippet;
@@ -74,6 +75,8 @@
     travelLocked?:boolean;
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
     activityStatus?:TimedActivityStatus|null;
+    onActivityRefresh?:()=>Promise<boolean>;
+    onActivityStatusChange?:(status:TimedActivityStatus|null)=>void;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -109,6 +112,9 @@
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
   const freePlayView=$derived(activePage==='overview'||activePage==='jobs');
   let fallbackStatus=$state<TimedActivityStatus|null>(null);
+  let fallbackRefresh:(()=>Promise<boolean>)|undefined;
+  let stopPending=$state(false),stopMessage=$state('');
+  let stopAttempt:{characterId:string;runId:string;revision:number;requestId:string}|null=null;
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
   const currentActivity=$derived(currentStatus?.activity??null);
@@ -117,6 +123,7 @@
     const completed=tutorialComplete;
     const managed=managedStatus;
     fallbackStatus=null;
+    fallbackRefresh=undefined;
     if(!completed||managed)return;
     let disposed=false;
     const load=async()=>{
@@ -125,15 +132,54 @@
         if(!response.ok||disposed)return false;
         const snapshot=await response.json() as ActivityStatusSnapshot;
         if(disposed)return false;
-        fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
-        sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+        if(!acceptsActivitySnapshot(fallbackStatus,snapshot))return true;
+        if(fallbackStatus?.serverNow===snapshot.serverNow){
+          fallbackStatus={...snapshot,clock:fallbackStatus.clock};
+        }else{
+          fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
+          sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+        }
         return true;
       }catch{return false;}
     };
     const sync=createActivitySync(load);
+    fallbackRefresh=load;
     untrack(()=>{void sync.refresh();});
-    return ()=>{disposed=true;sync.dispose();};
+    return ()=>{disposed=true;fallbackRefresh=undefined;sync.dispose();};
   });
+  $effect(()=>{onActivityStatusChange?.(currentStatus);});
+  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock):undefined);
+  const stoppableRest=$derived(currentActivity?.key==='home.rest'&&currentActivity.accountingPolicy==='gradual_rest'&&activityRunning(currentActivity)&&currentStatus?.activityRevision!==undefined);
+  $effect(()=>{const id=character.id;untrack(()=>{if(stopAttempt?.characterId!==id){stopAttempt=null;stopMessage='';stopPending=false;}});});
+  async function stopRest(){
+    const run=currentActivity,revision=currentStatus?.activityRevision,id=character.id;
+    if(!stoppableRest||!run||revision===undefined||stopPending)return;
+    if(stopAttempt?.characterId!==id||stopAttempt.runId!==run.id||stopAttempt.revision!==revision){
+      stopAttempt={characterId:id,runId:run.id,revision,requestId:crypto.randomUUID()};
+    }
+    const attempt=stopAttempt;
+    stopPending=true;stopMessage='';
+    const refresh=onActivityRefresh??fallbackRefresh;
+    try{
+      const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/free-play/activity/stop-rest',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({requestId:attempt.requestId,runId:attempt.runId,expectedRevision:attempt.revision})
+      });
+      if(character.id!==id)return;
+      if(!response.ok){
+        if(response.status<500)stopAttempt=null;
+        stopMessage=response.status===409?'The rest activity has changed. Current progress is being reloaded.':'Rest could not be stopped.';
+      }else{
+        const result=await response.json() as {outcome:'stopped'|'completed'};
+        stopAttempt=null;
+        stopMessage=result.outcome==='stopped'?'Rest stopped. Earned recovery is retained.':'Rest has already completed.';
+      }
+      // Never install a historical command receipt as the current sample.
+      if(!await refresh?.()&&character.id===id)stopMessage='Current progress could not be reloaded. Refresh before taking another action.';
+    }catch{
+      if(character.id===id){stopMessage='Connection interrupted. Retry Stop Rest or refresh.';await refresh?.();}
+    }finally{if(character.id===id)stopPending=false;}
+  }
   const mapState=$derived(!tutorialComplete?'introduction':travelLocked&&!activityRunning(currentActivity)?'activity':!cityMap?'unavailable':'open');
   const mapStatus=$derived(mapState==='introduction'?'Opens after the introduction'
     :mapState==='activity'?'Travel is locked during this activity'
@@ -184,7 +230,9 @@
   // Outside combat, retain the existing saved-resource/provisional HUD behavior.
   const staminaShown=$derived(isMeasured(combatStamina)
     ?combatStamina
-    :typeof currentStatus?.stamina==='number'
+    :projectedCondition
+      ?conditionMeasurement(projectedCondition,'stamina')!
+      :typeof currentStatus?.stamina==='number'
       ?{current:currentStatus.stamina,maximum:100}
       :isMeasured(character.stamina)
         ?character.stamina:{current:100,maximum:100});
@@ -193,7 +241,9 @@
     {id:'stamina',label:'Stamina',data:staminaShown}
   ] as const);
   const minorResources=$derived([
-    {id:'fatigue',label:'Fatigue',data:character.fatigue},
+    {id:'composure',label:'Composure',data:conditionMeasurement(projectedCondition,'composure')},
+    {id:'fatigue',label:'Fatigue',data:conditionMeasurement(projectedCondition,'fatigue')??character.fatigue},
+    {id:'stress',label:'Stress',data:conditionMeasurement(projectedCondition,'stress')},
     {id:'focus',label:'Focus',data:character.focus}
   ] as const);
   // The HUD only shows extra condition values the server actually provides.
@@ -501,9 +551,9 @@
         {#if measuredMinorResources.length}
           <div class="minor-resources" aria-label="Other condition indicators">
             {#each measuredMinorResources as resource (resource.id)}
-              <span class="minor-resource">
-                <img src={'/ui-kit/icons/character-'+resource.id+'.svg'}
-                  width="18" height="18" alt="" aria-hidden="true"/>
+              <span class="minor-resource" title={(resource.id==='fatigue'||resource.id==='stress')&&resource.data?conditionSeverity(resource.data.current):resource.label}>
+                {#if resource.id==='fatigue'||resource.id==='focus'}<img src={'/ui-kit/icons/character-'+resource.id+'.svg'}
+                  width="18" height="18" alt="" aria-hidden="true"/>{/if}
                 <span>{resource.label}</span>
                 <strong>{resource.data?.current} / {resource.data?.maximum}</strong>
               </span>
@@ -597,9 +647,11 @@
         <div class="hud-activity" aria-label="Current activity">
           <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
           <ActivityProgress activity={currentActivity} clock={currentStatus.clock} compact/>
+          {#if stoppableRest}<button type="button" class="rewind-button stop-rest" disabled={stopPending} onclick={()=>{void stopRest();}}>{stopPending?'Stopping…':'Stop Rest'}</button>{/if}
         </div>
       {/if}
-      <div class="scene-journal-bar" aria-label="Personal journal controls">
+      {#if stopMessage}<span class="stop-rest-message" role="status">{stopMessage}</span>{/if}
+       <div class="scene-journal-bar" aria-label="Personal journal controls">
         <button type="button" class="scene-journal-button" data-pall-sfx="paper"
           aria-expanded={journalExpanded}
           aria-controls="personal-journal"
@@ -940,7 +992,9 @@
     .meter-fill{transition:none}
   }
   .hud-activity{display:flex;gap:10px;align-items:center;min-width:0;padding:4px 9px;border:1px solid #82613b;background:#38291c;color:#f1d8b3}
-  .hud-activity span{display:grid;gap:2px;min-width:0}
+  .stop-rest{min-height:36px;white-space:nowrap}
+   .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
+   .hud-activity span{display:grid;gap:2px;min-width:0}
   .hud-activity small{font-size:9px;letter-spacing:.08em;color:#c3a57e}
   .hud-activity strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
   @media(max-width:700px){.hud-activity{flex:1 1 100%;justify-content:space-between}}
