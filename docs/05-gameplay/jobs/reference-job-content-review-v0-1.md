@@ -1,6 +1,6 @@
 # Initial reference job content — final review batch v0.1
 
-**Status: proposed content and compatibility clarification, pending owner approval (2026-12-08).** This batch is deliberately limited to three already approved families and their existing mechanics. Dialogue below is new draft content, not locked dialogue. Source: [Universal Job Framework](universal-job-framework-v0-1.md), [Initial Incident Catalogue](initial-incident-catalogue-v0-1.md), [Coal](coal-unloading-v0-1.md), [Pump](steam-pump-maintenance-v0-1.md), [Records](checking-delivery-records-v0-1.md), [Spoken Dialogue Standard](../interactions/dialogue-style-guide.md).
+**Status: owner-approved revised reference content batch (2026-12-08).** This batch is deliberately limited to three already approved families and their existing mechanics. The revised dialogue, regional voice direction, incident descriptions and contextual restrictions below are approved for the initial reference families. Source: [Universal Job Framework](universal-job-framework-v0-1.md), [Initial Incident Catalogue](initial-incident-catalogue-v0-1.md), [Coal](coal-unloading-v0-1.md), [Pump](steam-pump-maintenance-v0-1.md), [Records](checking-delivery-records-v0-1.md), [Spoken Dialogue Standard](../interactions/dialogue-style-guide.md).
 
 ## A. Generator compatibility and objectives
 
@@ -16,7 +16,7 @@ If no approved compatible notice exists, exclude that candidate until an approve
 
 Proposed objective predicate representation (no new score): track productive completion, current authored fault/discrepancy resolution and residual minor/major/unusable consequences. At productive completion, normal required task steps resolve the contracted initial work; an incident may introduce a residual violation. A bonus may remain unmet without a violation where the initial contract explicitly distinguishes essential work from optional quality work. Do not require invented extra interactions to satisfy quality objectives. Evaluate abandonment first; incomplete essential work or major irreversible consequence is Failed; minor residual violation caps Poor; otherwise primary+bonus Excellent, primary only Satisfactory. Apply urgent deadline caps afterward, never upgrading a worse outcome. Use approved deductions for usable work, not a second performance score. Preserve all existing approved family-specific objectives.
 
-## B. Employer dialogue — revised voice draft, pending owner approval
+## B. Employer dialogue — owner approved (2026-12-08)
 
 Voice direction: Depot Foreman takes restrained West Yorkshire working-class speech as a reference; Maintenance Foreman takes Birmingham/Black Country speech as a reference; Delivery Clerk takes working-class London clerical speech as a reference. These are external performance references, not in-world geography or newly established biographical facts. Use vocabulary and sentence rhythm, not exaggerated phonetic spellings or caricature. Preserve the locked literal-language standard, no personification or invented backstory. The previous draft was too interchangeable: “I'm taking that into account when I pay you” sounded administrative; “You've done what I asked. Here's your pay” lacked occupational voice; “Use whichever of the available carts you need” sounded like an interface instruction.
 
@@ -33,7 +33,7 @@ Voice direction: Depot Foreman takes restrained West Yorkshire working-class spe
 
 Context guard: only use a line when its assertions are true. Coal preparation cart line requires at least one cart option; if only manual carrying is available use “You'll have to carry it by hand.” If basic work is correctly completed but the urgent deadline is missed, replace defect-specific Poor/Failed lines with employer-specific late variants: Depot Foreman “You're late. I'll have to cut the pay.”; Maintenance Foreman “You've taken too long on it.”; Delivery Clerk “You were meant to have these back sooner.” If zero usable work, never promise payment. Actual pay and performance remain authoritative UI data; dialogue creates no extra payment, task, equipment or deadline. Excellent lines referring to extra pay require the existing Excellent wage settlement. Suppress any line referring to unavailable tools, cart, or unsupported records. No automatic new consequence from a spoken instruction.
 
-## C. Incident descriptions — revised draft, pending owner approval
+## C. Incident descriptions — owner approved (2026-12-08)
 
 Write in immediate second-person observation, without asserting the player has already committed an incident action. Keep potential loss separate from actual irreversible loss. Regional accent is a property of speakers, not written observations; use plain concrete industrial vocabulary rather than phonetic dialect in descriptions.
 
@@ -57,4 +57,4 @@ Keep the approved action labels and mechanical outcomes from the catalogue. For 
 
 ## D. Handoff boundary
 
-Once approved, use the batch alongside the approved incident metadata, notice strings, lifecycle and all exact balance tables. Remaining technical work is source-level compatibility, migration preflight, precise time/XP accounting and exhaustive test traceability, not additional gameplay calibration. Any unsupported circumstance, objective branch or dialogue assertion must fail content validation or remain unavailable, not silently be invented. No runtime implementation authorized by this draft.
+Use the approved batch alongside the approved incident metadata, notice strings, lifecycle and all exact balance tables. Remaining technical work is source-level compatibility, migration preflight, precise time/XP accounting and exhaustive test traceability, not additional gameplay calibration. Any unsupported circumstance, objective branch or dialogue assertion must fail content validation or remain unavailable, not silently be invented. No runtime implementation authorized by this content approval.
