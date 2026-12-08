@@ -7,6 +7,10 @@ import {createHash, randomUUID} from 'node:crypto';
 import {APPROVED_STARTING_FACTS, ORIGIN_CATALOGUE} from '@the-pall/game-core';
 import {INITIAL_CHARACTER_SLOT_LIMIT, parseCreateCharacterCommand} from '@the-pall/contracts';
 import {auth} from './auth.js';
+import {runtimeConditionActive} from './condition-activity-runtime.js';
+import {settleActivity} from './activity-engine.js';
+import {activityStatus} from './notification-store.js';
+import {CharacterConditionMissing} from './character-condition-store.js';
 
 const CHARACTER_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const STARTING_LOCATIONS: Record<string, string> = {
@@ -82,9 +86,25 @@ export function registerCharacterRoutes(app:FastifyInstance,options:{
     const session = await resolveSession(request.headers);
     if (!session?.user.emailVerified) return reply.code(401).send({error: 'unauthorized'});
     if (!CHARACTER_UUID.test(request.params.id)) return reply.code(404).send({error: 'not_found'});
-    const result = await pool.query(`SELECT ${columns} FROM player_characters WHERE id=$1 AND account_id=$2`, [request.params.id, session.user.id]);
-    if (!result.rowCount) return reply.code(404).send({error: 'not_found'});
-    return {character: serialize(result.rows[0] as CharacterRow)};
+    reply.header('Cache-Control','no-store');
+    const client=await pool.connect();
+    let open=false;
+    try{
+      await client.query('BEGIN');open=true;
+      const result=await client.query<CharacterRow>(`SELECT ${columns} FROM player_characters WHERE id=$1 AND account_id=$2 FOR UPDATE`,[request.params.id,session.user.id]);
+      if(!result.rowCount)return reply.code(404).send({error:'not_found'});
+      const row=result.rows[0];
+      const status=row.tutorial_stage===8&&row.tutorial_status==='COMPLETED'&&await runtimeConditionActive(client,row.id)
+        ?await activityStatus(client,row.id,await settleActivity(client,row.id)):undefined;
+      await client.query('COMMIT');open=false;
+      return {character:serialize(row),...(status?{activityStatus:status}:{})};
+    }catch(error){
+      if(error instanceof CharacterConditionMissing||['42P01','42703'].includes((error as {code?:string})?.code??''))
+        return reply.code(503).send({error:'condition_schema_missing',setup:'npm run condition:runtime-migrate'});
+      throw error;
+    }finally{
+      try{if(open)await client.query('ROLLBACK');}finally{client.release();}
+    }
   });
 
   /** Server-owned one-time acknowledgement. Never award progress on this
