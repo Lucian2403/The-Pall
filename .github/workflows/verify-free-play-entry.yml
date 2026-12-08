@@ -16,6 +16,7 @@ on:
       - 'platform/db/migrations/0030_character_condition_runtime.sql'
       - 'platform/scripts/verify-j1-3-condition-service.integration.test.ts'
       - 'platform/scripts/verify-j1-5-migration-rehearsal.integration.test.ts'
+      - 'platform/scripts/verify-j1-5-activity-sync.test.ts'
       - 'platform/apps/api/src/condition-activity-runtime.ts'
       - 'platform/scripts/character-condition-runtime-migrate.ts'
       - 'platform/apps/api/src/character-condition-*.ts'
@@ -99,6 +100,8 @@ jobs:
         run: npm run test:unit
       - name: J1.4 condition projection and snapshot ordering
         run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts
+      - name: J1.5 shared clock deadline retries and reconnect
+        run: node --import tsx --test scripts/verify-j1-5-activity-sync.test.ts
       - name: Free Play entry contracts
         run: npm run verify:free-play-entry
       - name: Stage VIII canonical ending and saved states
