@@ -45,7 +45,7 @@
     industrialCourtyardBackdrop = false,clinicBackdrop = false,
     combatStamina,sceneStage,backToStageFive,backStageBusy = false,backStageError = '',
     cityMap,travelLocked = false,activityStatus,services = {},dock,journalController,journalContent,
-    onStorageClosed,onStorageOpened,onActivityRefresh,onActivityStatusChange
+    onStorageClosed,onStorageOpened,onActivityRefresh
   }:{
     character:SavedCharacter;
     children:Snippet;
@@ -76,7 +76,6 @@
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
     activityStatus?:TimedActivityStatus|null;
     onActivityRefresh?:()=>Promise<boolean>;
-    onActivityStatusChange?:(status:TimedActivityStatus|null)=>void;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -137,8 +136,8 @@
           fallbackStatus={...snapshot,clock:fallbackStatus.clock};
         }else{
           fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
-          sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
         }
+        sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null,fallbackStatus.clock.receivedAt);
         return true;
       }catch{return false;}
     };
@@ -147,7 +146,6 @@
     untrack(()=>{void sync.refresh();});
     return ()=>{disposed=true;fallbackRefresh=undefined;sync.dispose();};
   });
-  $effect(()=>{onActivityStatusChange?.(currentStatus);});
   const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock):undefined);
   const stoppableRest=$derived(currentActivity?.key==='home.rest'&&currentActivity.accountingPolicy==='gradual_rest'&&activityRunning(currentActivity)&&currentStatus?.activityRevision!==undefined);
   $effect(()=>{const id=character.id;untrack(()=>{if(stopAttempt?.characterId!==id){stopAttempt=null;stopMessage='';stopPending=false;}});});
@@ -992,10 +990,10 @@
     .meter-fill{transition:none}
   }
   .hud-activity{display:flex;gap:10px;align-items:center;min-width:0;padding:4px 9px;border:1px solid #82613b;background:#38291c;color:#f1d8b3}
-  .stop-rest{min-height:36px;white-space:nowrap}
+  .stop-rest{min-height:44px;white-space:nowrap}
    .stop-rest-message{font-size:12px;color:#e7d3b3;max-width:100%;overflow-wrap:anywhere}
    .hud-activity span{display:grid;gap:2px;min-width:0}
   .hud-activity small{font-size:9px;letter-spacing:.08em;color:#c3a57e}
   .hud-activity strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:700px){.hud-activity{flex:1 1 100%;justify-content:space-between}}
+  @media(max-width:700px){.hud-activity{flex:1 1 100%;justify-content:space-between;flex-wrap:wrap}.stop-rest{flex:none}}
 </style>
