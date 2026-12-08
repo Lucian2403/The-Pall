@@ -8,7 +8,8 @@
   import ActivityConfirmation from '$lib/ActivityConfirmation.svelte';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
-  import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from '$lib/activity-clock';
+  import {activityClock,sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from '$lib/activity-clock';
+  import {acceptsActivitySnapshot,projectCondition,conditionMeasurement} from '$lib/condition-view';
   import TutorialShell from '$lib/TutorialShell.svelte';
   import {openGameWindow,closeContextWindows} from '$lib/game-window-state';
   import ActivityLayout from '$lib/ActivityLayout.svelte';
@@ -23,6 +24,7 @@
     rentPaid:boolean;rentPaidAt:string|null;rentDue:number;
     activity?:ActivityRun|null;serverNow?:string;restOffer?:ActivityOffer|null;
     notifications?:ActivityStatusSnapshot['notifications'];
+    conditionSample?:ActivityStatusSnapshot['conditionSample'];activityRevision?:number;
     noticeTitle:string;noticeText:string;closingSpeech:string;completed:boolean;
     condition:{stamina:number;composure:number;fatigue:number;stress:number}};
   type Character={id:string;name:string;origin:string;sex:string;avatarId?:string|null;
@@ -37,15 +39,22 @@
   let restAnimating=$state(false);
   const activityBusy=$derived(activityRunning(home?.activity));
   let homeClock=$state<ActivityClockSample|null>(null);
-  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina}:null);
+  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer}:null);
   let restConfirmation=$state<ActivityOffer|null>(null);
   let activitySync:ReturnType<typeof createActivitySync>|undefined;
   const REST_RESULT='Stamina and Composure restored. Fatigue and Stress cleared.';
   function syncClock(saved:Home){
-    homeClock=sampleActivityClock(saved.serverNow??saved.activity?.startedAt??new Date().toISOString());
+    const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
+    if(homeClock?.serverNow===serverNow)return;
+    homeClock=sampleActivityClock(serverNow);
     activitySync?.update(homeClock.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
+  const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock));
+  const restStopped=$derived(!!home?.activity?.stoppedAt);
+  function accepted(saved:Home){
+    return !saved.serverNow||acceptsActivitySnapshot(statusSnapshot,{activity:saved.activity??null,serverNow:saved.serverNow,activityRevision:saved.activityRevision,conditionSample:saved.conditionSample});
+  }
   let noticeExpanded=$state(false);
   let kitchenOpen=$state(false);
   let journalOpen=$state(false);
@@ -110,6 +119,7 @@
       if(!current())return;
       home=savedHome;syncClock(savedHome);noticeExpanded=savedHome.phase==='NOTICE';
       if(savedHome.activity?.key==='home.rest'&&savedHome.activity.completedAt)restMessage=REST_RESULT;
+      else if(savedHome.activity?.stoppedAt)restMessage='Earned recovery is retained.';
       character={...savedCharacter,coins:savedHome.coins,tutorial:{stage:8,
         status:savedHome.completed?'COMPLETED':'IN_PROGRESS'}};
       status='ready';
@@ -135,19 +145,23 @@
       if(!response.ok)return false;
       const result=await response.json() as Home;
       if(requestedId!==id||generation!==requestGeneration||pending||!home||home.revision!==revision||result.revision<revision)return false;
+      if(!accepted(result))return true;
       const previous=home.activity;
       syncClock(result);
       // Do not replace reactive character/scene objects with identical snapshots.
       if(result.revision===home.revision&&result.coins===home.coins&&
-         result.activity?.id===previous?.id&&result.activity?.completedAt===previous?.completedAt&&
-         JSON.stringify(result.notifications)===JSON.stringify(home.notifications))return true;
+         result.activity?.id===previous?.id&&result.activity?.completedAt===previous?.completedAt&&result.activity?.stoppedAt===previous?.stoppedAt&&
+         JSON.stringify(result.notifications)===JSON.stringify(home.notifications)&&
+         JSON.stringify(result.conditionSample)===JSON.stringify(home.conditionSample)&&JSON.stringify(result.restOffer)===JSON.stringify(home.restOffer))return true;
       home=result;
       if(character&&character.coins!==result.coins)character={...character,coins:result.coins};
-      if(activityRunning(result.activity)){
-        restConfirmation=null;noticeExpanded=false;kitchenOpen=false;restMessage='';
+      if(activityRunning(result.activity)&&(!activityRunning(previous)||previous?.id!==result.activity?.id)){
+        restConfirmation=null;restMessage='';
       }else if(result.activity?.key==='home.rest'&&result.activity.completedAt&&
         (activityRunning(previous)||previous?.id!==result.activity.id)){
         restMessage=REST_RESULT;
+      }else if(result.activity?.stoppedAt&&result.activity.stoppedAt!==previous?.stoppedAt){
+        restMessage='Earned recovery is retained.';
       }
       return true;
     }catch{return false;}
@@ -158,17 +172,18 @@
     if(home&&homeClock)sync.update(homeClock.serverNow,activityRunning(home.activity)?home.activity?.endsAt:null);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
-  async function perform(action:Action):Promise<boolean>{
+  async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{
     if(pending||activityBusy||!home||(home.completed&&action!=='rest'&&action!=='pay_rent'))return false;
     const actingId=id,actingGeneration=requestGeneration;
     const current=()=>actingId===id&&actingGeneration===requestGeneration;
     const actingApi='/api/characters/'+encodeURIComponent(actingId)+'/tutorial/home';
-    const key=home.revision+':'+action;
+    const confirmation=action==='rest'&&offer?.durationMs!==undefined?{offeredDurationMs:offer.durationMs,confirmed}:{};
+    const key=home.revision+':'+action+':'+JSON.stringify(confirmation);
     if(key!==retryKey||!retryId){retryKey=key;retryId=crypto.randomUUID();}
     pending=true;errorMessage='';
     try{
       const response=await fetch(actingApi,{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({kind:'action',action,requestId:retryId,expectedRevision:home.revision})});
+        body:JSON.stringify({kind:'action',action,requestId:retryId,expectedRevision:home.revision,...confirmation})});
       if(!current())return false;
       if(response.status===409){
         const problem=await response.json().catch(()=>({}));
@@ -178,16 +193,26 @@
         if(latest.ok){
           const updated=await latest.json() as Home;
           if(!current())return false;
+          if(!accepted(updated))return false;
           home=updated;syncClock(updated);noticeExpanded=updated.phase==='NOTICE'||(action==='pay_rent'&&updated.completed);
           if(character)character={...character,coins:updated.coins,tutorial:{stage:8,status:updated.completed?'COMPLETED':'IN_PROGRESS'}};
         }
-        errorMessage=problem.error==='activity_in_progress'?'An activity is already in progress.':problem.error==='insufficient_coins'?'You do not have enough coins to pay the rent.':problem.error==='rent_already_paid'?'The rent has already been paid.':'The saved scene changed. Current progress has been reloaded.';
+        errorMessage=problem.error==='rest_confirmation_required'?'Rest duration changed. Select Rest again to review the current duration.':problem.error==='activity_in_progress'?'An activity is already in progress.':problem.error==='insufficient_coins'?'You do not have enough coins to pay the rent.':problem.error==='rent_already_paid'?'The rent has already been paid.':'The saved scene changed. Current progress has been reloaded.';
         return false;
       }
       if(response.status===503){errorMessage='Home database update required. Run npm run home:migrate and npm run condition:migrate.';return false;}
       if(!response.ok)throw Error('home_action_failed');
-      const result=await response.json() as Home;
+      let result=await response.json() as Home;
       if(!current())return false;
+      // Runtime command receipts are immutable historical responses. Get a fresh
+      // authoritative sample before installing a possibly replayed response.
+      if(result.conditionSample||home.conditionSample){
+        const fresh=await fetch(actingApi,{cache:'no-store'});
+        if(!fresh.ok)throw Error('home_reconcile_failed');
+        result=await fresh.json() as Home;
+        if(!current())return false;
+      }
+      if(!accepted(result)||result.revision<home.revision)return false;
       home=result;syncClock(result);noticeExpanded=result.phase==='NOTICE'||(action==='pay_rent'&&result.completed);
       retryId=null;retryKey=null;
       if(character)character={...character,coins:result.coins,tutorial:{stage:8,status:home.completed?'COMPLETED':'IN_PROGRESS'}};
@@ -202,8 +227,9 @@
     if(restAnimating||pending||activityBusy||!home)return;
     if(home.completed){
       if(!home.restOffer){errorMessage='Rest is unavailable. Reload the room.';return;}
-      if(requiresActivityConfirmation(home.restOffer.durationSeconds)){restConfirmation=home.restOffer;return;}
-      await startRest();return;
+      if(home.restOffer.durationMs===0){restMessage='All four conditions are fully recovered. No rest is needed.';return;}
+      if(home.restOffer.confirmationRequired??requiresActivityConfirmation(home.restOffer.durationSeconds)){restConfirmation=home.restOffer;return;}
+      await startRest(false);return;
     }
     const actingId=id,actingGeneration=requestGeneration;
     restAnimating=true;restMessage='';kitchenOpen=false;
@@ -215,11 +241,15 @@
     restAnimating=false;
     if(saved)restMessage=REST_RESULT;
   }
-  async function startRest(){
+  async function startRest(confirmed=true){
+    const offer=restConfirmation??home?.restOffer??undefined;
     restConfirmation=null;
     if(pending||activityBusy||!home?.completed)return;
     restMessage='';kitchenOpen=false;noticeExpanded=false;
-    if(await perform('rest')&&home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
+    if(await perform('rest',offer,confirmed)){
+      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&!home.activity?.completedAt)restMessage='All four conditions are fully recovered. No rest is needed.';
+      else if(home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
+    }
   }
   function interactNotice(){
     if(pending||!home)return;
@@ -235,11 +265,11 @@
 <svelte:head><title>The Pall — Return Home</title></svelte:head>
 {#if restConfirmation}
   <ActivityConfirmation title="Rest in bed?" durationSeconds={restConfirmation.durationSeconds}
-    description="Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."
+    description={restConfirmation.durationMs!==undefined?"Rest gradually restores Stamina and Composure and reduces Fatigue and Stress. You can stop at any time and keep the recovery earned. You cannot travel while resting.":"Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."}
     onCancel={()=>restConfirmation=null} onConfirm={()=>{void startRest();}}/>
 {/if}
 {#if status==='ready'&&character?.id===id&&home&&shellCharacter}
-  <TutorialShell character={shellCharacter} sceneStage={8} sceneLocation="Shared rented home" activityStatus={statusSnapshot} cityMap={home?.completed?{href:'/characters/'+encodeURIComponent(id)+'/overview'}:undefined}
+  <TutorialShell character={shellCharacter} sceneStage={8} sceneLocation="Shared rented home" activityStatus={statusSnapshot} onActivityRefresh={reconcileHome} cityMap={home?.completed?{href:'/characters/'+encodeURIComponent(id)+'/overview'}:undefined}
     journalController={{open:journalOpen,toggle:toggleJournal,
       title:'Rented Home',entries:home.completed?[]:currentJournalEntries}}
     onStorageClosed={()=>playChestSound('close')}
@@ -293,13 +323,14 @@
             <h1>Resting</h1>
             <p class="narration">You are resting in bed.</p>
             {#if homeClock}<ActivityProgress activity={home.activity} clock={homeClock}/>{/if}
-            <p class="instruction">You can leave this page. Rest continues until the allotted time has elapsed.</p>
+            <p class="instruction">{home.activity.accountingPolicy==='gradual_rest'?'Rest continues while you are away. Use Stop Rest in the activity bar to keep your earned recovery.':'You can leave this page. Rest continues until the allotted time has elapsed.'}</p>
+            {#if projectedCondition}<p class="instruction">Stamina {conditionMeasurement(projectedCondition,'stamina')?.current}/100 · Composure {conditionMeasurement(projectedCondition,'composure')?.current}/100 · Fatigue {conditionMeasurement(projectedCondition,'fatigue')?.current}/100 · Stress {conditionMeasurement(projectedCondition,'stress')?.current}/100</p>{/if}
           </aside>
         {:else if restMessage&&!noticeExpanded&&!kitchenOpen}
           <aside class="home-dialogue rest-dialogue" aria-label="Rest result" role="status">
             <p class="eyebrow">BED · REST</p>
-            <h1>Rest complete</h1>
-            <p class="narration">You have finished resting.</p>
+            <h1>{restMessage.startsWith('All four')?'No rest needed':restStopped?'Rest stopped':'Rest complete'}</h1>
+            {#if !restMessage.startsWith('All four')}<p class="narration">{restStopped?'You have stopped resting.':'You have finished resting.'}</p>{/if}
             <p class="instruction">{restMessage}</p>
             <button type="button" class="pall-framed-button primary-choice"
               onclick={()=>restMessage=''}>Continue</button>
