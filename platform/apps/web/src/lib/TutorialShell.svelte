@@ -809,9 +809,9 @@
   }
   .meter-fill.health{background:linear-gradient(180deg,#d65b47,#9e2e23 58%,#651b17)}
   .meter-fill.stamina{background:linear-gradient(180deg,#648e60,#315c39 52%,#183b2b)}
-  .minor-resources{display:flex;align-items:center;gap:clamp(10px,1.4vw,22px);min-width:0}
+  .minor-resources{display:flex;flex-wrap:wrap;align-items:center;gap:5px clamp(10px,1.4vw,22px);min-width:0;max-width:100%}
   .minor-resource{
-    display:flex;align-items:center;gap:5px;min-width:0;
+    display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;flex:0 0 auto;
     color:#bca585;font:12px/1.1 var(--pall-font-reading,Georgia,serif);
   }
   .minor-resource img{display:block;width:18px;height:18px;flex:none;opacity:.85}
@@ -931,7 +931,7 @@
     .meter-label{font-size:12px}
     .meter-number{font-size:11px}
     .resource-track{height:15px}
-    .minor-resources{gap:12px}
+    .minor-resources{gap:5px 12px}
     .minor-resource{font-size:11px}
     .stat img{width:21px;height:21px}
     .stat strong{font-size:15px}
@@ -948,6 +948,10 @@
     .gateway-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .stat small{font-size:11px}
     .meter-heading{flex-direction:column;align-items:flex-start;gap:3px}
+     .minor-resources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+     .minor-resource{flex-wrap:wrap;gap:3px 5px}
+     .minor-resource strong{white-space:normal}
+     .chapter-meta{min-width:0;white-space:normal;overflow-wrap:anywhere}
   }
 
   /* Compact icon rail: keeps the shell recognisable while handing the width
@@ -995,5 +999,5 @@
    .hud-activity span{display:grid;gap:2px;min-width:0}
   .hud-activity small{font-size:9px;letter-spacing:.08em;color:#c3a57e}
   .hud-activity strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:700px){.hud-activity{flex:1 1 100%;justify-content:space-between;flex-wrap:wrap}.stop-rest{flex:none}}
+  @media(max-width:700px){.hud-activity{flex:1 1 100%;max-width:100%;box-sizing:border-box;justify-content:space-between;flex-wrap:wrap}.stop-rest{flex:none;max-width:100%}}
 </style>
