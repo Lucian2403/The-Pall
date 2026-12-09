@@ -3,7 +3,7 @@
  * publishing a snapshot or committing the command receipt. */
 import type pg from 'pg';
 import {activityRunning,requiresActivityConfirmation,requiresActivityNotification,
-  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type ActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
+  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type RestActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
@@ -44,7 +44,7 @@ export async function runtimeConditionActive(db:pg.PoolClient,id:string):Promise
   return false;
 }
 
-function toRun(row:Row):ActivityRun{
+function toRun(row:Row):RestActivityRun{
   if(row.accounting_policy==='productive_work'||!row.ends_at)throw Error('invalid_rest_slot');
   const definition=activityDefinition(row.activity_key);
   return {id:row.run_id,key:row.activity_key,label:definition.label,location:definition.location,
@@ -53,7 +53,7 @@ function toRun(row:Row):ActivityRun{
 }
 
 export class ConditionActivityRuntime {
-  private run:ActivityRun|null=null;
+  private run:RestActivityRun|null=null;
   private revision=0;
   private flushed=false;
   private savedWork:PersistedWork|null=null;
