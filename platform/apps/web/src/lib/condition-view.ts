@@ -25,7 +25,7 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
  * stored sample and never project a legacy rest or beyond a known deadline. */
 export function projectCondition(sample:ConditionSample|undefined,clock:ActivityClockSample|undefined|null,monotonicNow:number):ConditionValues|undefined{
   if(!sample)return undefined;
-  if(!clock||sample.context==='legacyRest')return sample.values;
+  if(!clock||sample.context==='legacyRest'||sample.context==='productiveWork')return sample.values;
   const sampled=Date.parse(sample.sampledAt);
   const deadline=sample.deadline===null?Infinity:Date.parse(sample.deadline);
   const end=Math.min(activityNow(clock,monotonicNow),deadline);
