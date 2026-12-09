@@ -38,3 +38,8 @@ export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSna
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
+
+export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';
+export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';
+export {startWorkState,validateWorkState,nextWorkBoundary,advanceWork,transitionWork,projectWork} from './character/work-timeline.js';
+export type {ResolutionContext,WorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
