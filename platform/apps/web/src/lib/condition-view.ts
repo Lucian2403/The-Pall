@@ -11,6 +11,13 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
   if(!previous)return true;
   if(Date.parse(next.serverNow)<Date.parse(previous.serverNow))return false;
   if(previous.activityRevision!==undefined&&(next.activityRevision===undefined||next.activityRevision<previous.activityRevision))return false;
+  const oldRun=previous.activity,newRun=next.activity;
+  if(oldRun?.accountingPolicy==='productive_work'&&newRun?.accountingPolicy==='productive_work'&&oldRun.id===newRun.id){
+    try{
+      if(BigInt(newRun.work.revision)<BigInt(oldRun.work.revision)||
+        newRun.work.state.cursorMs<oldRun.work.state.cursorMs)return false;
+    }catch{return false;}
+  }
   const a=previous.conditionSample,b=next.conditionSample;
   if(!a)return true;
   if(!b)return false;
