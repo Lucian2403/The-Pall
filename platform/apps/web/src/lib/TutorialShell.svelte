@@ -5,6 +5,7 @@
   import {activityRunning,activityDeadline,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
+  import ActivityWorkControls from '$lib/ActivityWorkControls.svelte';
   import {activityClock,sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
   import {acceptsActivitySnapshot,projectCondition,conditionMeasurement,conditionSeverity} from '$lib/condition-view';
   import NotificationCenter from '$lib/NotificationCenter.svelte';
@@ -698,6 +699,7 @@
                    {#if activityRunning(currentActivity)}<small>Finish the current activity before changing resources.</small>{/if}
                    {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
                  </details>
+                 {#key character.id}<ActivityWorkControls characterId={character.id} activity={currentActivity} refresh={async()=>await (onActivityRefresh??fallbackRefresh)?.()??false}/>{/key}
                {/if}
             {/if}
           </div>
