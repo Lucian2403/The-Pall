@@ -5,9 +5,9 @@ import {applyProductiveWork,validateWorkCosts,validateWorkPlan,
   type WorkContext,type WorkCosts,type WorkPlan} from './productive-work.js';
 
 export type ResolutionContext=WorkContext|'passive';
-export type WorkPhase='working'|'break'|'awaiting_decision'|'resolving_incident'|'completed'|'abandoned';
+export type ProductiveWorkPhase='working'|'break'|'awaiting_decision'|'resolving_incident'|'completed'|'abandoned';
 export type WorkState=Readonly<{
-  phase:WorkPhase; progressMs:number; cursorMs:number; checkpointResolved:boolean;
+  phase:ProductiveWorkPhase; progressMs:number; cursorMs:number; checkpointResolved:boolean;
   resolution:Readonly<{endsAtMs:number;context:ResolutionContext}>|null;
   terminalAtMs:number|null;
 }>;
@@ -21,7 +21,7 @@ function integer(n:number){
   return n;
 }
 function add(a:number,b:number){return integer(a+b);}
-function terminal(phase:WorkPhase){return phase==='completed'||phase==='abandoned';}
+function terminal(phase:ProductiveWorkPhase){return phase==='completed'||phase==='abandoned';}
 
 export function startWorkState(plan:WorkPlan,nowMs:number):WorkState{
   validateWorkPlan(plan);integer(nowMs);
