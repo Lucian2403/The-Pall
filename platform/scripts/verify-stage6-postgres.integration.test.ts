@@ -260,6 +260,12 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
     VALUES($1,'starter-rented-room','job-board',NOW(),NOW()+INTERVAL '60 seconds')`,[travelling]);
   const beforeHome=(await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[fractional])).rows[0].state;
   const beforeTravel=(await dbClient.query('SELECT * FROM player_character_city_travel WHERE character_id=$1',[travelling])).rows[0];
+  // Force a non-millisecond-aligned deadline to reproduce the exact legacy
+  // completion constraint failure regardless of the runner clock.
+  await dbClient.query(`UPDATE player_character_activity SET
+    started_at=date_trunc('milliseconds',started_at)+INTERVAL '123 microseconds',
+    ends_at=date_trunc('milliseconds',ends_at)+INTERVAL '123 microseconds'
+    WHERE character_id=$1`,[running]);
   const beforeRunning=(await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0];
   await dbClient.query('SAVEPOINT before_invalid_pair');
   await assert.rejects(migrateCharacterCondition(dbClient,sql),/Invalid completed Home\/condition pairs/);
@@ -361,6 +367,7 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   const finishedRuntime=await ConditionActivityRuntime.open(dbClient,running,new Date(deadline+1000));
   const restored=await finishedRuntime.flush();
   assert.equal(restored.activity?.completedAt,beforeRunning.ends_at.toISOString());
+  assert.equal((await dbClient.query('SELECT completed_at=ends_at AS exact FROM player_character_activity WHERE character_id=$1',[running])).rows[0].exact,true,'Preserve exact PostgreSQL deadline, not its truncated JS Date');
   assert.deepEqual(restored.conditionSample?.values,{stamina:100,composure:100,fatigue:0,stress:0});
   const again=await ConditionActivityRuntime.open(dbClient,running,new Date(deadline+2000));
   await again.flush();
