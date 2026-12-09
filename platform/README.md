@@ -21,6 +21,10 @@ Do not expand the activity engine with speculative job features while stabilisin
 
 The earlier roadmap above is historical. The owner approved the architecture in principle after reviewing Coal Unloading, Steam Pump Maintenance and Checking Delivery Records. [J1.0 technical plan](docs/character-condition.md) and [canonical condition rules](../docs/01-player/character-condition-and-recovery.md) are approved. J1.1 persistence and migration is authorized as a separate reviewable PR; no production migration or J1.2 until review. J2 productive-work extension and J3–J7 employment implementation remain separately gated. Existing Job Board diversity and content requirements remain unresolved.
 
+## Current milestone — 2026-12-09
+
+J1 completed: PR #81 merged; PR #82 merged at 865dfe7 after owner manual acceptance and final Free Play, frontend and inventory verification. Workshop regression remains separately deferred. [J2.0 Productive Work Engine](docs/productive-work-engine.md) is the review candidate for the next increment. Productive work, resource scheduling and shared lifecycle implementation are gated on owner approval of P01–P11 and explicit J2.1 authorization. This update supersedes the historical milestone status above, not the canonical gameplay rules. No job runtime, generator, Job Board, economy or J3–J7 work is authorized.
+
 ## Simple sequence
 
 1. Install **Node.js 24 LTS** (official: https://nodejs.org/en/download) and have Docker Desktop running. Open a NEW terminal and check `node --version`, `npm --version`, `docker compose version`.
