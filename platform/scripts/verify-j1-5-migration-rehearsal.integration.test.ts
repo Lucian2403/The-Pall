@@ -10,6 +10,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {settleActivity} from '../apps/api/src/activity-engine.ts';
+import {migrateWorkPersistence} from '../apps/api/src/productive-work-migration.ts';
 import {CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -17,7 +18,7 @@ const container=process.env.J15_POSTGRES_CONTAINER;
 if(process.env.GITHUB_ACTIONS!=='true'||!connection||new URL(connection).pathname!=='/pall_stage6_test'||
   !container||!/^[a-f0-9]{64}$/.test(container))throw Error('J1.5 backup rehearsal requires the isolated GitHub Actions PostgreSQL service');
 const prefix='pall_j15_'+randomUUID().replaceAll('-','').slice(0,16);
-const sourceName=prefix+'_source',restoreName=prefix+'_restore';
+const sourceName=prefix+'_source',restoreName=prefix+'_restore',workRestoreName=prefix+'_workrestore';
 const root=resolve(import.meta.dirname,'../db/migrations');
 const sql=(name:string)=>readFileSync(resolve(root,name),'utf8');
 const legacy=sql('0029_character_condition.sql'),runtime=sql('0030_character_condition_runtime.sql');
@@ -48,13 +49,14 @@ const cutover=(pool:pg.Pool)=>transaction(pool,db=>migrateConditionRuntime(db,le
 
 test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover schema and records',async()=>{
  const created:string[]=[];
- let source:pg.Pool|undefined,restored:pg.Pool|undefined;
+ let source:pg.Pool|undefined,restored:pg.Pool|undefined,workRestored:pg.Pool|undefined;
  try{
-  for(const name of [sourceName,restoreName]){
+  for(const name of [sourceName,restoreName,workRestoreName]){
    docker(['createdb','-U','postgres',name]);created.push(name);
   }
   source=new pg.Pool({connectionString:connectionFor(sourceName)});
   restored=new pg.Pool({connectionString:connectionFor(restoreName)});
+  workRestored=new pg.Pool({connectionString:connectionFor(workRestoreName)});
   const complete=randomUUID(),other=randomUUID(),tutorial=randomUUID();
   const run=randomUUID();
   await transaction(source,async db=>{
@@ -107,8 +109,29 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
   });
   assert.equal((await restored.query('SELECT event_id FROM player_character_notifications WHERE character_id=$1',[complete])).rowCount,1);
   console.log('PASS: committed condition cutover, no-op retry, pg_dump/pg_restore into a separate database, legacy reconciliation after restore');
+  // J2.2 rehearsal: back up the activated J1 schema before installing dormant
+  // work storage; restore into a third disposable database, not the owner DB.
+  const j2Before=await snapshot(source);
+  const j2Dump=docker(['pg_dump','-U','postgres','--format=custom','--no-owner','--no-acl',sourceName]);
+  assert.ok(j2Dump.length>0);
+  const workSql=sql('0031_productive_work_persistence.sql');
+  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:true,workActivated:false});
+  const j2After=await snapshot(source);
+  for(const table of tables){
+    const expected=table==='player_character_activity'
+      ?(j2Before.rows[table] as Record<string,unknown>[]).map(row=>({...row,work_abandoned_at:null}))
+      :j2Before.rows[table];
+    assert.deepEqual(j2After.rows[table],expected,table);
+  }
+  assert.equal((await source.query('SELECT 1 FROM player_character_work_detail')).rowCount,0);
+  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:false,workActivated:false});
+  assert.deepEqual(await snapshot(source),j2After);
+  docker(['pg_restore','-U','postgres','--exit-on-error','--no-owner','--no-acl','-d',workRestoreName],j2Dump);
+  assert.deepEqual(await snapshot(workRestored),j2Before,'Restore pre-0031 schema and records exactly');
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_detail') AS name")).rows[0].name,null);
+  console.log('PASS: J2.2 dormant work storage preserves activated J1 data and physical backup/restore');
  }finally{
-  try{await source?.end();await restored?.end();}
+  try{await source?.end();await restored?.end();await workRestored?.end();}
   finally{for(const name of created.reverse())docker(['dropdb','-U','postgres',name]);}
  }
 });

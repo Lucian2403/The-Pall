@@ -55,6 +55,10 @@ export class ConditionActivityRuntime {
   static async open(db:pg.PoolClient,id:string,now:Date){
     const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now));
     const row=(await db.query<Row>(`SELECT ${columns} FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
+    // J2.2 installs storage only. Until J2.3 owns chronological accounting,
+    // even a terminal work row must never be interpreted as passive or rest.
+    if(row&&row.accounting_policy!=='legacy'&&row.accounting_policy!=='gradual_rest')
+      throw Error('productive_work_runtime_inactive');
     runtime.run=row?toRun(row):null;
     const home=(await db.query<{revision:string}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1 FOR UPDATE',[id])).rows[0];
     if(!home)throw Error('activity_home_not_ready');
