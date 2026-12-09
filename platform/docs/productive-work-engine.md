@@ -1,6 +1,6 @@
-# J2.0 — Productive Work Engine: technical review candidate
+# J2.0 — Productive Work Engine: approved technical specification
 
-**2026-12-09 — Owner authorized preparation of J2.0. J1 accepted and merged in PR #82 (main 865dfe75aafde958e7eb1e3426e53cc85f2eae81); manual acceptance, Free Play, frontend and inventory checks passed. Workshop remains separately deferred.** This document is a design proposal, not implementation authorization. The owner must approve the decision register before J2.1. Do not change the canonical gameplay rules by implication.
+**2026-12-09 — Owner authorized preparation of J2.0. J1 accepted and merged in PR #82 (main 865dfe75aafde958e7eb1e3426e53cc85f2eae81); manual acceptance, Free Play, frontend and inventory checks passed. Workshop remains separately deferred.** The owner explicitly approved all points P01–P11 on 2026-12-09. The technical decisions below are accepted; merge of this documentation and separate J2.1 implementation authorization remain the next gates. No runtime, migration or production activation is authorized by this design approval alone. Do not change the canonical gameplay rules by implication.
 
 ## 1. Authority and scope
 
@@ -48,7 +48,7 @@ Use J1's 1,260,000 units/point and quarter-unit harm representation, no floating
 
 Define cumulative planned debit F(p)=floor(C*p/D), with integer productive progress p in [0,D]. For work interval [p,q), debit F(q)-F(p); use bigint for intermediate products, convert bounded results only. At q=D debit equals C exactly. Breaks or prompts do not reset p or the rounding phase. Use the actual reserve before each interval (including recovery on breaks and incident costs); clamp at zero, discard unmet demand rather than create deferred debt. Never call applyImmediateCost for progressive work. No recovery for a reserve being exerted; recover eligible opposite pair over actual elapsed interval. Preserve exact quarter-unit harm remainders at all boundaries.
 
-### Proposed millisecond boundary convention — approval required
+### Approved millisecond boundary convention (P05)
 
 The J1 core uses integer milliseconds and whole reserve storage units. To avoid speculative rational storage fields, propose an explicit discrete convention: for each productive millisecond starting at integer progress i, classify the reserve at the beginning of that millisecond (above 20, (0,20], zero), accrue that band's J1 rate for one millisecond, then apply F(i+1)-F(i) reserve debit. For combined work use each reserve independently with both recovery pairs suspended. Zero-cost exertion still uses its declared context and applicable reserve band. No band harm while idle. At most one millisecond of boundary quantization at each threshold crossing; this is an explicit technical interpretation, not a claim of exact continuous real-time integration. It preserves arbitrary request splitting exactly within the integer clock model and keeps total debit exact. If owner requires sub-millisecond band crossing, redesign with rational remainder persistence before J2.1; do not silently discard it.
 
@@ -80,7 +80,7 @@ Use existing local loopback/nonproduction developer capability, authenticated ow
 
 | Increment | Deliverable / gate |
 | --- | --- |
-| J2.0 | Approve this decision register and merge documentation after review. |
+| J2.0 | P01–P11 approved; merge documentation after review. |
 | J2.1 | Pure productive timeline, progressive debit/continuous band accounting, snapshot math; no DB or public route. Unit reference oracle, split equivalence, caps, exact debit, modifiers, boundary and transition tests. |
 | J2.2 | Additive guarded persistence and single-slot dispatch; no playable activation. Verify legacy rest, schema constraints, owner locks, rewind/delete, migration rollback/backup. |
 | J2.3 | Locked transaction accounting and receipt-protected effects; real PostgreSQL tests for concurrent duplicate, stale/alternate request ID, rollback, both expenditure mechanisms rejected for same effect, passive remainder and no retroactive recovery. |
@@ -89,9 +89,9 @@ Use existing local loopback/nonproduction developer capability, authenticated ow
 
 Regression matrix: preserve all J1 recovery, rest, legacy microsecond deadline, character detail, HUD, city, inventory, rent, Journal, notification, tutorial combat/clinic/rewind, migration and scheduler suites. Add working/paused/resolving snapshots, next boundary refresh, stale/replay response ordering, 320px reflow and keyboard controls. Test absence of debug endpoints in production and non-loopback. Ensure source/restore verification runs in disposable CI databases; never run tests against owner's characters. Document unrelated Workshop failure independently.
 
-## 8. Decision register — all proposed, not approved by this document
+## 8. Decision register — P01–P11 approved by owner on 2026-12-09
 
-| ID | Recommendation for approval |
+| ID | Approved technical decision |
 | --- | --- |
 | P01 | Hold the same activity slot during every active work state; conservative existing physical restrictions; acceptance/preparation outside the slot. |
 | P02 | Explicit transitions in §3, no break/decision auto-resume, one synthetic checkpoint strictly before end and at or before 120s productive time; timed immediate resolution does not also accrue continuous harm; explicit abandon retains consumption, natural completion wins race. |
