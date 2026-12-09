@@ -32,3 +32,20 @@ export async function writeWorkReceipt(db:pg.PoolClient,id:string,requestId:stri
   await db.query(`INSERT INTO player_character_work_receipts(character_id,request_id,request_hash,response)
     VALUES($1,$2,$3,$4::jsonb)`,[id,requestId,hash,JSON.stringify(response)]);
 }
+
+/** A resolved checkpoint must have its immediate effect; an unresolved one
+ * must not. The checkpoint and its effect identity are committed together. */
+export async function validateCheckpointEffect(db:pg.PoolClient,id:string,runId:string,checkpointId:string|null,resolved:boolean){
+  if(checkpointId===null)return;
+  const row=await db.query(`SELECT 1 FROM player_character_work_effects
+    WHERE character_id=$1 AND run_id=$2 AND effect_id=$3 AND mode='immediate'`,[id,runId,checkpointId]);
+  if((row.rowCount===1)!==resolved)throw Error('work_checkpoint_effect_mismatch');
+}
+/** Optional schema during the coordinated rollout. Called under owner lock
+ * by Stage VIII rewind; receipts must never survive that progression reset. */
+export async function clearWorkAccounting(db:pg.PoolClient,id:string){
+  for(const table of ['player_character_work_receipts','player_character_work_effects']){
+    const exists=(await db.query('SELECT to_regclass($1) AS name',[table])).rows[0]?.name;
+    if(exists)await db.query('DELETE FROM '+table+' WHERE character_id=$1',[id]);
+  }
+}
