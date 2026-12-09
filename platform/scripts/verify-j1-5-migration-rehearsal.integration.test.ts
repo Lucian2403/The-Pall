@@ -10,7 +10,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {settleActivity} from '../apps/api/src/activity-engine.ts';
-import {migrateWorkPersistence} from '../apps/api/src/productive-work-migration.ts';
+import {migrateProductiveWork} from '../apps/api/src/productive-work-migration.ts';
 import {CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -114,8 +114,13 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
   const j2Before=await snapshot(source);
   const j2Dump=docker(['pg_dump','-U','postgres','--format=custom','--no-owner','--no-acl',sourceName]);
   assert.ok(j2Dump.length>0);
-  const workSql=sql('0031_productive_work_persistence.sql');
-  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:true,workActivated:false});
+  const workSql=sql('0031_productive_work_persistence.sql'),accountingSql=sql('0032_productive_work_accounting.sql');
+  const installWork=()=>transaction(source!,db=>migrateProductiveWork(db,workSql,accountingSql));
+  await assert.rejects(transaction(source,async db=>{
+    await migrateProductiveWork(db,workSql,accountingSql);throw Error('combined_work_migration_rollback');
+  }),/combined_work_migration_rollback/);
+  assert.deepEqual(await snapshot(source),j2Before);
+  assert.deepEqual(await installWork(),{persistence:{installed:true,workActivated:false},accounting:{installed:true,workActivated:false}});
   const j2After=await snapshot(source);
   for(const table of tables){
     const expected=table==='player_character_activity'
@@ -124,12 +129,16 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
     assert.deepEqual(j2After.rows[table],expected,table);
   }
   assert.equal((await source.query('SELECT 1 FROM player_character_work_detail')).rowCount,0);
-  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:false,workActivated:false});
+  for(const table of ['player_character_work_receipts','player_character_work_effects'])
+    assert.equal((await source.query('SELECT 1 FROM '+table)).rowCount,0);
+  assert.deepEqual(await installWork(),{persistence:{installed:false,workActivated:false},accounting:{installed:false,workActivated:false}});
   assert.deepEqual(await snapshot(source),j2After);
   docker(['pg_restore','-U','postgres','--exit-on-error','--no-owner','--no-acl','-d',workRestoreName],j2Dump);
   assert.deepEqual(await snapshot(workRestored),j2Before,'Restore pre-0031 schema and records exactly');
   assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_detail') AS name")).rows[0].name,null);
-  console.log('PASS: J2.2 dormant work storage preserves activated J1 data and physical backup/restore');
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_receipts') AS name")).rows[0].name,null);
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_effects') AS name")).rows[0].name,null);
+  console.log('PASS: J2.5 atomic work persistence/accounting preserves activated J1 data and physical backup/restore');
  }finally{
   try{await source?.end();await restored?.end();await workRestored?.end();}
   finally{for(const name of created.reverse())docker(['dropdb','-U','postgres',name]);}
