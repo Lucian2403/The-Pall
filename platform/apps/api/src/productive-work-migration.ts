@@ -46,7 +46,7 @@ export async function migrateWorkAccounting(db:pg.PoolClient,schema:string){
     WHERE c.tutorial_stage=8 AND c.tutorial_status='COMPLETED'
       AND (k.character_id IS NULL OR NOT k.runtime_active)`);
   if(inactive.rowCount)throw Error('condition_runtime_inconsistent');
-  const existing=(await db.query(`SELECT to_regclass('player_character_work_receipts') IS NOT NULL AS receipts,
+  const existing=(await db.query(`SELECT to_regclass('player_character_productive_work_receipts') IS NOT NULL AS receipts,
     to_regclass('player_character_work_effects') IS NOT NULL AS effects`)).rows[0];
   if(existing.receipts!==existing.effects)throw Error('work_accounting_schema_incomplete');
   if(!existing.receipts){
@@ -62,7 +62,7 @@ export async function migrateWorkAccounting(db:pg.PoolClient,schema:string){
 export async function migrateProductiveWork(db:pg.PoolClient,persistenceSchema:string,accountingSchema:string){
   await db.query('LOCK TABLE player_characters IN SHARE ROW EXCLUSIVE MODE');
   const existing=(await db.query(`SELECT to_regclass('player_character_work_detail') IS NOT NULL AS detail,
-    to_regclass('player_character_work_receipts') IS NOT NULL AS receipts,
+    to_regclass('player_character_productive_work_receipts') IS NOT NULL AS receipts,
     to_regclass('player_character_work_effects') IS NOT NULL AS effects`)).rows[0];
   if(existing.receipts!==existing.effects||existing.receipts&&!existing.detail)
     throw Error('work_accounting_schema_incomplete');
