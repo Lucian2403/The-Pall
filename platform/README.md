@@ -25,6 +25,10 @@ The earlier roadmap above is historical. The owner approved the architecture in 
 
 J1 completed: PR #81 merged; PR #82 merged at 865dfe7 after owner manual acceptance and final Free Play, frontend and inventory verification. Workshop regression remains separately deferred. [J2.0 Productive Work Engine](docs/productive-work-engine.md) records the owner-approved P01–P11 technical decisions (2026-12-09). The owner authorized J2.1 pure calculations and tests on PR #83; verification and merge are pending. Live persistence and resource scheduling (J2.2 onward) remain separately gated. This update supersedes the historical milestone status above, not the canonical gameplay rules. No job runtime, generator, Job Board, economy or J3–J7 work is authorized.
 
+## Current milestone — J3
+
+J2 completed: PR #87 merged at `1ab4188` after corrected receipt namespace, five relevant CI checks passed and owner local migration/manual acceptance. Earlier Bed Rest offer error was not reproduced; Workshop UI remains deferred. Owner authorized J3. [J3.0 job generation and contract design](docs/job-generation-contracts.md) proposes the unresolved G01–G11 decisions, with six personal contract slots, diversity constraints, immutable terms, acceptance/cancellation and guarded persistence. The Job Board remains a non-playable preview; three reference families alone cannot satisfy the approved diversity minimum, and further content/workplace/economic terms remain open. Review J3.0 before implementation. No live employment, wage/XP grants or new gameplay rules authorized by this roadmap update.
+
 ## Simple sequence
 
 1. Install **Node.js 24 LTS** (official: https://nodejs.org/en/download) and have Docker Desktop running. Open a NEW terminal and check `node --version`, `npm --version`, `docker compose version`.
