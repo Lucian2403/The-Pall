@@ -1,4 +1,4 @@
-/** Internal J2.3 command boundary. Not registered as an HTTP route.
+/** Internal J2.3 command boundary. Only the local developer adapter may expose these commands.
  * Caller owns an open transaction and MUST roll back on any thrown error.
  * Account authorization precedes receipt lookup; one owner lock and one DB
  * clock sample cover all state, condition, effect and receipt writes. */
@@ -10,7 +10,7 @@ import {serverTime} from './activity-engine.js';
 import {requireWorkAccounting,readWorkReceipt,writeWorkReceipt} from './productive-work-receipts.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type Fixture='physical'|'mental'|'combined';
+export type Fixture='physical'|'mental'|'combined';
 export type WorkCommand=
   | {kind:'start';requestId:string;fixture:Fixture;offeredDurationMs:number;confirmed:boolean}
   | {kind:'resolve';requestId:string;runId:string;expectedRevision:string;checkpointId:string}
@@ -96,4 +96,18 @@ export async function reconcileWorkAccounting(db:pg.PoolClient,id:string,account
   await lockOwner(db,id,account);
   const runtime=await ConditionActivityRuntime.open(db,id,testNow??await serverTime(db),true);
   return runtime.flushProductiveWork();
+}
+
+/** Quotes are server-owned previews, not permission to start. Same owner lock
+ * and database sample as shared activity reads; never spend for a preview. */
+export async function quoteWorkFixtures(db:pg.PoolClient,id:string,account:string){
+  await lockOwner(db,id,account);
+  const runtime=await ConditionActivityRuntime.open(db,id,await serverTime(db),true);
+  const travel=await db.query('SELECT 1 FROM player_character_city_travel WHERE character_id=$1 AND destination_id IS NOT NULL',[id]);
+  const offers=travel.rowCount?[]:(['physical','mental','combined'] as const).flatMap(fixture=>{
+    const plan=runtime.quoteProductiveWork(fixturePlan(fixture));
+    return plan?[{fixture,durationMs:plan.durationMs,costs:plan.costs,checkpointMs:plan.checkpointMs}]:[];
+  });
+  await runtime.flush();
+  return {offers};
 }
