@@ -561,7 +561,8 @@ export const REFERENCE_JOBS=deepFreeze({
         "riskyFailure": {
           "description": "Pump damage; major contractual violation",
           "correctionRequired": false,
-          "irreversibleLossPercentagePoints": 100
+          "irreversibleLossPercentagePoints": 100,
+          "lossCondition": "pump-non-operational"
         }
       }
     ],
