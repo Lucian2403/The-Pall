@@ -23,7 +23,7 @@ The earlier roadmap above is historical. The owner approved the architecture in 
 
 ## Current milestone — 2026-12-09
 
-J1 completed: PR #81 merged; PR #82 merged at 865dfe7 after owner manual acceptance and final Free Play, frontend and inventory verification. Workshop regression remains separately deferred. [J2.0 Productive Work Engine](docs/productive-work-engine.md) is the review candidate for the next increment. Productive work, resource scheduling and shared lifecycle implementation are gated on owner approval of P01–P11 and explicit J2.1 authorization. This update supersedes the historical milestone status above, not the canonical gameplay rules. No job runtime, generator, Job Board, economy or J3–J7 work is authorized.
+J1 completed: PR #81 merged; PR #82 merged at 865dfe7 after owner manual acceptance and final Free Play, frontend and inventory verification. Workshop regression remains separately deferred. [J2.0 Productive Work Engine](docs/productive-work-engine.md) records the owner-approved P01–P11 technical decisions (2026-12-09). Productive work, resource scheduling and shared lifecycle implementation remain gated on documentation merge and explicit J2.1 authorization. This update supersedes the historical milestone status above, not the canonical gameplay rules. No job runtime, generator, Job Board, economy or J3–J7 work is authorized.
 
 ## Simple sequence
 
