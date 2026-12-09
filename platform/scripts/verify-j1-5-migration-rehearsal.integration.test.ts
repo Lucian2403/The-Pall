@@ -129,14 +129,14 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
     assert.deepEqual(j2After.rows[table],expected,table);
   }
   assert.equal((await source.query('SELECT 1 FROM player_character_work_detail')).rowCount,0);
-  for(const table of ['player_character_work_receipts','player_character_work_effects'])
+  for(const table of ['player_character_productive_work_receipts','player_character_work_effects'])
     assert.equal((await source.query('SELECT 1 FROM '+table)).rowCount,0);
   assert.deepEqual(await installWork(),{persistence:{installed:false,workActivated:false},accounting:{installed:false,workActivated:false}});
   assert.deepEqual(await snapshot(source),j2After);
   docker(['pg_restore','-U','postgres','--exit-on-error','--no-owner','--no-acl','-d',workRestoreName],j2Dump);
   assert.deepEqual(await snapshot(workRestored),j2Before,'Restore pre-0031 schema and records exactly');
   assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_detail') AS name")).rows[0].name,null);
-  assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_receipts') AS name")).rows[0].name,null);
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_productive_work_receipts') AS name")).rows[0].name,null);
   assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_effects') AS name")).rows[0].name,null);
   console.log('PASS: J2.5 atomic work persistence/accounting preserves activated J1 data and physical backup/restore');
  }finally{
