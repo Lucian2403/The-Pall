@@ -3,7 +3,7 @@
  * publishing a snapshot or committing the command receipt. */
 import type pg from 'pg';
 import {activityRunning,requiresActivityConfirmation,requiresActivityNotification,
-  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,type WorkPlan,type WorkState,type WorkAction,type ActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
+  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type ActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
@@ -63,15 +63,9 @@ export class ConditionActivityRuntime {
     const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now),internalWork);
     const row=(await db.query<Row>(`SELECT ${columns} FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
     if(row&&row.accounting_policy!=='legacy'&&row.accounting_policy!=='gradual_rest'){
-      // No HTTP route opts in to active productive work until J2.5.
-      // A committed terminal work slot can safely release back to rest.
+      // Active work is now reconciled by every shared read/mutation guard.
+      // Only the internal command boundary may start or change work.
       if(row.accounting_policy!=='productive_work')throw Error('productive_work_runtime_inactive');
-      if(!internalWork){
-        const terminal=await db.query(`SELECT 1 FROM player_character_activity
-          WHERE character_id=$1 AND (completed_at IS NOT NULL OR
-            (to_jsonb(player_character_activity)->>'work_abandoned_at') IS NOT NULL)`,[id]);
-        if(!terminal.rowCount)throw Error('productive_work_runtime_inactive');
-      }
       await requireWorkAccounting(db);
       const work=await loadPersistedWork(db,id);
       if(!work)throw Error('work_slot_missing_detail');
@@ -92,9 +86,25 @@ export class ConditionActivityRuntime {
     }else await runtime.reconcile();
     return runtime;
   }
+  private get workRun():WorkActivityRun|null{
+    const saved=this.savedWork,state=this.workState;
+    if(!saved||!state)return null;
+    const boundary=nextWorkBoundary(saved.plan,state);
+    const forecast=state.phase==='working'?state.cursorMs+saved.plan.durationMs-state.progressMs:
+      state.phase==='resolving_incident'?state.resolution!.endsAtMs:null;
+    const changed=saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved||
+      JSON.stringify(saved.state.resolution)!==JSON.stringify(state.resolution);
+    return {id:saved.runId,key:'work.fixture',label:'Synthetic work',accountingPolicy:'productive_work',
+      blockedActions:PHYSICAL_ACTIONS,startedAt:iso(saved.startedAtMs),endsAt:forecast===null?null:iso(forecast),
+      completedAt:state.phase==='completed'?iso(state.terminalAtMs!):null,
+      abandonedAt:state.phase==='abandoned'?iso(state.terminalAtMs!):null,
+      work:{plan:saved.plan,state,revision:(BigInt(saved.revision)+(changed?1n:0n)).toString(),
+        checkpointId:saved.checkpointId,nextBoundaryAt:boundary===null?null:iso(boundary),
+        permittedActions:permittedWorkActions(state.phase)}};
+  }
   get snapshot():ActivitySnapshot{
-    if(this.workState&&!workTerminal(this.workState))throw Error('productive_work_presentation_inactive');
-    return {activity:this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision,restOffer:this.offer};}
+    return {activity:this.workRun??this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision,restOffer:this.offer};
+  }
   get offer():ActivityOffer|null{
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))return null;
     const durationMs=this.condition.restDurationMs;
@@ -151,9 +161,13 @@ export class ConditionActivityRuntime {
     if(!this.validateStart(confirmation))return;
     await activityDefinition('home.rest').prepare(this.db,this.id);
     if(this.savedWork){
-      if(!workTerminal(this.savedWork.state))throw new RestConflict('activity_in_progress');
+      const saved=this.savedWork,state=this.workState!;
+      if(!workTerminal(state))throw new RestConflict('activity_in_progress');
+      // If natural completion was just reconciled, its notification and
+      // condition gains are committed with the replacement in this transaction.
+      if(!workTerminal(saved.state))await this.notifyWorkCompletion(saved,state);
       const removed=await this.db.query(`DELETE FROM player_character_activity WHERE character_id=$1 AND run_id=$2
-        AND accounting_policy='productive_work' AND (completed_at IS NOT NULL OR work_abandoned_at IS NOT NULL)`,[this.id,this.savedWork.runId]);
+        AND accounting_policy='productive_work'`,[this.id,saved.runId]);
       if(removed.rowCount!==1)throw Error('work_revision_conflict');
       this.savedWork=null;this.workState=null;
     }
@@ -209,11 +223,15 @@ export class ConditionActivityRuntime {
     if(!saved||!next)throw Error('work_not_found');
     if(workTerminal(saved.state))return saved;
     const updated=await savePersistedWork(this.db,this.id,saved,next);
+    await this.notifyWorkCompletion(saved,next);
+    this.savedWork=updated;
+    return updated;
+  }
+  private async notifyWorkCompletion(saved:PersistedWork,next:WorkState){
     if(next.phase==='completed'&&requiresActivityNotification(saved.plan.durationMs/1000)){
       await addNotification(this.db,this.id,{id:'activity.completed:'+saved.runId,kind:'activity.completed',
         title:'Synthetic work complete',message:'The developer workload has finished.'},at(next.terminalAtMs!));
     }
-    return updated;
   }
   async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
@@ -241,6 +259,21 @@ export class ConditionActivityRuntime {
     this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
     return this.flushProductiveWork();
   }
+  async controlProductiveWork(runId:string,revision:string,action:Exclude<WorkAction,{kind:'resolve'}>){
+    if(!this.internalWork)throw Error('productive_work_runtime_inactive');
+    if(this.flushed)throw Error('activity_runtime_flushed');
+    const saved=this.savedWork,state=this.workState;
+    if(!saved||!state||saved.runId!==runId||saved.revision!==revision||workTerminal(saved.state))
+      throw Error('stale_work_run');
+    // Natural completion wins; a confirmed abandon never converts a completed
+    // run to abandoned. No new command may act on an unobserved boundary.
+    if(action.kind==='abandon'&&action.confirmed===true&&state.phase==='completed')
+      return this.flushProductiveWork();
+    if(saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved)
+      throw Error('stale_work_run');
+    this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
+    return this.flushProductiveWork();
+  }
   async flushProductiveWork(){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
@@ -251,18 +284,22 @@ export class ConditionActivityRuntime {
     return {work,condition};
   }
   async flush():Promise<ActivitySnapshot>{
-    if(this.savedWork&&!workTerminal(this.savedWork.state))throw Error('productive_work_presentation_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     this.flushed=true;
     const record=await this.condition.flush();
+    if(this.savedWork&&!workTerminal(this.savedWork.state))await this.saveProductiveState();
     this.revision=homeRevision((await this.db.query<{revision:string}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1',[this.id])).rows[0].revision);
     const s=record.condition;
     const running=activityRunning(this.run);
+    const work=this.workRun;
+    const context=work?.work.state.phase==='working'?'productiveWork':
+      work?.work.state.phase==='resolving_incident'?work.work.state.resolution!.context:
+      running?(this.run!.accountingPolicy==='legacy'?'legacyRest':'bedRest'):'passive';
     return {...this.snapshot,conditionSample:{
       values:{stamina:s.stamina/U,composure:s.composure/U,fatigue:(s.fatigue+s.fatigueRemainder/4)/U,stress:(s.stress+s.stressRemainder/4)/U},
       revision:record.revision,reconciledAt:iso(record.cursorMs),sampledAt:iso(this.condition.nowMs),
-      context:running?(this.run!.accountingPolicy==='legacy'?'legacyRest':'bedRest'):'passive',
-      deadline:running?this.run!.endsAt:null
+      context,
+      deadline:work?work.work.nextBoundaryAt:running?this.run!.endsAt:null
     }};
   }
 }
