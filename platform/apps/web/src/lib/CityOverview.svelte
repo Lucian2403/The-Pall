@@ -5,7 +5,7 @@
     import JobBoard from "./JobBoard.svelte";
     import {
         cityWalkingSeconds,
-        activityRunning,activityBlocks,
+        activityRunning,activityDeadline,activityBlocks,
         type CityOverviewSnapshot,
         type CityPointOfInterest,
     } from "@the-pall/game-core";
@@ -115,7 +115,7 @@
         const clock=unchanged?activityTimeSample!:sampleActivityClock(snapshot.serverNow,clockAt);
         activityTimeSample=clock;
         time = clockBase+Math.max(0,performance.now()-clockAt);
-        const deadline=snapshot.journey?.arrivesAt??(activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null);
+        const deadline=snapshot.journey?.arrivesAt??activityDeadline(snapshot.activity);
         activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt);
         city = snapshot;
         onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer});
