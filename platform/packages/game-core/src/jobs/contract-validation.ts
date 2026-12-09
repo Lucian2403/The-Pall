@@ -1,16 +1,15 @@
 /** Pure validation of explicitly authored candidates. No enumeration, RNG or persistence. */
 import {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,contractWage,objectiveTerms,deepFreeze,record,exactKeys,
- type CandidateInput,type ContractIdentity,type ContractSource,type Definition,type EquipmentId,
- type ImmutableContract,type JobFamily,type KnownFacts,type Notice,type NoticeId,type ConditionId} from './definitions.js';
+ type CandidateInput,type ContractIdentity,type ContractSource,type Definition,
+ type ImmutableContract,type JobFamily,type KnownFacts,type Notice,type ConditionId} from './definitions.js';
 import {REFERENCE_JOBS} from './reference-catalogue.js';
 
 const fail=(code:string):never=>{throw Error(code);};
-const owns=(value:object,key:unknown):key is string=>typeof key==='string'&&Object.hasOwn(value,key);
 const member=<T extends string>(values:readonly T[],value:unknown):value is T=>
  typeof value==='string'&&(values as readonly string[]).includes(value);
 function equalData(a:unknown,b:unknown):boolean {
  if(a===b)return true;
- if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((x,i)=>equalData(x,b[i]));
+ if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&b.every((x,i)=>Object.hasOwn(a,i)&&equalData(a[i],x));
  if(record(a)&&record(b))return Object.keys(a).length===Object.keys(b).length&&
   Object.keys(a).every(k=>Object.hasOwn(b,k)&&equalData(a[k],b[k]));
  return false;
@@ -50,7 +49,7 @@ function readCircumstances(value:unknown):Circumstances {
  const def:Definition=REFERENCE_JOBS[value.family];
  if(!member(def.conditions,value.condition))return fail('incompatible_job_condition');
  const options=value.availableEquipment;
- if(!Array.isArray(options)||options.length===0||options.some(x=>!member(def.equipment.map(e=>e.id),x))||
+ if(!Array.isArray(options)||options.length===0||Array.from(options).some(x=>!member(def.equipment.map(e=>e.id),x))||
     new Set(options).size!==options.length)return fail('invalid_job_equipment');
  const availableEquipment=def.equipment.filter(e=>options.includes(e.id)).map(e=>e.id);
  return {family:value.family,workload:value.workload,demand:value.demand,condition:value.condition,
