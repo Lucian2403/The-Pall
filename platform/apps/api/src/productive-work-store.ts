@@ -127,13 +127,13 @@ export async function savePersistedWork(db:pg.PoolClient,id:string,current:Persi
   if(terminal(old)||next.cursorMs<old.cursorMs||next.progressMs<old.progressMs||
     next.progressMs-old.progressMs>next.cursorMs-old.cursorMs||
     (old.checkpointResolved&&!next.checkpointResolved))throw Error('invalid_work_transition');
+  const condition=(await db.query<{runtime_active:boolean;reconciled_at:Date}>(`SELECT runtime_active,reconciled_at
+    FROM player_character_condition WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
+  if(!condition?.runtime_active||condition.reconciled_at.getTime()!==next.cursorMs)throw Error('work_condition_not_reconciled');
   const persisted=await loadPersistedWork(db,id);
   if(!persisted||persisted.runId!==current.runId||persisted.revision!==current.revision||
     persisted.state.cursorMs!==old.cursorMs||JSON.stringify(persisted)!==JSON.stringify(current))
     throw Error('work_revision_conflict');
-  const condition=(await db.query<{runtime_active:boolean;reconciled_at:Date}>(`SELECT runtime_active,reconciled_at
-    FROM player_character_condition WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
-  if(!condition?.runtime_active||condition.reconciled_at.getTime()!==next.cursorMs)throw Error('work_condition_not_reconciled');
   if(JSON.stringify(old)===JSON.stringify(next))return current;
   const boundary=old.phase!==next.phase||old.checkpointResolved!==next.checkpointResolved||
     JSON.stringify(old.resolution)!==JSON.stringify(next.resolution);
