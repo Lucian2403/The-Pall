@@ -13,6 +13,7 @@ type Row = {
 };
 
 function toRun(row: Row): ActivityRun {
+  if(row.activity_key==='work.fixture')throw Error('productive_work_runtime_inactive');
   const definition=activityDefinition(row.activity_key);
   return {
     id: row.run_id, key: row.activity_key, label: definition.label,location:definition.location,blockedActions:definition.blockedActions,
