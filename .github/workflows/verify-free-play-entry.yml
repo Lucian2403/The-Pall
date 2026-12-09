@@ -17,6 +17,9 @@ on:
       - 'platform/db/migrations/0028_character_notifications.sql'
       - 'platform/db/migrations/0029_character_condition.sql'
       - 'platform/db/migrations/0030_character_condition_runtime.sql'
+      - 'platform/db/migrations/0031_productive_work_persistence.sql'
+      - 'platform/apps/api/src/productive-work-*.ts'
+      - 'platform/scripts/verify-j2-2-work-persistence.integration.test.ts'
       - 'platform/scripts/verify-j1-3-condition-service.integration.test.ts'
       - 'platform/scripts/verify-j1-5-migration-rehearsal.integration.test.ts'
       - 'platform/scripts/verify-j1-5-activity-sync.test.ts'
@@ -123,7 +126,11 @@ jobs:
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
         run: node --import tsx --test scripts/verify-j1-3-condition-service.integration.test.ts
-      - name: J1.5 committed cutover and PostgreSQL backup restore
+      - name: J2.2 dormant work persistence and single-slot constraints
+        env:
+          STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+        run: node --import tsx --test scripts/verify-j2-2-work-persistence.integration.test.ts
+      - name: J1.5 and J2.2 committed cutover and PostgreSQL backup restore
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           J15_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
