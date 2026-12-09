@@ -49,7 +49,7 @@
     activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
-  const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock));
+  const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock,home?.activity));
   const restStopped=$derived(!!home?.activity?.stoppedAt);
   function accepted(saved:Home){
     return !saved.serverNow||acceptsActivitySnapshot(statusSnapshot,{activity:saved.activity??null,serverNow:saved.serverNow,activityRevision:saved.activityRevision,conditionSample:saved.conditionSample});
