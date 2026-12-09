@@ -11,9 +11,10 @@ import {requireWorkAccounting,requireContinuousEffect,registerWorkEffect} from '
 import {ConditionSession} from './character-condition-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
-type Policy='legacy'|'gradual_rest';
+type RestPolicy='legacy'|'gradual_rest';
+type Policy=RestPolicy|'productive_work';
 const workTerminal=(s:WorkState)=>s.phase==='completed'||s.phase==='abandoned';
-type Row={run_id:string;activity_key:string;started_at:Date;ends_at:Date;completed_at:Date|null;stopped_at:Date|null;accounting_policy:Policy};
+type Row={run_id:string;activity_key:string;started_at:Date;ends_at:Date|null;completed_at:Date|null;stopped_at:Date|null;accounting_policy:Policy};
 const columns='run_id,activity_key,started_at,ends_at,completed_at,stopped_at,accounting_policy';
 const at=(ms:number)=>new Date(ms);
 const iso=(ms:number)=>at(ms).toISOString();
@@ -44,6 +45,7 @@ export async function runtimeConditionActive(db:pg.PoolClient,id:string):Promise
 }
 
 function toRun(row:Row):ActivityRun{
+  if(row.accounting_policy==='productive_work'||!row.ends_at)throw Error('invalid_rest_slot');
   const definition=activityDefinition(row.activity_key);
   return {id:row.run_id,key:row.activity_key,label:definition.label,location:definition.location,
     blockedActions:definition.blockedActions,startedAt:row.started_at.toISOString(),endsAt:row.ends_at.toISOString(),
@@ -56,9 +58,9 @@ export class ConditionActivityRuntime {
   private flushed=false;
   private savedWork:PersistedWork|null=null;
   private workState:WorkState|null=null;
-  private constructor(private db:pg.PoolClient,private id:string,private condition:ConditionSession){}
+  private constructor(private db:pg.PoolClient,private id:string,private condition:ConditionSession,private internalWork:boolean){}
   static async open(db:pg.PoolClient,id:string,now:Date,internalWork=false){
-    const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now));
+    const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now),internalWork);
     const row=(await db.query<Row>(`SELECT ${columns} FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
     if(row&&row.accounting_policy!=='legacy'&&row.accounting_policy!=='gradual_rest'){
       // No HTTP route opts in to active productive work until J2.5.
@@ -213,6 +215,7 @@ export class ConditionActivityRuntime {
     return updated;
   }
   async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean){
+    if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw Error('activity_in_progress');
     const plan=commitWorkPlan(base,this.condition.condition);
@@ -227,6 +230,7 @@ export class ConditionActivityRuntime {
     return {work,condition};
   }
   async resolveProductiveWork(runId:string,revision:string,checkpointId:string,action:Extract<WorkAction,{kind:'resolve'}>){
+    if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     const saved=this.savedWork,state=this.workState;
     if(!saved||!state||saved.runId!==runId||saved.revision!==revision||
@@ -237,6 +241,7 @@ export class ConditionActivityRuntime {
     return this.flushProductiveWork();
   }
   async flushProductiveWork(){
+    if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     if(!this.savedWork)throw Error('work_not_found');
     this.flushed=true;
