@@ -5,6 +5,7 @@
   import {activityRunning,activityDeadline,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
+  import ActivityWorkControls from '$lib/ActivityWorkControls.svelte';
   import {activityClock,sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
   import {acceptsActivitySnapshot,projectCondition,conditionMeasurement,conditionSeverity} from '$lib/condition-view';
   import NotificationCenter from '$lib/NotificationCenter.svelte';
@@ -146,7 +147,7 @@
     untrack(()=>{void sync.refresh();});
     return ()=>{disposed=true;fallbackRefresh=undefined;sync.dispose();};
   });
-  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock):undefined);
+  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock,currentActivity):undefined);
   const stoppableRest=$derived(currentActivity?.key==='home.rest'&&currentActivity.accountingPolicy==='gradual_rest'&&activityRunning(currentActivity)&&currentStatus?.activityRevision!==undefined);
   $effect(()=>{const id=character.id;untrack(()=>{if(stopAttempt?.characterId!==id){stopAttempt=null;stopMessage='';stopPending=false;}});});
   async function stopRest(){
@@ -698,6 +699,7 @@
                    {#if activityRunning(currentActivity)}<small>Finish the current activity before changing resources.</small>{/if}
                    {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
                  </details>
+                 {#key character.id}<ActivityWorkControls characterId={character.id} activity={currentActivity} refresh={async()=>await (onActivityRefresh??fallbackRefresh)?.()??false}/>{/key}
                {/if}
             {/if}
           </div>

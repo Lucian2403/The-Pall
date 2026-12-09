@@ -1,4 +1,4 @@
-import {CONDITION_UNITS_PER_POINT as U,recoverCondition,type Condition,type ActivitySnapshot,type ActivityStatusSnapshot} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT as U,recoverCondition,projectWork,type ActivityRun,type Condition,type ActivitySnapshot,type ActivityStatusSnapshot} from '@the-pall/game-core';
 import {activityNow,type ActivityClockSample} from './activity-clock';
 export type ConditionSample=NonNullable<ActivitySnapshot['conditionSample']>;
 export type ConditionValues=ConditionSample['values'];
@@ -30,9 +30,9 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
 /** Display only. The sample values include the exact quarter-unit fractions.
  * The current activity clock is the sole elapsed-time source. Never mutate a
  * stored sample and never project a legacy rest or beyond a known deadline. */
-export function projectCondition(sample:ConditionSample|undefined,clock:ActivityClockSample|undefined|null,monotonicNow:number):ConditionValues|undefined{
+export function projectCondition(sample:ConditionSample|undefined,clock:ActivityClockSample|undefined|null,monotonicNow:number,activity?:ActivityRun|null):ConditionValues|undefined{
   if(!sample)return undefined;
-  if(!clock||sample.context==='legacyRest'||sample.context==='productiveWork')return sample.values;
+  if(!clock||sample.context==='legacyRest')return sample.values;
   const sampled=Date.parse(sample.sampledAt);
   const deadline=sample.deadline===null?Infinity:Date.parse(sample.deadline);
   const end=Math.min(activityNow(clock,monotonicNow),deadline);
@@ -43,7 +43,14 @@ export function projectCondition(sample:ConditionSample|undefined,clock:Activity
   const f=q(sample.values.fatigue),s=q(sample.values.stress);
   const condition:Condition={stamina:Math.round(sample.values.stamina*U),composure:Math.round(sample.values.composure*U),
     fatigue:Math.floor(f/4),stress:Math.floor(s/4),fatigueRemainder:f%4,stressRemainder:s%4};
-  const projected=recoverCondition(condition,elapsed,sample.context);
+  let projected:Condition;
+  if(sample.context==='productiveWork'){
+    // Missing or mismatched work state must freeze, never infer recovery.
+    if(activity?.accountingPolicy!=='productive_work'||activity.work.state.phase!=='working'||
+      activity.work.state.cursorMs!==sampled||activity.work.nextBoundaryAt!==sample.deadline)return sample.values;
+    try{projected=projectWork(activity.work.plan,activity.work.state,condition,Math.floor(end)).condition;}
+    catch{return sample.values;}
+  }else projected=recoverCondition(condition,elapsed,sample.context);
   return {stamina:projected.stamina/U,composure:projected.composure/U,
     fatigue:(projected.fatigue+projected.fatigueRemainder/4)/U,stress:(projected.stress+projected.stressRemainder/4)/U};
 }

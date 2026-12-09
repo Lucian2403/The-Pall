@@ -109,8 +109,42 @@ try{
     let runtime=j14?JSON.parse(sessionStorage.getItem(fixtureKey)||'null'):null;
     if(j14&&!runtime)runtime={values:{stamina:40,composure:50,fatigue:20,stress:10},at:Date.now(),revision:3,sampleRevision:1,activity:null};
     const saveRuntime=()=>sessionStorage.setItem(fixtureKey,JSON.stringify(runtime));
-    const running=()=>runtime.activity&&!runtime.activity.completedAt&&!runtime.activity.stoppedAt;
+    const running=()=>runtime.activity&&!runtime.activity.completedAt&&!runtime.activity.stoppedAt&&!runtime.activity.abandonedAt;
+    // J2.5 browser fixture tests the rendered controls and refresh behavior;
+    // the real PostgreSQL suite, not this mock, proves exact accounting.
+    const workStamp=ms=>new Date(ms).toISOString();
+    function workSnapshot(now){
+      const run=runtime.activity,w=run.work,s=w.state,p=w.plan;
+      const elapsed=Math.max(0,now-s.cursorMs);
+      if(s.phase==='working'){
+        const target=s.checkpointResolved?p.durationMs:p.checkpointMs;
+        const delta=Math.min(elapsed,target-s.progressMs);
+        for(const k of ['stamina','composure'])runtime.values[k]=Math.max(0,runtime.values[k]-p.costs[k]/1260000*delta/p.durationMs);
+        s.progressMs+=delta;
+        if(s.progressMs===target){
+          s.phase=target===p.durationMs?'completed':'awaiting_decision';w.revision=String(Number(w.revision)+1);
+          if(s.phase==='completed'){s.terminalAtMs=s.cursorMs+delta;run.completedAt=workStamp(s.terminalAtMs);}
+        }
+      }else if(s.phase==='break'||s.phase==='awaiting_decision'){
+        for(const k of ['stamina','composure'])runtime.values[k]=Math.min(100,runtime.values[k]+elapsed/18000);
+      }else if(s.phase==='resolving_incident'&&now>=s.resolution.endsAtMs){
+        s.phase='working';s.resolution=null;w.revision=String(Number(w.revision)+1);
+      }
+      s.cursorMs=now;runtime.at=now;runtime.sampleRevision++;
+      const active=running();
+      run.endsAt=s.phase==='working'?workStamp(now+p.durationMs-s.progressMs):s.phase==='resolving_incident'?workStamp(s.resolution.endsAtMs):null;
+      w.nextBoundaryAt=s.phase==='working'?workStamp(now+(s.checkpointResolved?p.durationMs:p.checkpointMs)-s.progressMs):s.phase==='resolving_incident'?run.endsAt:null;
+      w.permittedActions=({working:['break','abandon'],break:['resume','abandon'],awaiting_decision:['resolve','abandon'],resolving_incident:['abandon']})[s.phase]||[];
+      const stamp=workStamp(now);
+      saveRuntime();
+      return {activity:run,activityRevision:runtime.revision,serverNow:stamp,stamina:runtime.values.stamina,
+        conditionSample:{values:{...runtime.values},revision:String(runtime.sampleRevision),reconciledAt:stamp,sampledAt:stamp,
+          context:s.phase==='working'?'productiveWork':s.phase==='resolving_incident'?s.resolution.context:'passive',deadline:w.nextBoundaryAt},
+        restOffer:active?null:{key:'home.rest',label:'Resting',durationSeconds:180,durationMs:180000,confirmationRequired:true},
+        notifications:{items:[],unread:0}};
+    }
     function runtimeStatus(){
+      if(runtime.activity?.accountingPolicy==='productive_work')return workSnapshot(Date.now());
       const now=Date.now(),bed=running(),elapsed=Math.max(0,now-runtime.at);
       const v=runtime.values;
       const reserveRate=100/(bed?420000:1800000),harmRate=100/(bed?900000:3000000);
@@ -159,6 +193,28 @@ try{
             }
           }else window.homeCounts.get++;
           return Promise.resolve(json(runtimeHome()));
+        }
+        if(j14&&route===homeRoot+'/dev/work'){
+          runtimeStatus();
+          if(options?.method!=='POST')return Promise.resolve(json({offers:running()?[]:['physical','mental','combined'].map(fixture=>({fixture,durationMs:180000,costs:{stamina:fixture==='mental'?0:18900000,composure:fixture==='physical'?0:18900000},checkpointMs:60000}))}));
+          const cmd=JSON.parse(options.body),now=Date.now();
+          window.j25LastCommand=cmd;
+          if(cmd.kind==='start'){
+            if(running()||!cmd.confirmed)return Promise.resolve(json({error:'activity_in_progress'},409));
+            const plan={durationMs:180000,costs:{stamina:cmd.fixture==='mental'?0:18900000,composure:cmd.fixture==='physical'?0:18900000},context:cmd.fixture,checkpointMs:60000};
+            runtime.activity={id:cmd.requestId,key:'work.fixture',label:'Synthetic work',accountingPolicy:'productive_work',startedAt:workStamp(now),endsAt:workStamp(now+180000),completedAt:null,abandonedAt:null,
+              work:{plan,state:{phase:'working',progressMs:0,cursorMs:now,checkpointResolved:false,resolution:null,terminalAtMs:null},checkpointId:'mock-checkpoint',revision:'0',nextBoundaryAt:workStamp(now+60000),permittedActions:['break','abandon']}};
+          }else{
+            const run=runtime.activity,w=run.work,s=w.state;
+            if(cmd.runId!==run.id||cmd.expectedRevision!==w.revision||!w.permittedActions.includes(cmd.kind))return Promise.resolve(json({error:'stale_work_run'},409));
+            if(cmd.kind==='break')s.phase='break';
+            if(cmd.kind==='resume')s.phase='working';
+            if(cmd.kind==='resolve'){s.phase='resolving_incident';s.checkpointResolved=true;s.resolution={endsAtMs:now+10000,context:w.plan.context};}
+            if(cmd.kind==='abandon'){s.phase='abandoned';s.terminalAtMs=now;s.resolution=null;run.abandonedAt=workStamp(now);}
+            w.revision=String(Number(w.revision)+1);s.cursorMs=now;
+          }
+          workSnapshot(now);
+          return Promise.resolve(json({ok:true}));
         }
         if(j14&&route===homeRoot+'/free-play/activity/stop-rest'){
           const request=JSON.parse(options.body);runtimeStatus();
@@ -329,6 +385,46 @@ try{
   assert.equal(await evalJS("!!document.querySelector('dialog[open]')"),false);
   await evalJS("sessionStorage.removeItem('pall-j14-browser-fixture')");
   console.log('PASS: dynamic condition offer, local projection, shared HUD and Character record, Stop Rest on Character/city, 390/320px layout, no-op at full condition');
+  // New isolated fixture: synthetic workload controls stay inside Admin.
+  await openConditionPage('/home',1440);
+  const clickWork=async(label)=>{
+    await until(()=>evalJS("Array.from(document.querySelectorAll('.debug-work button')).some(b=>!b.disabled&&b.textContent.trim()==="+JSON.stringify(label)+")"),5000,label);
+    await evalJS("Array.from(document.querySelectorAll('.debug-work button')).find(b=>b.textContent.trim()==="+JSON.stringify(label)+").click()");
+  };
+  async function openWorkAdmin(){
+    await until(()=>evalJS("!!document.querySelector('.debug-work summary')"),5000,'Work debug capability');
+    await evalJS("if(!document.querySelector('.admin-mode').open)document.querySelector('.admin-mode summary').click();if(!document.querySelector('.debug-work').open)document.querySelector('.debug-work summary').click()");
+  }
+  assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false);
+  await openWorkAdmin();
+  await clickWork('Load synthetic workloads');
+  await clickWork('Physical workload');
+  await clickWork('Confirm start work');
+  await until(()=>evalJS("window.j14Run()?.work?.state.phase==='working'&&document.querySelector('.activity-readout')?.textContent.includes('Synthetic work')"),5000,'Working HUD');
+  assert.equal(await evalJS("!!document.querySelector('.stop-rest')"),false);
+  const workStamina=await stamina(),workGets=await evalJS("window.homeCounts.get");
+  await delay(2200);
+  assert.ok(await stamina()<workStamina,'Progressive work debit projects locally');
+  assert.equal(await evalJS("window.homeCounts.get"),workGets,'No per-tick work network calls');
+  await clickWork('Take break');
+  await until(()=>evalJS("document.querySelector('.activity-readout')?.textContent.includes('Taking a break')"),5000,'Paused status');
+  const frozen=await evalJS("window.j14Run().work.state.progressMs");
+  await openConditionPage('',390);
+  await until(()=>evalJS("document.querySelector('.activity-readout')?.textContent.includes('Taking a break')"),5000,'Paused Character status');
+  assert.equal(await evalJS("window.j14Run().work.state.progressMs"),frozen);
+  await openWorkAdmin();
+  assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'Work controls fit phone width');
+  await clickWork('Resume work');
+  await until(()=>evalJS("window.j14Run().work.state.phase==='working'"),5000,'Resume');
+  await openConditionPage('/overview',320);
+  await until(()=>evalJS("document.querySelector('.activity-readout')?.textContent.includes('Synthetic work')"),5000,'Work in City');
+  await openWorkAdmin();
+  assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'320px work controls');
+  await clickWork('Abandon work');await clickWork('Confirm abandonment');
+  await until(()=>evalJS("window.j14Run().work.state.phase==='abandoned'&&!document.querySelector('.activity-readout')"),5000,'Abandonment releases HUD');
+  await evalJS("sessionStorage.removeItem('pall-j14-browser-fixture')");
+  console.log('PASS: local workload offer, start, projection, break, resume, abandon and mobile Admin controls');
+
   for(const width of [1600,1440,1024,390,320]){
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await evalJS('window.__pallLeaving=true').catch(()=>{});

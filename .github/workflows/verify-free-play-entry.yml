@@ -27,6 +27,7 @@ on:
       - 'platform/scripts/verify-j1-5-activity-sync.test.ts'
       - 'platform/apps/api/src/condition-activity-runtime.ts'
       - 'platform/scripts/character-condition-runtime-migrate.ts'
+      - 'platform/scripts/productive-work-migrate.ts'
       - 'platform/apps/api/src/character-condition-*.ts'
       - 'platform/scripts/character-condition-migrate.ts'
       - 'platform/apps/api/src/notification-store.ts'
@@ -106,7 +107,7 @@ jobs:
       - run: npm run build:packages
       - name: Contract and game-core unit tests (including J1.2 and J2.1)
         run: npm run test:unit
-      - name: J1.4 condition projection and snapshot ordering
+      - name: J1.4 and J2.5 condition projection and snapshot ordering
         run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts
       - name: J1.5 shared clock deadline retries and reconnect
         run: node --import tsx --test scripts/verify-j1-5-activity-sync.test.ts
@@ -132,16 +133,16 @@ jobs:
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
         run: node --import tsx --test scripts/verify-j2-2-work-persistence.integration.test.ts
-      - name: J2.3 transactional work accounting and replay protection
+      - name: J2.3 and J2.4 transactional accounting and work lifecycle
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
         run: node --import tsx --test scripts/verify-j2-3-work-accounting.integration.test.ts
-      - name: J1.5 and J2.2 committed cutover and PostgreSQL backup restore
+      - name: J1.5 and J2.5 committed cutover and PostgreSQL backup restore
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           J15_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: node --import tsx --test scripts/verify-j1-5-migration-rehearsal.integration.test.ts
-      - name: Real PostgreSQL owner, stage, rewind and character lifecycle
+      - name: Real PostgreSQL owner, stage, rewind, character and local workload lifecycle
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test

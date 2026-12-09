@@ -10,7 +10,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {settleActivity} from '../apps/api/src/activity-engine.ts';
-import {migrateWorkPersistence} from '../apps/api/src/productive-work-migration.ts';
+import {migrateProductiveWork} from '../apps/api/src/productive-work-migration.ts';
 import {CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -33,7 +33,7 @@ async function transaction<T>(pool:pg.Pool,fn:(db:pg.PoolClient)=>Promise<T>){
  finally{db.release();}
 }
 const tables=['"user"','player_character_account_state','player_characters',
- 'player_character_create_receipts','player_character_tutorial_home','player_character_tutorial_home_receipts',
+ 'player_character_create_receipts','player_character_platework','player_character_work_receipts','player_character_tutorial_home','player_character_tutorial_home_receipts',
  'player_character_city_travel','player_character_activity','player_character_notifications','player_character_condition'];
 async function snapshot(pool:pg.Pool){
  const rows:Record<string,unknown>={};
@@ -62,7 +62,7 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
   await transaction(source,async db=>{
    await db.query('CREATE TABLE "user"(id TEXT PRIMARY KEY)');
    await db.query('INSERT INTO "user"(id) VALUES($1)',['j15-rehearsal']);
-   for(const file of ['0002_characters.sql','0010_tutorial_home.sql','0025_city_travel.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])
+   for(const file of ['0002_characters.sql','0003_millhand_platework.sql','0010_tutorial_home.sql','0025_city_travel.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])
     await db.query(sql(file));
    for(const [id,origin,stage,status] of [[complete,'Millhand',8,'COMPLETED'],[other,'Stitcher',8,'COMPLETED'],[tutorial,'Bellrunner',2,'IN_PROGRESS']]){
     await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,coins,current_health)
@@ -72,6 +72,9 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
     await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',
       [id,JSON.stringify({phase:'COMPLETE',origin,homeId:'starter-rented-room',revision:3,condition:{stamina:40.125,composure:50,fatigue:30,stress:20}})]);
    }
+   // Production already owns this tutorial table, with a different payload
+   // column and FK. Preserve its existing receipt through install and restore.
+   await db.query("INSERT INTO player_character_work_receipts(character_id,request_id,request_hash,result) VALUES($1,$2,'legacy-millhand',$3::jsonb)",[complete,randomUUID(),JSON.stringify({tutorial:true,revision:7})]);
    await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[complete]);
    // A committed legacy rest due at cutover; second character requires backfill.
    await db.query(`INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at)
@@ -114,8 +117,13 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
   const j2Before=await snapshot(source);
   const j2Dump=docker(['pg_dump','-U','postgres','--format=custom','--no-owner','--no-acl',sourceName]);
   assert.ok(j2Dump.length>0);
-  const workSql=sql('0031_productive_work_persistence.sql');
-  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:true,workActivated:false});
+  const workSql=sql('0031_productive_work_persistence.sql'),accountingSql=sql('0032_productive_work_accounting.sql');
+  const installWork=()=>transaction(source!,db=>migrateProductiveWork(db,workSql,accountingSql));
+  await assert.rejects(transaction(source,async db=>{
+    await migrateProductiveWork(db,workSql,accountingSql);throw Error('combined_work_migration_rollback');
+  }),/combined_work_migration_rollback/);
+  assert.deepEqual(await snapshot(source),j2Before);
+  assert.deepEqual(await installWork(),{persistence:{installed:true,workActivated:false},accounting:{installed:true,workActivated:false}});
   const j2After=await snapshot(source);
   for(const table of tables){
     const expected=table==='player_character_activity'
@@ -124,12 +132,16 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
     assert.deepEqual(j2After.rows[table],expected,table);
   }
   assert.equal((await source.query('SELECT 1 FROM player_character_work_detail')).rowCount,0);
-  assert.deepEqual(await transaction(source,db=>migrateWorkPersistence(db,workSql)),{installed:false,workActivated:false});
+  for(const table of ['player_character_productive_work_receipts','player_character_work_effects'])
+    assert.equal((await source.query('SELECT 1 FROM '+table)).rowCount,0);
+  assert.deepEqual(await installWork(),{persistence:{installed:false,workActivated:false},accounting:{installed:false,workActivated:false}});
   assert.deepEqual(await snapshot(source),j2After);
   docker(['pg_restore','-U','postgres','--exit-on-error','--no-owner','--no-acl','-d',workRestoreName],j2Dump);
   assert.deepEqual(await snapshot(workRestored),j2Before,'Restore pre-0031 schema and records exactly');
   assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_detail') AS name")).rows[0].name,null);
-  console.log('PASS: J2.2 dormant work storage preserves activated J1 data and physical backup/restore');
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_productive_work_receipts') AS name")).rows[0].name,null);
+  assert.equal((await workRestored.query("SELECT to_regclass('player_character_work_effects') AS name")).rows[0].name,null);
+  console.log('PASS: J2.5 atomic work persistence/accounting preserves activated J1 data and physical backup/restore');
  }finally{
   try{await source?.end();await restored?.end();await workRestored?.end();}
   finally{for(const name of created.reverse())docker(['dropdb','-U','postgres',name]);}

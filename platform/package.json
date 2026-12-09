@@ -80,6 +80,7 @@
     "combat:migrate": "node --env-file=.env scripts/combat-migrate.mjs",
     "clinic:migrate": "node --env-file=.env scripts/clinic-migrate.mjs",
     "home:migrate": "node --env-file=.env scripts/tutorial-home-migrate.mjs",
+    "work:migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/productive-work-migrate.ts",
     "condition:runtime-migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/character-condition-runtime-migrate.ts",
     "condition:migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/character-condition-migrate.ts",
     "city-travel:migrate": "node --env-file=.env scripts/city-travel-migrate.mjs",

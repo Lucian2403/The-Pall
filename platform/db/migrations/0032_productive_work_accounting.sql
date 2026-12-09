@@ -1,7 +1,7 @@
 -- J2.3: durable command receipts and one accounting mode per effect.
 -- Both survive replacement of the current activity slot. Character deletion
 -- cascades; Stage VIII developer rewind deletes these explicitly.
-CREATE TABLE IF NOT EXISTS player_character_work_receipts (
+CREATE TABLE IF NOT EXISTS player_character_productive_work_receipts (
   character_id UUID NOT NULL REFERENCES player_characters(id) ON DELETE CASCADE,
   request_id UUID NOT NULL,
   request_hash TEXT NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),

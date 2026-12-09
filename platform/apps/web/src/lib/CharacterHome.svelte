@@ -22,7 +22,7 @@
   };
   type WorkAction={title:string;description:string;label:string;href:string};
   let {character,activityStatus}:{character:SavedCharacter;activityStatus?:TimedActivityStatus|null}=$props();
-  const projected=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock):undefined);
+  const projected=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock,activityStatus?.activity):undefined);
 
   const base=$derived('/characters/'+encodeURIComponent(character.id));
   const newArrival=$derived(character.tutorial.stage===1&&character.tutorial.status==='NOT_STARTED');

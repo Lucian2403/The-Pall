@@ -1,7 +1,7 @@
 /** Display-only projection and ordering. The real game-core rules remain the authority. */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CONDITION_UNITS_PER_POINT as U,recoverCondition,startWorkState,type WorkActivityRun,type WorkPlan,type ActivityStatusSnapshot,type Condition} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT as U,recoverCondition,projectWork,startWorkState,type WorkActivityRun,type WorkPlan,type ActivityStatusSnapshot,type Condition} from '@the-pall/game-core';
 import {projectCondition,acceptsActivitySnapshot,conditionMeasurement,conditionSeverity,type ConditionSample} from '../apps/web/src/lib/condition-view';
 import {sampleActivityClock} from '../apps/web/src/lib/activity-clock';
 const base=Date.parse('2026-01-01T00:00:00.000Z');
@@ -56,7 +56,7 @@ test('J1.4 an old persisted cursor is not extra elapsed recovery',()=>{
  assert.deepEqual(projectCondition(s,clock,1200),expected(1000,'passive'));
 });
 
-test('J2.4 active productive conditions remain authoritative until the later live projection integration',()=>{
+test('J2.5 missing work context freezes condition; timed resolution only recovers eligible pairs',()=>{
  assert.deepEqual(projectCondition(sample('productiveWork',iso(60000)),clock,30200),values);
  const resolution=sample('physical',iso(10000));
  const expectedCondition=recoverCondition(condition,10000,'physical');
@@ -77,4 +77,23 @@ test('J2.4 reject same-time stale work snapshots without discarding the next pha
   work:{...run.work,state:{...run.work.state,phase:'break'},revision:'1',nextBoundaryAt:null,permittedActions:['resume','abandon']}}};
  assert.equal(acceptsActivitySnapshot(working,paused),true);
  assert.equal(acceptsActivitySnapshot(paused,working),false);
+});
+
+test('J2.5 productive condition projects exact progressive debit and stops at the mandatory checkpoint',()=>{
+ const plan:WorkPlan={durationMs:180000,costs:{stamina:15*U,composure:0},context:'physical',checkpointMs:60000};
+ const state=startWorkState(plan,base);
+ const run:WorkActivityRun={id:'work-live',key:'work.fixture',label:'Synthetic work',accountingPolicy:'productive_work',
+  startedAt:iso(0),endsAt:iso(180000),completedAt:null,abandonedAt:null,
+  work:{plan,state,revision:'0',checkpointId:'checkpoint',nextBoundaryAt:iso(60000),permittedActions:['break','abandon']}};
+ const s=sample('productiveWork',iso(60000));
+ for(const elapsed of [0,30000,60000,120000]){
+  const projected=projectWork(plan,state,condition,base+elapsed).condition;
+  assert.deepEqual(projectCondition(s,clock,200+elapsed,run),{
+    stamina:projected.stamina/U,composure:projected.composure/U,
+    fatigue:(projected.fatigue+projected.fatigueRemainder/4)/U,stress:(projected.stress+projected.stressRemainder/4)/U
+  });
+ }
+ assert.deepEqual(projectCondition({...s,deadline:iso(120000)},clock,30200,run),values);
+ assert.deepEqual(projectCondition({...s,sampledAt:iso(1)},clock,30200,run),values);
+ assert.deepEqual(s.values,values);
 });
