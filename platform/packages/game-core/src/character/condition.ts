@@ -2,7 +2,7 @@
  * No clocks, IO, activity decisions or rounding of accrued recovery here. */
 export const CONDITION_UNITS_PER_POINT = 1_260_000;
 export const MAX_CONDITION_UNITS = 100 * CONDITION_UNITS_PER_POINT;
-const LOW_RESERVE = 20 * CONDITION_UNITS_PER_POINT;
+export const LOW_RESERVE = 20 * CONDITION_UNITS_PER_POINT;
 const QUARTERS_PER_UNIT = 4;
 const MAX_HARM_QUARTERS = MAX_CONDITION_UNITS * QUARTERS_PER_UNIT;
 const MINUTE_MS = 60_000;
