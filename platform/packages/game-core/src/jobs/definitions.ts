@@ -1,9 +1,9 @@
 /** J3.1 pure authored employment data contract. No selection, clock, persistence or execution. */
-export const JOB_FAMILIES=['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const;
+export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const);
 export type JobFamily=typeof JOB_FAMILIES[number];
-export const WORKLOADS=['small','medium','large'] as const;
+export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
 export type Workload=typeof WORKLOADS[number];
-export const DEMANDS=['standard','urgent','careful'] as const;
+export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
 export type Demand=typeof DEMANDS[number];
 export type MajorSkill='Industry'|'Mechanics'|'Commerce';
 export type Specialization='Hauling'|'Pressure Systems'|'Contracts';
