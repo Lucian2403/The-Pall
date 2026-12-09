@@ -92,8 +92,10 @@ export class ConditionActivityRuntime {
   }
   private async complete(end:number){
     const run=this.run!;
-    const changed=await this.db.query('UPDATE player_character_activity SET completed_at=$3 WHERE character_id=$1 AND run_id=$2 AND completed_at IS NULL AND stopped_at IS NULL',
-      [this.id,run.id,at(end)]);
+    // Preserve the exact persisted PostgreSQL deadline, including legacy
+    // sub-millisecond precision that the JavaScript Date projection drops.
+    const changed=await this.db.query('UPDATE player_character_activity SET completed_at=ends_at WHERE character_id=$1 AND run_id=$2 AND completed_at IS NULL AND stopped_at IS NULL',
+      [this.id,run.id]);
     if(changed.rowCount!==1)throw Error('activity_transition_conflict');
     this.revision=await advanceHomeActivityRevision(this.db,this.id);
     const duration=(Date.parse(run.endsAt)-Date.parse(run.startedAt))/1000;
