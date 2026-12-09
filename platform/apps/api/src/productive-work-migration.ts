@@ -56,3 +56,34 @@ export async function migrateWorkAccounting(db:pg.PoolClient,schema:string){
   await db.query(schema);
   return {installed:!existing.receipts,workActivated:false};
 }
+
+/** J2.5 installation boundary. Both versions are one transaction. An already
+ * installed pair is validated without rerunning 0031 over populated work. */
+export async function migrateProductiveWork(db:pg.PoolClient,persistenceSchema:string,accountingSchema:string){
+  await db.query('LOCK TABLE player_characters IN SHARE ROW EXCLUSIVE MODE');
+  const existing=(await db.query(`SELECT to_regclass('player_character_work_detail') IS NOT NULL AS detail,
+    to_regclass('player_character_work_receipts') IS NOT NULL AS receipts,
+    to_regclass('player_character_work_effects') IS NOT NULL AS effects`)).rows[0];
+  if(existing.receipts!==existing.effects||existing.receipts&&!existing.detail)
+    throw Error('work_accounting_schema_incomplete');
+  const persistence=existing.detail&&existing.receipts
+    ?{installed:false,workActivated:false}
+    :await migrateWorkPersistence(db,persistenceSchema);
+  const accounting=await migrateWorkAccounting(db,accountingSchema);
+  if(existing.receipts){
+    // Refuse to bless partial upgrades or existing rows with missing effects.
+    const invalid=await db.query(`SELECT d.character_id FROM player_character_work_detail d
+      JOIN player_character_activity a USING(character_id)
+      LEFT JOIN player_character_condition k USING(character_id)
+      WHERE NOT EXISTS(SELECT 1 FROM player_character_work_effects e
+        WHERE e.character_id=d.character_id AND e.run_id=d.run_id AND e.effect_id=d.run_id AND e.mode='continuous')
+        OR (d.checkpoint_id IS NOT NULL AND d.checkpoint_resolved IS DISTINCT FROM EXISTS(
+          SELECT 1 FROM player_character_work_effects e WHERE e.character_id=d.character_id
+            AND e.run_id=d.run_id AND e.effect_id=d.checkpoint_id AND e.mode='immediate'))
+        OR k.character_id IS NULL OR NOT k.runtime_active
+        OR (d.phase NOT IN ('completed','abandoned') AND
+          floor(extract(epoch FROM k.reconciled_at)*1000)<>d.cursor_ms)`);
+    if(invalid.rowCount)throw Error('work_accounting_inconsistent');
+  }
+  return {persistence,accounting};
+}
