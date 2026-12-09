@@ -43,3 +43,9 @@ export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork}
 export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';
 export {startWorkState,validateWorkState,nextWorkBoundary,advanceWork,transitionWork,projectWork} from './character/work-timeline.js';
 export type {ResolutionContext,ProductiveWorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
+
+// J3.1 pure authored content only; no employment route or progression owner.
+export {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT,NOVICE_REQUIREMENTS,ACTION_PROFILES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,contractWage,objectiveTerms} from './jobs/definitions.js';
+export type {JobFamily,Workload,Demand,Definition,JobResource,JobAttribute,Employer,Workplace,EquipmentId,ConditionId,NoticeId,NoticeGuard,Objective,Requirements,Equipment,WorkloadTerms,Notice,ActionProfile,ActionMetadata,Incident,ApproachTerms,ObjectiveTerms,KnownFacts,CandidateInput,ContractSource,ContractIdentity,ImmutableContract} from './jobs/definitions.js';
+export {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS} from './jobs/reference-catalogue.js';
+export {validateDefinition,compatibleNotices,validateCandidate,meetsNoviceSkillRequirements,snapshotContract} from './jobs/contract-validation.js';
