@@ -1,16 +1,34 @@
+import {nextWorkBoundary,type ProductiveWorkPhase,type WorkState} from './character/work-timeline.js';
+import type {WorkPlan,WorkContext} from './character/productive-work.js';
+
 /** Shared timing contract. A browser clock displays progress; it never commits results. */
-export type ActivityRun = Readonly<{
+type ActivityCommon = Readonly<{
   id: string;
   key: string;
   label: string;
   location?: string;
   blockedActions?: readonly ActivityAction[];
   startedAt: string;
-  endsAt: string;
   completedAt: string | null;
   stoppedAt?: string | null;
-  accountingPolicy?: 'legacy'|'gradual_rest';
 }>;
+export type RestActivityRun=ActivityCommon&Readonly<{endsAt:string;accountingPolicy?:'legacy'|'gradual_rest'}>;
+export type WorkActivityRun=ActivityCommon&Readonly<{
+  accountingPolicy:'productive_work';endsAt:string|null;abandonedAt:string|null;
+  work:Readonly<{plan:WorkPlan;state:WorkState;revision:string;checkpointId:string|null;
+    nextBoundaryAt:string|null;permittedActions:readonly WorkControl[]}>;
+}>;
+export type ActivityRun=RestActivityRun|WorkActivityRun;
+export type WorkControl='break'|'resume'|'resolve'|'abandon';
+export function permittedWorkActions(phase:ProductiveWorkPhase):readonly WorkControl[]{
+  switch(phase){
+    case 'working':return ['break','abandon'];
+    case 'break':return ['resume','abandon'];
+    case 'awaiting_decision':return ['resolve','abandon'];
+    case 'resolving_incident':return ['abandon'];
+    default:return [];
+  }
+}
 
 export type ActivitySnapshot = Readonly<{
   activity: ActivityRun | null;
@@ -20,25 +38,41 @@ export type ActivitySnapshot = Readonly<{
   conditionSample?: Readonly<{
     values: Readonly<{stamina:number;composure:number;fatigue:number;stress:number}>;
     revision: string; reconciledAt: string; sampledAt: string;
-    context: 'passive'|'bedRest'|'legacyRest'; deadline: string|null;
+    context: 'passive'|'bedRest'|'legacyRest'|'productiveWork'|WorkContext; deadline: string|null;
   }>;
 }>;
 
 export function activityRunning(run: ActivityRun | null | undefined): boolean {
-  return !!run && run.completedAt === null && !run.stoppedAt;
+  if(!run)return false;
+  if(run.accountingPolicy==='productive_work')return run.work.state.phase!=='completed'&&run.work.state.phase!=='abandoned';
+  return run.completedAt === null && !run.stoppedAt;
 }
 
 /** The clock continues during interaction. A mandatory unresolved interaction
  * can delay completion beyond the nominal end; it never pauses elapsed time. */
 export function activityCanFinish(run: ActivityRun, now: Date, interactionPending = false): boolean {
-  return activityRunning(run) && !interactionPending && now.getTime() >= Date.parse(run.endsAt);
+  return run.accountingPolicy!=='productive_work' && activityRunning(run) && !interactionPending && now.getTime() >= Date.parse(run.endsAt);
 }
 
+/** Shared scheduler target: mandatory checkpoint/resolution boundary, not the
+ * uninterrupted completion forecast. No deadline while indefinitely paused. */
+export function activityDeadline(run:ActivityRun|null|undefined):string|null{
+  if(!run||!activityRunning(run))return null;
+  return run.accountingPolicy==='productive_work'?run.work.nextBoundaryAt:run.endsAt;
+}
+function productiveProgress(run:WorkActivityRun,now:number){
+  const {plan,state}=run.work;
+  if(state.phase!=='working')return state.progressMs;
+  const boundary=nextWorkBoundary(plan,state)!;
+  return Math.min(plan.durationMs,state.progressMs+Math.max(0,Math.floor(Math.min(now,boundary)-state.cursorMs)));
+}
 export function activityRemainingSeconds(run: ActivityRun, now: number): number {
+  if(run.accountingPolicy==='productive_work')return activityRunning(run)?Math.ceil((run.work.plan.durationMs-productiveProgress(run,now))/1000):0;
   return activityRunning(run) ? Math.max(0, Math.ceil((Date.parse(run.endsAt) - now) / 1000)) : 0;
 }
 
 export function activityProgress(run: ActivityRun, now: number): number {
+  if(run.accountingPolicy==='productive_work')return 100*productiveProgress(run,now)/run.work.plan.durationMs;
   if (run.stoppedAt) now=Date.parse(run.stoppedAt);
   else if (!activityRunning(run)) return 100;
   const start = Date.parse(run.startedAt);
