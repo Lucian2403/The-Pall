@@ -16,6 +16,7 @@ import {ConditionActivityRuntime,runtimeConditionActive,RestConflict} from './co
 import {createHash} from 'node:crypto';
 import {developerToolsEnabled,instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
+import {executeWorkCommand,quoteWorkFixtures,type WorkCommand} from './productive-work-accounting.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -201,6 +202,49 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
      try{if(open)await db.query('ROLLBACK');}finally{db.release();}
    }
  });
+ // Local QA only: server-authored synthetic workloads, never a generic spend
+ // or production employment endpoint. Debug Time OFF is deliberately ignored.
+ if(developerToolsEnabled())for(const method of ['GET','POST'] as const){
+   app.route<{Params:{id:string}}>({method,url:'/api/characters/:id/dev/work',handler:async(req,reply)=>{
+     reply.header('Cache-Control','no-store');
+     if(!developerToolsEnabled())return reply.code(404).send({error:'not_found'});
+     const owner=await identity(req.headers);
+     if(!owner)return reply.code(401).send({error:'unauthorized'});
+     const id=req.params.id;
+     if(!UUID.test(id))return reply.code(404).send({error:'not_found'});
+     if(method==='POST'){
+       if(req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))
+         return reply.code(403).send({error:'invalid_origin'});
+       if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))
+         return reply.code(415).send({error:'json_required'});
+       if(!req.body||typeof req.body!=='object'||Array.isArray(req.body))
+         return reply.code(400).send({error:'invalid_work_command'});
+     }
+     const db=await pool.connect();let open=false;
+     try{
+       await db.query('BEGIN');open=true;
+       const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[id,owner]);
+       if(!found.rowCount)return reply.code(404).send({error:'not_found'});
+       if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
+       const result=method==='GET'?await quoteWorkFixtures(db,id,owner):
+         await executeWorkCommand(db,id,owner,req.body as WorkCommand);
+       await db.query('COMMIT');open=false;
+       return result;
+     }catch(error){
+       const message=error instanceof Error?error.message:'';
+       if(message==='invalid_work_command')return reply.code(400).send({error:message});
+       if(message==='work_character_not_owned_or_ready')return reply.code(404).send({error:'not_found'});
+       if(['activity_in_progress','work_confirmation_required','stale_work_run','stale_work_checkpoint',
+         'invalid_work_transition','work_terminal','work_not_found','idempotency_key_reuse',
+         'work_effect_already_committed','condition_runtime_not_activated'].includes(message))
+         return reply.code(409).send({error:message});
+       if(schemaMissing(error)||error instanceof CharacterConditionMissing||
+         ['work_persistence_schema_missing','work_accounting_schema_missing'].includes(message))
+         return reply.code(503).send({error:'work_runtime_not_ready',setup:'npm run work:migrate -- --writers-stopped-backup-verified'});
+       throw error;
+     }finally{try{if(open)await db.query('ROLLBACK');}finally{db.release();}}
+   }});
+ }
  // One narrow authenticated stop command, using the existing Home receipt store.
  app.post<{Params:{id:string}}>(base+'/activity/stop-rest',async(req,reply)=>{
    reply.header('Cache-Control','no-store');
