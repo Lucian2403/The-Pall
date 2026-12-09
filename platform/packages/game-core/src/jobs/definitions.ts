@@ -33,7 +33,7 @@ export type Incident=Readonly<{
  requiresEquipment?:EquipmentId; apparentDiscrepancyOnly?:true;
  actions:readonly ActionMetadata[];
  skilledFailure:Readonly<{description:string;correctionRequired:true}>;
- riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100}>;
+ riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;
 export type Definition=Readonly<{
  id:JobFamily; version:1; name:string; employer:Employer; employerName:string; workplace:Workplace; workplaceName:string;
