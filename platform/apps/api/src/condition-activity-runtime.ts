@@ -233,6 +233,11 @@ export class ConditionActivityRuntime {
         title:'Synthetic work complete',message:'The developer workload has finished.'},at(next.terminalAtMs!));
     }
   }
+  quoteProductiveWork(base:WorkPlan){
+    if(!this.internalWork)throw Error('productive_work_runtime_inactive');
+    if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))return null;
+    return commitWorkPlan(base,this.condition.condition);
+  }
   async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
