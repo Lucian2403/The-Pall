@@ -148,7 +148,7 @@ test('J2.2 ownership lock, rollback, shared slot and inactive dispatch',async()=
  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
  assert.equal(results.filter(r=>r.status==='rejected').length,1);
  const current=(await read(id))!;
- await assert.rejects(tx(async db=>{await lock(db,id);return settleActivity(db,id,date(base+200000));}),/productive_work_runtime_inactive/);
+ await assert.rejects(tx(async db=>{await lock(db,id);return settleActivity(db,id,date(base+200000));}),/work_accounting_schema_missing/);
  await assert.rejects(tx(async db=>{await lock(db,id);return settleLegacyActivity(db,id,date(base+200000));}),/productive_work_runtime_inactive/);
  assert.deepEqual(await read(id),current);
  await assert.rejects(install(),/productive_work_records_present/);

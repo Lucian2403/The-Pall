@@ -11,9 +11,11 @@ import {requireWorkAccounting,readWorkReceipt,writeWorkReceipt} from './producti
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Fixture='physical'|'mental'|'combined';
-type WorkCommand=
+export type WorkCommand=
   | {kind:'start';requestId:string;fixture:Fixture;offeredDurationMs:number;confirmed:boolean}
-  | {kind:'resolve';requestId:string;runId:string;expectedRevision:string;checkpointId:string};
+  | {kind:'resolve';requestId:string;runId:string;expectedRevision:string;checkpointId:string}
+  | {kind:'break'|'resume';requestId:string;runId:string;expectedRevision:string}
+  | {kind:'abandon';requestId:string;runId:string;expectedRevision:string;confirmed:boolean};
 type WorkOutcome=Awaited<ReturnType<ConditionActivityRuntime['flushProductiveWork']>>;
 
 /** Test-only plans. Physical uses approved baseline small workload;
@@ -41,6 +43,14 @@ function validate(command:WorkCommand){
       typeof command.expectedRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(command.expectedRevision))
       throw Error('invalid_work_command');
     return {kind:command.kind,runId:command.runId,expectedRevision:command.expectedRevision,checkpointId:command.checkpointId};
+  }
+  if(command.kind==='break'||command.kind==='resume'||command.kind==='abandon'){
+    const expected=command.kind==='abandon'?'confirmed,expectedRevision,kind,requestId,runId':'expectedRevision,kind,requestId,runId';
+    if(keys!==expected||typeof command.runId!=='string'||!UUID.test(command.runId)||
+      typeof command.expectedRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(command.expectedRevision)||
+      (command.kind==='abandon'&&command.confirmed!==true))throw Error('invalid_work_command');
+    return {kind:command.kind,runId:command.runId,expectedRevision:command.expectedRevision,
+      ...(command.kind==='abandon'?{confirmed:command.confirmed}:{})};
   }
   throw Error('invalid_work_command');
 }
@@ -71,10 +81,13 @@ export async function executeWorkCommand(db:pg.PoolClient,id:string,account:stri
     if(travel.rowCount)throw Error('activity_in_progress');
     outcome=await runtime.startProductiveWork(command.requestId,fixturePlan(command.fixture),
       randomUUID(),command.offeredDurationMs,command.confirmed);
-  }else{
+  }else if(command.kind==='resolve'){
     const work=runtime.persistedProductiveWork;
     if(!work)throw Error('work_not_found');
     outcome=await runtime.resolveProductiveWork(command.runId,command.expectedRevision,command.checkpointId,fixtureResolution(work.plan));
+  }else{
+    const action=command.kind==='abandon'?{kind:'abandon' as const,confirmed:command.confirmed}:{kind:command.kind};
+    outcome=await runtime.controlProductiveWork(command.runId,command.expectedRevision,action);
   }
   await writeWorkReceipt(db,id,command.requestId,hash,outcome);
   return outcome;

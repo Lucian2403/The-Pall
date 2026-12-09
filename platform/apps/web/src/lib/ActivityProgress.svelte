@@ -5,10 +5,11 @@
   const now=$derived(activityNow(clock,$activityClock));
   const remaining = $derived(activityRemainingSeconds(activity, now));
   const progress = $derived(activityProgress(activity, now));
+  const workPhase=$derived(activity.accountingPolicy==='productive_work'?activity.work.state.phase:null);
 </script>
 
 <div class="activity-progress" class:compact>
-  <p aria-live="off">{remaining > 0 ? remaining + ' sec remaining' : 'Confirming completion…'}</p>
+  <p aria-live="off">{workPhase==='break'?'Taking a break':workPhase==='awaiting_decision'?'Awaiting decision':workPhase==='resolving_incident'?'Resolving incident':workPhase==='abandoned'?'Abandoned':workPhase==='completed'?'Completed':workPhase==='working'&&activity.accountingPolicy==='productive_work'&&activity.work.nextBoundaryAt&&now>=Date.parse(activity.work.nextBoundaryAt)?'Confirming work status…':remaining > 0 ? remaining + ' sec remaining' : 'Confirming completion…'}</p>
   <progress max="100" value={progress} aria-label={activity.label + ' progress'}></progress>
 </div>
 

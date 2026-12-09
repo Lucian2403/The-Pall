@@ -11,6 +11,13 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
   if(!previous)return true;
   if(Date.parse(next.serverNow)<Date.parse(previous.serverNow))return false;
   if(previous.activityRevision!==undefined&&(next.activityRevision===undefined||next.activityRevision<previous.activityRevision))return false;
+  const oldRun=previous.activity,newRun=next.activity;
+  if(oldRun?.accountingPolicy==='productive_work'&&newRun?.accountingPolicy==='productive_work'&&oldRun.id===newRun.id){
+    try{
+      if(BigInt(newRun.work.revision)<BigInt(oldRun.work.revision)||
+        newRun.work.state.cursorMs<oldRun.work.state.cursorMs)return false;
+    }catch{return false;}
+  }
   const a=previous.conditionSample,b=next.conditionSample;
   if(!a)return true;
   if(!b)return false;
@@ -25,7 +32,7 @@ export function acceptsActivitySnapshot(previous:ActivityStatusSnapshot|null|und
  * stored sample and never project a legacy rest or beyond a known deadline. */
 export function projectCondition(sample:ConditionSample|undefined,clock:ActivityClockSample|undefined|null,monotonicNow:number):ConditionValues|undefined{
   if(!sample)return undefined;
-  if(!clock||sample.context==='legacyRest')return sample.values;
+  if(!clock||sample.context==='legacyRest'||sample.context==='productiveWork')return sample.values;
   const sampled=Date.parse(sample.sampledAt);
   const deadline=sample.deadline===null?Infinity:Date.parse(sample.deadline);
   const end=Math.min(activityNow(clock,monotonicNow),deadline);

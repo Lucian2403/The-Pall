@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import {activityCanFinish, activityRunning, requiresActivityNotification, type ActivityRun, type ActivitySnapshot} from '@the-pall/game-core';
+import {activityCanFinish, activityRunning, requiresActivityNotification, type RestActivityRun, type ActivitySnapshot} from '@the-pall/game-core';
 import {activityDefinition} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
@@ -12,7 +12,7 @@ type Row = {
   completed_at: Date | null;
 };
 
-function toRun(row: Row): ActivityRun {
+function toRun(row: Row): RestActivityRun {
   if(row.activity_key==='work.fixture')throw Error('productive_work_runtime_inactive');
   const definition=activityDefinition(row.activity_key);
   return {

@@ -2,7 +2,7 @@
   import {jobBoardHref} from './job-board-preview';
   import type {Snippet} from 'svelte';
   import {onMount,setContext,untrack} from 'svelte';
-  import {activityRunning,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityRunning,activityDeadline,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
   import {activityClock,sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
@@ -137,7 +137,7 @@
         }else{
           fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
         }
-        sync.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null,fallbackStatus.clock.receivedAt);
+        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt);
         return true;
       }catch{return false;}
     };
@@ -695,7 +695,7 @@
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
                    </div>
-                   {#if activityRunning(currentActivity)}<small>Stop rest before changing resources.</small>{/if}
+                   {#if activityRunning(currentActivity)}<small>Finish the current activity before changing resources.</small>{/if}
                    {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
                  </details>
                {/if}
