@@ -33,6 +33,7 @@ import {STAGE_FOUR_FACT,STAGE_FOUR_OPENING_LENGTH,STAGE_FOUR_REVELATION_LENGTH} 
 import {registerMillhandClinicRoutes,registerBellrunnerClinicRoutes,registerStitcherClinicRoutes} from '../apps/api/src/millhand-clinic-routes.ts';
 import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
 import {migrateCharacterCondition} from '../apps/api/src/character-condition-migration.ts';
+import {ConditionActivityRuntime} from '../apps/api/src/condition-activity-runtime.ts';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS} from '../apps/api/src/character-condition-store.ts';
 import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
@@ -259,6 +260,12 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
     VALUES($1,'starter-rented-room','job-board',NOW(),NOW()+INTERVAL '60 seconds')`,[travelling]);
   const beforeHome=(await dbClient.query('SELECT state FROM player_character_tutorial_home WHERE character_id=$1',[fractional])).rows[0].state;
   const beforeTravel=(await dbClient.query('SELECT * FROM player_character_city_travel WHERE character_id=$1',[travelling])).rows[0];
+  // Force a non-millisecond-aligned deadline to reproduce the exact legacy
+  // completion constraint failure regardless of the runner clock.
+  await dbClient.query(`UPDATE player_character_activity SET
+    started_at=date_trunc('milliseconds',started_at)+INTERVAL '123 microseconds',
+    ends_at=date_trunc('milliseconds',ends_at)+INTERVAL '123 microseconds'
+    WHERE character_id=$1`,[running]);
   const beforeRunning=(await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0];
   await dbClient.query('SAVEPOINT before_invalid_pair');
   await assert.rejects(migrateCharacterCondition(dbClient,sql),/Invalid completed Home\/condition pairs/);
@@ -308,8 +315,32 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   await dbClient.query('SAVEPOINT bounds');
   await assert.rejects(dbClient.query('UPDATE player_character_condition SET stamina_units=-1 WHERE character_id=$1',[fractional]),/check constraint/);
   await dbClient.query('ROLLBACK TO SAVEPOINT bounds');
+  // Reproduce the owner's Morelli case: an incomplete tutorial has a stale
+  // full-condition row but no Home. Never silently delete that record.
+  const orphan=await legacy('Bellrunner',undefined,'SPEECH');
+  await dbClient.query("UPDATE player_characters SET tutorial_stage=2 WHERE id=$1",[orphan]);
+  await dbClient.query('DELETE FROM player_character_tutorial_home WHERE character_id=$1',[orphan]);
+  await dbClient.query(`INSERT INTO player_character_condition(character_id,stamina_units,composure_units,fatigue_units,stress_units,reconciled_at)
+    VALUES($1,$2,$2,0,0,clock_timestamp())`,[orphan,MAX_CONDITION_UNITS]);
+  const stale=await stored(orphan);
+  const characterBefore=(await dbClient.query('SELECT * FROM player_characters WHERE id=$1',[orphan])).rows[0];
+  await dbClient.query('SAVEPOINT orphan_preflight');
+  await assert.rejects(migrateCharacterCondition(dbClient,sql),(error:unknown)=>error instanceof Error&&error.message.includes(orphan+' (orphan_condition_record)'));
+  await dbClient.query('ROLLBACK TO SAVEPOINT orphan_preflight');
+  assert.deepEqual(await stored(orphan),stale);
+  assert.deepEqual(await stored(fractional),changed);
+  assert.deepEqual((await dbClient.query('SELECT * FROM player_characters WHERE id=$1',[orphan])).rows[0],characterBefore);
+  // Explicit repair of this disposable fixture only, matching the owner procedure.
+  await dbClient.query('DELETE FROM player_character_condition WHERE character_id=$1',[orphan]);
   // Rehearse J1.3 cutover in the SAME disposable transaction.
   const runtimeSchema=readFileSync(resolve(root,'db/migrations/0030_character_condition_runtime.sql'),'utf8');
+  await dbClient.query('SAVEPOINT runtime_rehearsal');
+  const rehearsal=await migrateConditionRuntime(dbClient,sql,runtimeSchema);
+  assert.equal(rehearsal.activated,6);
+  await dbClient.query('ROLLBACK TO SAVEPOINT runtime_rehearsal');
+  assert.deepEqual(await stored(fractional),changed,'Rollback restores pre-cutover record and schema');
+  assert.deepEqual(await stored(due),finished);
+  assert.deepEqual((await dbClient.query('SELECT * FROM player_character_activity WHERE character_id=$1',[running])).rows[0],beforeRunning);
   const cutover=await migrateConditionRuntime(dbClient,sql,runtimeSchema);
   assert.equal(cutover.activated,6);
   assert.equal(cutover.alreadyActive,false);
@@ -325,6 +356,30 @@ test('J1.1 migration validates legacy saves, rolls back schema/effects, and is i
   assert.equal(runtimeRun.stopped_at,null);
   assert.equal((await migrateConditionRuntime(dbClient,sql,runtimeSchema)).alreadyActive,true);
   assert.deepEqual(await stored(fractional),activated);
+  assert.equal(await stored(orphan),undefined);
+  assert.deepEqual((await dbClient.query('SELECT * FROM player_characters WHERE id=$1',[orphan])).rows[0],characterBefore);
+  // Use the real runtime adapter at a known point before/after the old deadline.
+  const deadline=beforeRunning.ends_at.getTime();
+  const frozen=await ConditionActivityRuntime.open(dbClient,running,new Date(deadline-1));
+  const frozenStatus=await frozen.flush();
+  assert.equal(frozenStatus.conditionSample?.context,'legacyRest');
+  assert.equal(frozenStatus.conditionSample?.values.stamina,12.25);
+  const finishedRuntime=await ConditionActivityRuntime.open(dbClient,running,new Date(deadline+1000));
+  const restored=await finishedRuntime.flush();
+  assert.equal(restored.activity?.completedAt,beforeRunning.ends_at.toISOString());
+  assert.equal((await dbClient.query('SELECT completed_at=ends_at AS exact FROM player_character_activity WHERE character_id=$1',[running])).rows[0].exact,true,'Preserve exact PostgreSQL deadline, not its truncated JS Date');
+  assert.deepEqual(restored.conditionSample?.values,{stamina:100,composure:100,fatigue:0,stress:0});
+  const again=await ConditionActivityRuntime.open(dbClient,running,new Date(deadline+2000));
+  await again.flush();
+  assert.equal((await dbClient.query('SELECT event_id FROM player_character_notifications WHERE character_id=$1',[running])).rowCount,1);
+  // Active retry must still detect a newly discovered invalid handoff.
+  await dbClient.query('SAVEPOINT active_orphan');
+  await dbClient.query(`INSERT INTO player_character_condition(character_id,stamina_units,composure_units,fatigue_units,stress_units,reconciled_at)
+    VALUES($1,$2,$2,0,0,clock_timestamp())`,[orphan,MAX_CONDITION_UNITS]);
+  await assert.rejects(migrateConditionRuntime(dbClient,sql,runtimeSchema),(error:unknown)=>error instanceof Error&&error.message.includes(orphan+' (orphan_condition_record)'));
+  await dbClient.query('ROLLBACK TO SAVEPOINT active_orphan');
+  assert.equal(await stored(orphan),undefined);
+  await assert.rejects(migrateCharacterCondition(dbClient,sql),/condition_runtime_already_active/);
   await dbClient.query('ROLLBACK');
   // The original empty schema survives; every fixture/effect is rolled back.
   assert.equal((await dbClient.query('SELECT 1 FROM player_character_condition WHERE character_id=ANY($1::uuid[])',[ids])).rowCount,0);
