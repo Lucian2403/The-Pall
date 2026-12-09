@@ -44,6 +44,7 @@ export class ConditionSession {
   private state:Condition;
   private cursor:number;
   private forceCursor=false;
+  private forceRevision=false;
   private flushed=false;
   readonly nowMs:number;
   private constructor(private db:pg.PoolClient,private id:string,private original:ConditionRecord,nowMs:number){
@@ -81,6 +82,11 @@ export class ConditionSession {
   markBoundary(){
     this.mutable();
     this.forceCursor=true;
+  }
+  /** Work commands can replace a run at the same integer millisecond with
+   * unchanged resources. Publish a new sample revision to order snapshots. */
+  markWorkTransition(){
+    this.markBoundary();this.forceRevision=true;
   }
   /** Explicit legacy completion only, after reconciling to its effective end. */
   restoreLegacyAtBoundary(){
@@ -140,7 +146,7 @@ export class ConditionSession {
     const result=transitionWork(plan,work,this.state,this.nowMs,action);
     this.state=result.condition;
     this.cursor=result.state.cursorMs;
-    this.markBoundary();
+    this.markWorkTransition();
     return result.state;
   }
 
@@ -149,7 +155,7 @@ export class ConditionSession {
     if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
     this.flushed=true;
     const changed=!equal(this.original.condition,this.state);
-    if(!changed&&(!this.forceCursor||this.cursor===this.original.cursorMs))return this.original;
+    if(!changed&&!this.forceRevision&&(!this.forceCursor||this.cursor===this.original.cursorMs))return this.original;
     const s=this.state;
     const result=await this.db.query<{revision:string}>(`UPDATE player_character_condition SET
       stamina_units=$2,composure_units=$3,fatigue_units=$4,stress_units=$5,
