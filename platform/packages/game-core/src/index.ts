@@ -42,4 +42,4 @@ export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './chara
 export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';
 export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';
 export {startWorkState,validateWorkState,nextWorkBoundary,advanceWork,transitionWork,projectWork} from './character/work-timeline.js';
-export type {ResolutionContext,WorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
+export type {ResolutionContext,ProductiveWorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
