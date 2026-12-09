@@ -33,7 +33,7 @@ async function transaction<T>(pool:pg.Pool,fn:(db:pg.PoolClient)=>Promise<T>){
  finally{db.release();}
 }
 const tables=['"user"','player_character_account_state','player_characters',
- 'player_character_create_receipts','player_character_tutorial_home','player_character_tutorial_home_receipts',
+ 'player_character_create_receipts','player_character_platework','player_character_work_receipts','player_character_tutorial_home','player_character_tutorial_home_receipts',
  'player_character_city_travel','player_character_activity','player_character_notifications','player_character_condition'];
 async function snapshot(pool:pg.Pool){
  const rows:Record<string,unknown>={};
@@ -62,7 +62,7 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
   await transaction(source,async db=>{
    await db.query('CREATE TABLE "user"(id TEXT PRIMARY KEY)');
    await db.query('INSERT INTO "user"(id) VALUES($1)',['j15-rehearsal']);
-   for(const file of ['0002_characters.sql','0010_tutorial_home.sql','0025_city_travel.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])
+   for(const file of ['0002_characters.sql','0003_millhand_platework.sql','0010_tutorial_home.sql','0025_city_travel.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])
     await db.query(sql(file));
    for(const [id,origin,stage,status] of [[complete,'Millhand',8,'COMPLETED'],[other,'Stitcher',8,'COMPLETED'],[tutorial,'Bellrunner',2,'IN_PROGRESS']]){
     await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,coins,current_health)
@@ -72,6 +72,9 @@ test('J1.5 CI backup rehearsal: committed cutover, retry and restore pre-cutover
     await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,3,$2::jsonb)',
       [id,JSON.stringify({phase:'COMPLETE',origin,homeId:'starter-rented-room',revision:3,condition:{stamina:40.125,composure:50,fatigue:30,stress:20}})]);
    }
+   // Production already owns this tutorial table, with a different payload
+   // column and FK. Preserve its existing receipt through install and restore.
+   await db.query("INSERT INTO player_character_work_receipts(character_id,request_id,request_hash,result) VALUES($1,$2,'legacy-millhand',$3::jsonb)",[complete,randomUUID(),JSON.stringify({tutorial:true,revision:7})]);
    await db.query('SELECT pall_initialize_character_condition($1,clock_timestamp())',[complete]);
    // A committed legacy rest due at cutover; second character requires backfill.
    await db.query(`INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at)
