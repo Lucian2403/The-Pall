@@ -1,6 +1,6 @@
 # J2.0 — Productive Work Engine: approved technical specification
 
-**2026-12-09 — Owner authorized preparation of J2.0. J1 accepted and merged in PR #82 (main 865dfe75aafde958e7eb1e3426e53cc85f2eae81); manual acceptance, Free Play, frontend and inventory checks passed. Workshop remains separately deferred.** The owner explicitly approved all points P01–P11 on 2026-12-09. The technical decisions below are accepted; merge of this documentation and separate J2.1 implementation authorization remain the next gates. No runtime, migration or production activation is authorized by this design approval alone. Do not change the canonical gameplay rules by implication.
+**2026-12-09 — Owner authorized preparation of J2.0. J1 accepted and merged in PR #82 (main 865dfe75aafde958e7eb1e3426e53cc85f2eae81); manual acceptance, Free Play, frontend and inventory checks passed. Workshop remains separately deferred.** The owner explicitly approved all points P01–P11 on 2026-12-09. The technical decisions below are accepted; The owner subsequently authorized J2.1 on this same PR. Pure calculations and tests are implemented below; merge remains gated on verification. No live runtime, migration or production activation is authorized. Do not change the canonical gameplay rules by implication.
 
 ## 1. Authority and scope
 
@@ -105,4 +105,8 @@ Regression matrix: preserve all J1 recovery, rest, legacy microsecond deadline, 
 | P10 | Explicit controlled additive migration, no activation by default, existing rewind/deletion policy for synthetic state. |
 | P11 | Existing shared scheduler/status; local-only debug fixtures with real time, no Debug Time bypass, no new player-facing employment. |
 
-Owner approval of P01–P11 and J2.1 authorization are separate from approving real job balance or J3–J7. No implementation, migration, deploy or job content authorized by this PR alone.
+P01–P11 and J2.1 are owner-approved. Real job balance, J2.2 onward and J3–J7 remain separate gates. No live runtime, migration, deploy or job content authorized.
+
+## J2.1 implementation record
+
+Pure modules `game-core/src/character/productive-work.ts` and `work-timeline.ts` implement the approved integer-ms debit and threshold model, committed duration, chronological reference states/actions, immediate versus continuous effect handling and bounded display projection. No live adapter consumes them. The plan checkpoint is a fixed productive-ms position validated against the base and committed duration; combined plans use supplied duration without a stacked modifier. Pure transitions reject repeated prompt resolution; durable effect identity, revision and receipt checks remain J2.3. `game-core/test/productive-work.test.mjs` includes the per-ms reference oracle, split equivalence, boundary/cap, break, checkpoint, resolution, abandonment and projection coverage. Fresh CI is required before merge. No migration or player-facing change.
