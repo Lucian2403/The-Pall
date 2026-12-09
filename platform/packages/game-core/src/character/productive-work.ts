@@ -1,6 +1,6 @@
 /** J2.1 pure productive accounting. No clocks, IO, job balance or receipts.
  * Time is integer milliseconds; costs are J1 storage units. See P04–P07. */
-import {CONDITION_UNITS_PER_POINT as U,clampCondition,conditionMultiplier,
+import {LOW_RESERVE,clampCondition,conditionMultiplier,
   continuousOverexertion,recoverCondition,type Condition,type Reserve,
   type ReserveBandSegment} from './condition.js';
 
@@ -10,7 +10,6 @@ export type WorkPlan=Readonly<{
   durationMs:number; costs:WorkCosts; context:WorkContext;
   checkpointMs:number|null;
 }>;
-const LOW=20*U;
 function integer(n:number):number{
   if(!Number.isSafeInteger(n)||n<0)throw Error('invalid_work_integer');
   return n;
@@ -75,7 +74,7 @@ function segments(plan:WorkPlan,reserve:Reserve,initial:number,from:number,to:nu
     }
     return lo;
   };
-  const low=first(LOW),zero=first(0);
+  const low=first(LOW_RESERVE),zero=first(0);
   const bands:ReserveBandSegment[]=[];
   if(low>from)bands.push({reserveUnits:initial,elapsedMs:low-from});
   if(zero>low)bands.push({reserveUnits:remaining(low),elapsedMs:zero-low});
