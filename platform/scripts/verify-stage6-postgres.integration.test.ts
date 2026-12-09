@@ -3958,3 +3958,97 @@ test('Local debug resource controls isolate each target, enforce ownership and p
  assert.equal((await request('POST',route,owner,cmd('health'))).body?.error,'activity_in_progress');
  assert.equal((await request('GET',f.free+'/activity')).body?.activity.endsAt,started.body?.activity.endsAt);
 });
+
+
+test('J2.5 local workload HTTP boundary, lifecycle, replay, real-time policy and shared status',async()=>{
+ const f=await runtimeFixture({stamina:40,composure:40,fatigue:0,stress:0});
+ const route=base+f.id+'/dev/work';
+ const before=await request('GET',route);
+ assert.equal(before.status,503);
+ // Isolated database schema fixture. Physical rehearsal exercises guarded migration.
+ for(const name of ['0031_productive_work_persistence.sql','0032_productive_work_accounting.sql'])
+   await db.query(readFileSync(resolve(root,'db/migrations',name),'utf8'));
+ assert.equal((await request('GET',route,null)).status,401);
+ assert.equal((await request('GET',route,stranger)).status,404);
+ const offers=await request('GET',route);
+ assert.equal(offers.status,200,JSON.stringify(offers.body));
+ assert.equal(offers.body?.offers.length,3);
+ const physical=offers.body!.offers.find((x:any)=>x.fixture==='physical');
+ const cmd={kind:'start',fixture:'physical',requestId:randomUUID(),offeredDurationMs:physical.durationMs,confirmed:true};
+ assert.equal((await request('POST',route,owner,cmd,{origin:'https://invalid.example'})).status,403);
+ assert.equal((await request('POST',route,owner,{...cmd,costs:{stamina:0}})).status,400);
+ assert.equal((await request('POST',route,owner,{...cmd,confirmed:false})).status,409);
+ const started=await request('POST',route,owner,cmd,{cookie:'pall_timed_actions=off'});
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ assert.equal(started.body?.work.state.phase,'working');
+ assert.equal(started.body?.work.state.progressMs,0);
+ assert.equal(started.body?.work.plan.durationMs,180000);
+ assert.deepEqual((await request('POST',route,owner,cmd)).body,started.body);
+ const status=async()=>{
+   const s=await request('GET',f.free+'/activity');
+   assert.equal(s.status,200,JSON.stringify(s.body));return s.body!;
+ };
+ const working=await status();
+ assert.equal(working.activity.accountingPolicy,'productive_work');
+ assert.equal(working.conditionSample.context,'productiveWork');
+ assert.equal(working.restOffer,null);
+ assert.equal((await request('GET',route)).body?.offers.length,0);
+ assert.equal((await request('POST',f.free+'/city/travel',owner,{destinationId:'job-board',expectedRevision:0,requestId:randomUUID()})).body?.error,'activity_in_progress');
+ const detail=await request('GET',base+f.id);
+ assert.equal(detail.body?.activityStatus.activity.id,working.activity.id);
+ const control=(kind:string,s:Record<string,any>,extra={})=>({kind,requestId:randomUUID(),runId:s.activity.id,expectedRevision:s.activity.work.revision,...extra});
+ const pause=control('break',working);
+ assert.equal((await request('POST',route,owner,pause)).status,200);
+ const paused=await status();
+ assert.equal(paused.activity.work.state.phase,'break');
+ assert.equal(paused.activity.work.nextBoundaryAt,null);
+ assert.equal(paused.conditionSample.context,'passive');
+ assert.equal((await request('POST',route,owner,control('resume',paused))).status,200);
+ // Shift all timestamps coherently inside the isolated fixture to exercise
+ // offline boundaries without waiting three real minutes in CI.
+ async function shiftWork(ms:number){
+   const client=await db.connect();
+   try{
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM player_characters WHERE id=$1 FOR UPDATE',[f.id]);
+    await client.query("UPDATE player_character_activity SET started_at=started_at-$2*INTERVAL '1 millisecond',ends_at=ends_at-$2*INTERVAL '1 millisecond' WHERE character_id=$1",[f.id,ms]);
+    await client.query('UPDATE player_character_work_detail SET cursor_ms=cursor_ms-$2,resolution_end_ms=resolution_end_ms-$2 WHERE character_id=$1',[f.id,ms]);
+    await client.query("UPDATE player_character_condition SET reconciled_at=reconciled_at-$2*INTERVAL '1 millisecond' WHERE character_id=$1",[f.id,ms]);
+    await client.query('COMMIT');
+   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ }
+ await shiftWork(61000);
+ const prompt=await status();
+ assert.equal(prompt.activity.work.state.phase,'awaiting_decision');
+ assert.equal(prompt.activity.work.state.progressMs,60000);
+ const resolveCommand=control('resolve',prompt,{checkpointId:prompt.activity.work.checkpointId});
+ const resolved=await request('POST',route,owner,resolveCommand);
+ assert.equal(resolved.status,200,JSON.stringify(resolved.body));
+ assert.equal(resolved.body?.work.state.phase,'resolving_incident');
+ assert.deepEqual((await request('POST',route,owner,resolveCommand)).body,resolved.body);
+ await shiftWork(200000);
+ const complete=await status();
+ assert.equal(complete.activity.work.state.phase,'completed');
+ assert.equal(complete.notifications.items.filter((n:any)=>n.id==='activity.completed:'+working.activity.id).length,1);
+ assert.ok(complete.restOffer);
+ const mental=(await request('GET',route)).body!.offers.find((x:any)=>x.fixture==='mental');
+ const again=await request('POST',route,owner,{kind:'start',fixture:'mental',requestId:randomUUID(),offeredDurationMs:mental.durationMs,confirmed:true});
+ assert.equal(again.status,200,JSON.stringify(again.body));
+ const mentalStatus=await status();
+ const abandon=control('abandon',mentalStatus,{confirmed:true});
+ assert.equal((await request('POST',route,owner,abandon)).status,200);
+ assert.equal((await status()).activity.work.state.phase,'abandoned');
+ for(const env of [{NODE_ENV:'production',API_HOST:'127.0.0.1'},{NODE_ENV:'development',API_HOST:'0.0.0.0'}]){
+   const previous={NODE_ENV:process.env.NODE_ENV,API_HOST:process.env.API_HOST};
+   const isolated=Fastify({logger:false});
+   try{
+    Object.assign(process.env,env);
+    registerFreePlayRoutes(isolated,{pool:db,resolveSession});
+    for(const method of ['GET','POST'] as const)
+      assert.equal((await isolated.inject({method,url:route})).statusCode,404);
+   }finally{
+    await isolated.close();
+    for(const key of ['NODE_ENV','API_HOST'] as const){if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];}
+   }
+ }
+});
