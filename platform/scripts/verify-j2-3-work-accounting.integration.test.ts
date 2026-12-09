@@ -57,7 +57,7 @@ async function rows(id:string){
  return tx(async db=>{
   const result:Record<string,unknown>={};
   for(const table of ['player_character_condition','player_character_activity','player_character_work_detail',
-    'player_character_work_receipts','player_character_work_effects','player_character_notifications','player_character_tutorial_home']){
+    'player_character_productive_work_receipts','player_character_work_effects','player_character_notifications','player_character_tutorial_home']){
    result[table]=(await db.query('SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),\'[]\'::jsonb) AS data FROM '+table+' t WHERE character_id=$1',[id])).rows[0].data;
   }
   return result;
@@ -160,7 +160,7 @@ test('J2.3 actual transaction: duplicate start/resolve, rollback, mode conflict,
  assert.equal(complete.work.state.terminalAtMs,base+190000);
  assert.equal(complete.condition.cursorMs,base+250000);
  const finalRows=await rows(id);
- assert.equal((finalRows.player_character_work_receipts as unknown[]).length,2);
+ assert.equal((finalRows.player_character_productive_work_receipts as unknown[]).length,2);
  assert.equal((finalRows.player_character_work_effects as unknown[]).length,2);
  assert.equal((finalRows.player_character_notifications as unknown[]).length,1);
  // Replay after completion is historical, does not mutate progress or condition.
@@ -177,7 +177,7 @@ test('J2.3 actual transaction: duplicate start/resolve, rollback, mode conflict,
  assert.equal(rest.activity?.key,'home.rest');
  const replaced=await rows(id);
  assert.equal((replaced.player_character_work_detail as unknown[]).length,0);
- assert.equal((replaced.player_character_work_receipts as unknown[]).length,2);
+ assert.equal((replaced.player_character_productive_work_receipts as unknown[]).length,2);
  assert.deepEqual(await run(id,resolveCommand,300000),resolving);
  assert.deepEqual(await rows(id),replaced);
 });
@@ -237,7 +237,7 @@ test('J2.4 shared dispatch reconciles active work; rewind cleanup and deletion r
   await db.query('DELETE FROM player_character_activity WHERE character_id=$1',[id]);
  });
  const cleared=await rows(id);
- assert.equal((cleared.player_character_work_receipts as unknown[]).length,0);
+ assert.equal((cleared.player_character_productive_work_receipts as unknown[]).length,0);
  assert.equal((cleared.player_character_work_effects as unknown[]).length,0);
  assert.equal((cleared.player_character_work_detail as unknown[]).length,0);
  await run(id,start(),5000);
@@ -247,7 +247,7 @@ test('J2.4 shared dispatch reconciles active work; rewind cleanup and deletion r
   await db.query('DELETE FROM player_characters WHERE id=$1',[id]);
  });
  const deleted=await rows(id);
- assert.equal((deleted.player_character_work_receipts as unknown[]).length,0);
+ assert.equal((deleted.player_character_productive_work_receipts as unknown[]).length,0);
  assert.equal((deleted.player_character_work_effects as unknown[]).length,0);
  assert.equal((deleted.player_character_work_detail as unknown[]).length,0);
  assert.equal(begun.work.state.progressMs,0);
