@@ -1,5 +1,7 @@
 # Checking Delivery Records — Reference Job Family v0.1
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](master-development-handoff-v0-1.md). The later approved Framework workload/equipment, wages/objectives, four Records incidents and exact novice trigger, plus the Initial Incident Catalogue and Reference Job Content Review, govern. Earlier candidate options and deferred calibration are historical; preserve the three locked notice strings.
+
 **Status:** Owner approved the job name and Composure behaving analogously to Stamina during mental employment. Character influence, ordinary and dark incident concepts, and inherited initial working approach modifiers are also approved. Exact outcomes, objective details and tuning remain subject to review. No implementation authorization.
 
 ## Identity and scope
