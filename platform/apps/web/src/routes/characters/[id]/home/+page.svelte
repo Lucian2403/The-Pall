@@ -4,7 +4,7 @@
   import type {FinaleOrigin} from '$lib/shared-finale-origins';
   import {page} from '$app/state';
   import {onMount} from 'svelte';
-  import {activityRunning,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityRunning,activityDeadline,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import ActivityConfirmation from '$lib/ActivityConfirmation.svelte';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
@@ -46,7 +46,7 @@
   function syncClock(saved:Home){
     const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
     if(homeClock?.serverNow!==serverNow)homeClock=sampleActivityClock(serverNow);
-    activitySync?.update(homeClock.serverNow,activityRunning(saved.activity)?saved.activity?.endsAt:null,homeClock.receivedAt);
+    activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock));
@@ -168,7 +168,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home&&homeClock)sync.update(homeClock.serverNow,activityRunning(home.activity)?home.activity?.endsAt:null,homeClock.receivedAt);
+    if(home&&homeClock)sync.update(homeClock.serverNow,activityDeadline(home.activity),homeClock.receivedAt);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{
@@ -325,7 +325,14 @@
       {#snippet panel()}
       {#if home}
       <div class="reading-column pall-story-dialogue-section">
-        {#if home.activity&&activityBusy&&!noticeExpanded&&!kitchenOpen}
+        {#if home.activity?.accountingPolicy==='productive_work'&&activityBusy&&!noticeExpanded&&!kitchenOpen}
+          <aside class="home-dialogue rest-dialogue" aria-label="Current activity">
+            <p class="eyebrow">CURRENT ACTIVITY</p>
+            <h1>{home.activity.label}</h1>
+            {#if homeClock}<ActivityProgress activity={home.activity} clock={homeClock}/>{/if}
+            <p class="instruction">Other physical activities are unavailable until this workload ends.</p>
+          </aside>
+        {:else if home.activity&&activityBusy&&!noticeExpanded&&!kitchenOpen}
           <aside class="home-dialogue rest-dialogue" aria-label="Current activity">
             <p class="eyebrow">BED · REST</p>
             <h1>Resting</h1>
