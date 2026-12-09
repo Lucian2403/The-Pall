@@ -3975,6 +3975,10 @@ test('J2.5 local workload HTTP boundary, lifecycle, replay, real-time policy and
  assert.equal(offers.body?.offers.length,3);
  const physical=offers.body!.offers.find((x:any)=>x.fixture==='physical');
  const cmd={kind:'start',fixture:'physical',requestId:randomUUID(),offeredDurationMs:physical.durationMs,confirmed:true};
+ // Identical request ID in the separate tutorial namespace must neither
+ // conflict with productive work nor be overwritten by it.
+ await db.query("INSERT INTO player_character_work_receipts(character_id,request_id,request_hash,result) VALUES($1,$2,'tutorial-receipt',$3::jsonb)",[f.id,cmd.requestId,JSON.stringify({tutorial:true})]);
+ const legacyReceipt=(await db.query('SELECT * FROM player_character_work_receipts WHERE character_id=$1 AND request_id=$2',[f.id,cmd.requestId])).rows[0];
  assert.equal((await request('POST',route,owner,cmd,{origin:'https://invalid.example'})).status,403);
  assert.equal((await request('POST',route,owner,{...cmd,costs:{stamina:0}})).status,400);
  assert.equal((await request('POST',route,owner,{...cmd,confirmed:false})).status,409);
@@ -4038,6 +4042,8 @@ test('J2.5 local workload HTTP boundary, lifecycle, replay, real-time policy and
  const abandon=control('abandon',mentalStatus,{confirmed:true});
  assert.equal((await request('POST',route,owner,abandon)).status,200);
  assert.equal((await status()).activity.work.state.phase,'abandoned');
+ assert.deepEqual((await db.query('SELECT * FROM player_character_work_receipts WHERE character_id=$1 AND request_id=$2',[f.id,cmd.requestId])).rows[0],legacyReceipt);
+ assert.equal((await db.query('SELECT 1 FROM player_character_productive_work_receipts WHERE character_id=$1 AND request_id=$2',[f.id,cmd.requestId])).rowCount,1);
  for(const env of [{NODE_ENV:'production',API_HOST:'127.0.0.1'},{NODE_ENV:'development',API_HOST:'0.0.0.0'}]){
    const previous={NODE_ENV:process.env.NODE_ENV,API_HOST:process.env.API_HOST};
    const isolated=Fastify({logger:false});
