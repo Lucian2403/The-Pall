@@ -263,13 +263,16 @@ export class ConditionActivityRuntime {
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     const saved=this.savedWork,state=this.workState;
-    if(!saved||!state||saved.runId!==runId||saved.revision!==revision||workTerminal(saved.state))
-      throw Error('stale_work_run');
-    // Natural completion wins; a confirmed abandon never converts a completed
-    // run to abandoned. No new command may act on an unobserved boundary.
-    if(action.kind==='abandon'&&action.confirmed===true&&state.phase==='completed')
+    if(!saved||!state||saved.runId!==runId)throw Error('stale_work_run');
+    // Natural completion wins even if a shared read committed it first.
+    // A terminal result is read-only with respect to work and expenditure.
+    if(action.kind==='abandon'&&action.confirmed===true&&state.phase==='completed'&&
+      (saved.revision===revision||saved.state.phase==='completed'&&BigInt(revision)+1n===BigInt(saved.revision)))
       return this.flushProductiveWork();
-    if(saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved)
+    if(saved.revision!==revision||workTerminal(saved.state))throw Error('stale_work_run');
+    // Explicit confirmed abandonment is valid from any nonterminal phase.
+    // A break/resume cannot bypass a newly reached mandatory checkpoint.
+    if(action.kind!=='abandon'&&(saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved))
       throw Error('stale_work_run');
     this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
     return this.flushProductiveWork();
