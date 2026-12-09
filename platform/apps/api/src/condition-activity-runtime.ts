@@ -7,7 +7,7 @@ import {activityRunning,requiresActivityConfirmation,requiresActivityNotificatio
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
-import {requireWorkAccounting,requireContinuousEffect,registerWorkEffect} from './productive-work-receipts.js';
+import {requireWorkAccounting,requireContinuousEffect,registerWorkEffect,validateCheckpointEffect} from './productive-work-receipts.js';
 import {ConditionSession} from './character-condition-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
@@ -76,6 +76,7 @@ export class ConditionActivityRuntime {
       const work=await loadPersistedWork(db,id);
       if(!work)throw Error('work_slot_missing_detail');
       await requireContinuousEffect(db,id,work.runId);
+      await validateCheckpointEffect(db,id,work.runId,work.checkpointId,work.state.checkpointResolved);
       runtime.savedWork=work;
       runtime.workState=work.state;
     }else runtime.run=row?toRun(row):null;
@@ -196,7 +197,7 @@ export class ConditionActivityRuntime {
   }
   /** Debug fixtures must never invalidate a committed rest deadline. */
   debugDrainReserve(reserve:'stamina'|'composure'){
-    if(activityRunning(this.run))throw new RestConflict('activity_in_progress');
+    if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw new RestConflict('activity_in_progress');
     this.condition.debugDrainReserve(reserve);
   }
   /** Internal accounting boundary only; no public route starts work in J2.3.
