@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import pg from 'pg';
-import {CONDITION_UNITS_PER_POINT as U,MAX_CONDITION_UNITS as MAX,advanceWork,transitionWork,type Condition} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT as U,MAX_CONDITION_UNITS as MAX,advanceWork,transitionWork,activityRunning,activityBlocks,activityDeadline,activityProgress,activityCanFinish,PHYSICAL_ACTIONS,type Condition} from '@the-pall/game-core';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {executeWorkCommand,reconcileWorkAccounting} from '../apps/api/src/productive-work-accounting.ts';
@@ -223,11 +223,15 @@ test('J2.3 saturated work advances condition cursor and detects missing effect/c
  await assert.rejects(read(id,2000),/work_continuous_effect_missing/);
 });
 
-test('J2.3 active work stays unavailable to public dispatch; rewind cleanup and deletion remove receipts',async()=>{
+test('J2.4 shared dispatch reconciles active work; rewind cleanup and deletion remove receipts',async()=>{
  const id=await fixture(),begun=await run(id,start());
- const before=await rows(id);
- await assert.rejects(tx(async db=>{await lock(db,id);return settleActivity(db,id,date(5000));}),/productive_work_runtime_inactive/);
- assert.deepEqual(await rows(id),before);
+ const status=await tx(async db=>{await lock(db,id);return settleActivity(db,id,date(5000));});
+ assert.equal(status.activity?.accountingPolicy,'productive_work');
+ assert.equal(status.activity?.accountingPolicy==='productive_work'&&status.activity.work.state.progressMs,5000);
+ assert.equal(status.conditionSample?.context,'productiveWork');
+ assert.equal(status.restOffer,null);
+ assert.ok(PHYSICAL_ACTIONS.every(action=>activityBlocks(status.activity,action)));
+ await assert.rejects(tx(async db=>{await lock(db,id);const rt=await ConditionActivityRuntime.open(db,id,date(5000));rt.debugDrainReserve('stamina');}),/activity_in_progress/);
  await tx(async db=>{
   await lock(db,id);await clearWorkAccounting(db,id);
   await db.query('DELETE FROM player_character_activity WHERE character_id=$1',[id]);
@@ -236,7 +240,7 @@ test('J2.3 active work stays unavailable to public dispatch; rewind cleanup and 
  assert.equal((cleared.player_character_work_receipts as unknown[]).length,0);
  assert.equal((cleared.player_character_work_effects as unknown[]).length,0);
  assert.equal((cleared.player_character_work_detail as unknown[]).length,0);
- await run(id,start(),0);
+ await run(id,start(),5000);
  await tx(async db=>{
   await lock(db,id);
   await db.query('DELETE FROM player_character_tutorial_home WHERE character_id=$1',[id]);
@@ -247,4 +251,129 @@ test('J2.3 active work stays unavailable to public dispatch; rewind cleanup and 
  assert.equal((deleted.player_character_work_effects as unknown[]).length,0);
  assert.equal((deleted.player_character_work_detail as unknown[]).length,0);
  assert.equal(begun.work.state.progressMs,0);
+});
+
+
+// J2.4 lifecycle uses the same transaction and receipt boundary, not a second
+// state machine. Exercise all phases through real PostgreSQL and shared status.
+const control=(r:Outcome,kind:'break'|'resume'|'abandon'):Command=>({
+ kind,requestId:randomUUID(),runId:r.work.runId,expectedRevision:r.work.revision,
+ ...(kind==='abandon'?{confirmed:true}:{})
+} as Command);
+const shared=(id:string,ms:number)=>tx(async db=>{await lock(db,id);return settleActivity(db,id,date(ms));});
+function workStatus(status:Awaited<ReturnType<typeof shared>>){
+ assert.equal(status.activity?.accountingPolicy,'productive_work');
+ if(status.activity?.accountingPolicy!=='productive_work')throw Error('missing work');
+ return status.activity;
+}
+function assertBlocked(status:Awaited<ReturnType<typeof shared>>){
+ assert.equal(activityRunning(status.activity),true);
+ assert.equal(status.restOffer,null);
+ for(const action of PHYSICAL_ACTIONS)assert.equal(activityBlocks(status.activity,action),true,action);
+}
+test('J2.4 work/break/resume checkpoint chronology, paused restrictions, bounded forecasts and offline parity',async()=>{
+ const a=await fixture(initial(60,80)),b=await fixture(initial(60,80));
+ const aa=await run(a,start()),bb=await run(b,start());
+ const first=workStatus(await shared(a,0));
+ assert.equal(activityDeadline(first),date(60000).toISOString());
+ assert.equal(first.endsAt,date(180000).toISOString());
+ assert.equal(activityProgress(first,base+999999),100*60000/180000);
+ assert.equal(activityCanFinish(first,date(999999)),false);
+ const pause=control(aa,'break'),pauseB=control(bb,'break');
+ const pa=await Promise.all([run(a,pause,30000),run(a,pause,30000)]);
+ assert.deepEqual(pa[0],pa[1]);
+ await run(b,pauseB,30000);
+ assert.equal(pa[0].work.state.progressMs,30000);
+ assert.equal(pa[0].condition.condition.stamina,57.5*U);
+ const paused=await shared(a,330000);
+ const view=workStatus(paused);assert.equal(view.work.state.phase,'break');
+ assert.equal(view.work.state.progressMs,30000);
+ assert.equal(view.endsAt,null);assert.equal(activityDeadline(view),null);
+ assert.equal(paused.conditionSample?.context,'passive');assertBlocked(paused);
+ assert.equal(activityProgress(view,base+999999),100*30000/180000);
+ assert.equal(paused.conditionSample?.values.stamina,(57.5*U+300000*70)/U);
+ await assert.rejects(run(a,{...pause,requestId:randomUUID()} as Command,330000),/stale_work_run/);
+ await assert.rejects(tx(async db=>{await lock(db,a);const rt=await ConditionActivityRuntime.open(db,a,date(330000));await rt.start(randomUUID(),{offeredDurationMs:900000,confirmed:true},false);}),/activity_in_progress/);
+ await assert.rejects(tx(async db=>{await lock(db,a);const rt=await ConditionActivityRuntime.open(db,a,date(330000));await rt.stop(aa.work.runId,0);}),/stale_rest_run/);
+ await read(b,60000);await read(b,120000);const pb=await read(b,330000);
+ const resumed=await run(a,control(pa[0],'resume'),330000);
+ await run(b,control(pb,'resume'),330000);
+ assert.equal(resumed.work.state.phase,'working');
+ assert.equal(resumed.work.state.progressMs,30000);
+ assert.equal(activityDeadline(workStatus(await shared(a,330000))),date(360000).toISOString());
+ // A stale break at the mandatory boundary cannot skip the decision.
+ await assert.rejects(run(a,control(resumed,'break'),360000),/stale_work_run/);
+ const atPrompt=await shared(a,420000),pending=workStatus(atPrompt);
+ assert.equal(pending.work.state.phase,'awaiting_decision');
+ assert.equal(pending.work.state.progressMs,60000);
+ assert.equal(activityDeadline(pending),null);assertBlocked(atPrompt);
+ const ba=await read(a,420000);await read(b,360000);const bp=await read(b,420000);
+ assert.deepEqual(ba.condition.condition,bp.condition.condition);
+ await assert.rejects(run(a,control(ba,'resume'),420000),/invalid_work_transition/);
+ const rr=await run(a,resolution(ba),420000);await run(b,resolution(bp),420000);
+ const resolving=await shared(a,425000);assertBlocked(resolving);
+ assert.equal(workStatus(resolving).work.state.phase,'resolving_incident');
+ assert.equal(activityDeadline(resolving.activity),date(430000).toISOString());
+ await assert.rejects(run(a,control(rr,'break'),425000),/invalid_work_transition/);
+ await read(b,430000);await read(b,470000);
+ const end=await shared(a,610000),other=await read(b,610000);
+ assert.equal(workStatus(end).work.state.phase,'completed');
+ assert.equal(end.activity?.completedAt,date(550000).toISOString());
+ assert.equal(activityRunning(end.activity),false);
+ assert.ok(PHYSICAL_ACTIONS.every(action=>!activityBlocks(end.activity,action)));
+ assert.deepEqual(workStatus(end).work.state,other.work.state);
+ assert.equal(end.conditionSample?.values.stamina,other.condition.condition.stamina/U);
+ assert.equal(end.conditionSample?.values.composure,other.condition.condition.composure/U);
+ assert.equal((await rows(a)).player_character_notifications instanceof Array,true);
+ assert.equal(((await rows(a)).player_character_notifications as unknown[]).length,1);
+});
+test('J2.4 confirmed abandonment retains expenditure, releases slot, and completion wins either lock order',async()=>{
+ const id=await fixture(initial(60,80));const begun=await run(id,start());
+ const cmd=control(begun,'abandon');
+ await assert.rejects(run(id,{...cmd,confirmed:false} as Command,30000),/invalid_work_command/);
+ const before=await rows(id);
+ await assert.rejects(tx(async db=>{await executeWorkCommand(db,id,owner,cmd,date(30000));throw Error('abandon_rollback');}),/abandon_rollback/);
+ assert.deepEqual(await rows(id),before);
+ const abandoned=await run(id,cmd,30000);
+ assert.equal(abandoned.work.state.phase,'abandoned');
+ assert.equal(abandoned.work.state.progressMs,30000);
+ assert.equal(abandoned.condition.condition.stamina,57.5*U);
+ assert.deepEqual(await run(id,cmd,60000),abandoned);
+ const view=await shared(id,30000);
+ assert.equal(activityRunning(view.activity),false);
+ assert.equal(workStatus(view).abandonedAt,date(30000).toISOString());
+ assert.equal(view.activity?.completedAt,null);
+ assert.equal(((await rows(id)).player_character_notifications as unknown[]).length,0);
+ await run(id,start(),30000);
+ for(const readFirst of [false,true]){
+  const c=await fixture(initial(60,80));await run(c,start());
+  const prompt=await read(c,60000);const rr=await run(c,resolution(prompt),60000);
+  // Use an observed working revision immediately before natural completion.
+  const working=await read(c,70000);
+  assert.equal(working.work.state.phase,'working');
+  const stop=control(working,'abandon');
+  if(readFirst)await shared(c,190000);
+  const result=await run(c,stop,190000);
+  assert.equal(result.work.state.phase,'completed');
+  assert.equal(result.work.state.terminalAtMs,base+190000);
+  assert.equal(result.condition.condition.stamina,43*U);
+  assert.equal(((await rows(c)).player_character_notifications as unknown[]).length,1);
+  assert.deepEqual(await run(c,stop,200000),result);
+  assert.equal(rr.work.state.phase,'resolving_incident');
+ }
+});
+test('J2.4 natural completion and rest replacement share the same condition flush',async()=>{
+ const id=await fixture(initial(60,80));await run(id,start());
+ const prompt=await read(id,60000);await run(id,resolution(prompt),60000);
+ const rest=await tx(async db=>{
+  await lock(db,id);
+  const rt=await ConditionActivityRuntime.open(db,id,date(190000));
+  assert.equal(rt.snapshot.activity?.completedAt,date(190000).toISOString());
+  await rt.start(randomUUID(),{offeredDurationMs:900000,confirmed:true},false);
+  return rt.flush();
+ });
+ assert.equal(rest.activity?.key,'home.rest');
+ assert.equal(rest.conditionSample?.values.stamina,43);
+ assert.equal(((await rows(id)).player_character_notifications as unknown[]).length,1);
+ assert.equal(((await rows(id)).player_character_work_detail as unknown[]).length,0);
 });
