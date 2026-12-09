@@ -3,7 +3,8 @@
  * player_characters row lock and transaction before opening a session. */
 import type pg from 'pg';
 import {applyImmediateCost, clampCondition, continuousOverexertion, elapsedConditionMs,
-  MAX_CONDITION_UNITS, recoverCondition, remainingBedRestMs,
+  MAX_CONDITION_UNITS, recoverCondition, remainingBedRestMs, advanceWork, transitionWork,
+  type WorkPlan,type WorkState,type WorkAction,
   type Condition, type RecoveryContext, type Reserve, type ReserveBandSegment} from '@the-pall/game-core';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
@@ -118,6 +119,29 @@ export class ConditionSession {
     if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
     this.state=continuousOverexertion(this.state,reserve,segments);
     this.markBoundary();
+  }
+
+  /** J2.3: the pure timeline is the only authority for progressive debit and
+   * interval recovery. Stage its result in this same condition owner. */
+  advanceProductiveWork(plan:WorkPlan,work:WorkState):WorkState{
+    this.mutable();
+    if(work.cursorMs!==this.cursor)throw Error('work_condition_cursor_mismatch');
+    const result=advanceWork(plan,work,this.state,this.nowMs);
+    this.state=result.condition;
+    this.cursor=result.state.cursorMs;
+    this.markBoundary(); // even zero-cost/saturated work advances its cursor
+    return result.state;
+  }
+  /** A separately validated command/effect receipt owns the immediate cost.
+   * Never call spendImmediate or accrueContinuous again for this effect. */
+  transitionProductiveWork(plan:WorkPlan,work:WorkState,action:WorkAction):WorkState{
+    this.mutable();
+    if(work.cursorMs!==this.cursor||this.cursor!==this.nowMs)throw Error('work_condition_cursor_mismatch');
+    const result=transitionWork(plan,work,this.state,this.nowMs,action);
+    this.state=result.condition;
+    this.cursor=result.state.cursorMs;
+    this.markBoundary();
+    return result.state;
   }
 
   async flush():Promise<ConditionRecord>{

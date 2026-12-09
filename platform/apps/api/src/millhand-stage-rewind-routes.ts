@@ -4,6 +4,7 @@ import {developerToolsEnabled} from './developer-timing.js';
  * existing character. Registered only when the API binds to loopback AND
  * NODE_ENV is not production. This is not a normal gameplay capability.
  */
+import {clearWorkAccounting} from './productive-work-receipts.js';
 import type {FastifyInstance} from 'fastify';
 import {fromNodeHeaders} from 'better-auth/node';
 import type {IncomingHttpHeaders} from 'node:http';
@@ -751,6 +752,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
         if(conditionTable.rows[0]?.name){
           await client.query('DELETE FROM player_character_condition WHERE character_id=$1',[req.params.id]);
         }
+        await clearWorkAccounting(client,req.params.id);
         const activityTable=await client.query("SELECT to_regclass('player_character_activity') AS name");
         if(activityTable.rows[0]?.name){
           await client.query('DELETE FROM player_character_activity WHERE character_id=$1',[req.params.id]);
