@@ -10,6 +10,9 @@ on:
       - 'platform/packages/game-core/src/activity.ts'
       - 'platform/packages/game-core/src/character/condition.ts'
       - 'platform/packages/game-core/test/character-condition.test.mjs'
+      - 'platform/packages/game-core/src/character/productive-work.ts'
+      - 'platform/packages/game-core/src/character/work-timeline.ts'
+      - 'platform/packages/game-core/test/productive-work.test.mjs'
       - 'platform/db/migrations/0027_activity_engine.sql'
       - 'platform/db/migrations/0028_character_notifications.sql'
       - 'platform/db/migrations/0029_character_condition.sql'
@@ -96,7 +99,7 @@ jobs:
           cache-dependency-path: platform/package-lock.json
       - run: npm ci
       - run: npm run build:packages
-      - name: Contract and game-core unit tests (including J1.2)
+      - name: Contract and game-core unit tests (including J1.2 and J2.1)
         run: npm run test:unit
       - name: J1.4 condition projection and snapshot ordering
         run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts
