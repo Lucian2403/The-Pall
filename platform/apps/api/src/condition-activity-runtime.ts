@@ -246,7 +246,7 @@ export class ConditionActivityRuntime {
     if(!Number.isSafeInteger(offeredDurationMs)||offeredDurationMs<plan.durationMs||
       (requiresActivityConfirmation(plan.durationMs/1000)&&!confirmed))throw Error('work_confirmation_required');
     await registerWorkEffect(this.db,this.id,runId,runId,'continuous');
-    this.condition.markBoundary();
+    this.condition.markWorkTransition();
     this.flushed=true;
     const condition=await this.condition.flush();
     if(this.savedWork)await this.saveProductiveState();
