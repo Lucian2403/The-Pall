@@ -3,13 +3,16 @@
  * publishing a snapshot or committing the command receipt. */
 import type pg from 'pg';
 import {activityRunning,requiresActivityConfirmation,requiresActivityNotification,
-  CONDITION_UNITS_PER_POINT as U,type ActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
+  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,type WorkPlan,type WorkState,type WorkAction,type ActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
+import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
+import {requireWorkAccounting,requireContinuousEffect,registerWorkEffect} from './productive-work-receipts.js';
 import {ConditionSession} from './character-condition-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
 type Policy='legacy'|'gradual_rest';
+const workTerminal=(s:WorkState)=>s.phase==='completed'||s.phase==='abandoned';
 type Row={run_id:string;activity_key:string;started_at:Date;ends_at:Date;completed_at:Date|null;stopped_at:Date|null;accounting_policy:Policy};
 const columns='run_id,activity_key,started_at,ends_at,completed_at,stopped_at,accounting_policy';
 const at=(ms:number)=>new Date(ms);
@@ -51,24 +54,46 @@ export class ConditionActivityRuntime {
   private run:ActivityRun|null=null;
   private revision=0;
   private flushed=false;
+  private savedWork:PersistedWork|null=null;
+  private workState:WorkState|null=null;
   private constructor(private db:pg.PoolClient,private id:string,private condition:ConditionSession){}
-  static async open(db:pg.PoolClient,id:string,now:Date){
+  static async open(db:pg.PoolClient,id:string,now:Date,internalWork=false){
     const runtime=new ConditionActivityRuntime(db,id,await ConditionSession.open(db,id,now));
     const row=(await db.query<Row>(`SELECT ${columns} FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
-    // J2.2 installs storage only. Until J2.3 owns chronological accounting,
-    // even a terminal work row must never be interpreted as passive or rest.
-    if(row&&row.accounting_policy!=='legacy'&&row.accounting_policy!=='gradual_rest')
-      throw Error('productive_work_runtime_inactive');
-    runtime.run=row?toRun(row):null;
+    if(row&&row.accounting_policy!=='legacy'&&row.accounting_policy!=='gradual_rest'){
+      // No HTTP route opts in to active productive work until J2.5.
+      // A committed terminal work slot can safely release back to rest.
+      if(row.accounting_policy!=='productive_work')throw Error('productive_work_runtime_inactive');
+      if(!internalWork){
+        const terminal=await db.query(`SELECT 1 FROM player_character_activity
+          WHERE character_id=$1 AND (completed_at IS NOT NULL OR
+            (to_jsonb(player_character_activity)->>'work_abandoned_at') IS NOT NULL)`,[id]);
+        if(!terminal.rowCount)throw Error('productive_work_runtime_inactive');
+      }
+      await requireWorkAccounting(db);
+      const work=await loadPersistedWork(db,id);
+      if(!work)throw Error('work_slot_missing_detail');
+      await requireContinuousEffect(db,id,work.runId);
+      runtime.savedWork=work;
+      runtime.workState=work.state;
+    }else runtime.run=row?toRun(row):null;
     const home=(await db.query<{revision:string}>('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1 FOR UPDATE',[id])).rows[0];
     if(!home)throw Error('activity_home_not_ready');
     runtime.revision=homeRevision(home.revision);
-    await runtime.reconcile();
+    if(runtime.savedWork){
+      const work=runtime.savedWork;
+      if(workTerminal(work.state)){
+        if(runtime.condition.cursorMs<work.state.cursorMs)throw Error('work_condition_cursor_mismatch');
+        runtime.condition.reconcileToNow('passive');
+      }else runtime.workState=runtime.condition.advanceProductiveWork(work.plan,work.state);
+    }else await runtime.reconcile();
     return runtime;
   }
-  get snapshot():ActivitySnapshot{return {activity:this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision,restOffer:this.offer};}
+  get snapshot():ActivitySnapshot{
+    if(this.workState&&!workTerminal(this.workState))throw Error('productive_work_presentation_inactive');
+    return {activity:this.run,serverNow:iso(this.condition.nowMs),activityRevision:this.revision,restOffer:this.offer};}
   get offer():ActivityOffer|null{
-    if(activityRunning(this.run))return null;
+    if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))return null;
     const durationMs=this.condition.restDurationMs;
     return {key:'home.rest',label:activityDefinition('home.rest').label,durationMs,
       durationSeconds:Math.ceil(durationMs/1000),confirmationRequired:requiresActivityConfirmation(durationMs/1000)};
@@ -111,7 +136,7 @@ export class ConditionActivityRuntime {
   /** Validate against the reconciled state. A newer shorter offer is safe,
    * but never silently start a longer commitment or bypass confirmation. */
   validateStart(confirmation:RestConfirmation|undefined){
-    if(activityRunning(this.run))throw new RestConflict('activity_in_progress');
+    if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw new RestConflict('activity_in_progress');
     const ms=this.condition.restDurationMs;
     if(ms===0)return false;
     if(!confirmation||confirmation.offeredDurationMs<ms||
@@ -122,6 +147,13 @@ export class ConditionActivityRuntime {
   async start(requestId:string,confirmation:RestConfirmation|undefined,instant:boolean){
     if(!this.validateStart(confirmation))return;
     await activityDefinition('home.rest').prepare(this.db,this.id);
+    if(this.savedWork){
+      if(!workTerminal(this.savedWork.state))throw new RestConflict('activity_in_progress');
+      const removed=await this.db.query(`DELETE FROM player_character_activity WHERE character_id=$1 AND run_id=$2
+        AND accounting_policy='productive_work' AND (completed_at IS NOT NULL OR work_abandoned_at IS NOT NULL)`,[this.id,this.savedWork.runId]);
+      if(removed.rowCount!==1)throw Error('work_revision_conflict');
+      this.savedWork=null;this.workState=null;
+    }
     const now=this.condition.nowMs,duration=this.condition.restDurationMs;
     if(!instant&&requiresActivityNotification(duration/1000))
       await this.db.query('SELECT 1 FROM player_character_notifications LIMIT 0');
@@ -165,7 +197,55 @@ export class ConditionActivityRuntime {
     if(activityRunning(this.run))throw new RestConflict('activity_in_progress');
     this.condition.debugDrainReserve(reserve);
   }
+  /** Internal accounting boundary only; no public route starts work in J2.3.
+   * Receipt lookup and owner lock belong to the command service. */
+  get persistedProductiveWork(){return this.savedWork;}
+  get currentProductiveState(){return this.workState;}
+  private async saveProductiveState(){
+    const saved=this.savedWork,next=this.workState;
+    if(!saved||!next)throw Error('work_not_found');
+    if(workTerminal(saved.state))return saved;
+    const updated=await savePersistedWork(this.db,this.id,saved,next);
+    if(next.phase==='completed'&&requiresActivityNotification(saved.plan.durationMs/1000)){
+      await addNotification(this.db,this.id,{id:'activity.completed:'+saved.runId,kind:'activity.completed',
+        title:'Synthetic work complete',message:'The developer workload has finished.'},at(next.terminalAtMs!));
+    }
+    return updated;
+  }
+  async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean){
+    if(this.flushed)throw Error('activity_runtime_flushed');
+    if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw Error('activity_in_progress');
+    const plan=commitWorkPlan(base,this.condition.condition);
+    if(!Number.isSafeInteger(offeredDurationMs)||offeredDurationMs<plan.durationMs||
+      (requiresActivityConfirmation(plan.durationMs/1000)&&!confirmed))throw Error('work_confirmation_required');
+    await registerWorkEffect(this.db,this.id,runId,runId,'continuous');
+    this.condition.markBoundary();
+    this.flushed=true;
+    const condition=await this.condition.flush();
+    if(this.savedWork)await this.saveProductiveState();
+    const work=await insertPersistedWork(this.db,this.id,runId,plan,checkpointId,this.condition.nowMs);
+    return {work,condition};
+  }
+  async resolveProductiveWork(runId:string,revision:string,checkpointId:string,action:Extract<WorkAction,{kind:'resolve'}>){
+    if(this.flushed)throw Error('activity_runtime_flushed');
+    const saved=this.savedWork,state=this.workState;
+    if(!saved||!state||saved.runId!==runId||saved.revision!==revision||
+      saved.checkpointId!==checkpointId||saved.state.phase!=='awaiting_decision'||state.phase!=='awaiting_decision')
+      throw Error('stale_work_checkpoint');
+    await registerWorkEffect(this.db,this.id,runId,checkpointId,'immediate');
+    this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
+    return this.flushProductiveWork();
+  }
+  async flushProductiveWork(){
+    if(this.flushed)throw Error('activity_runtime_flushed');
+    if(!this.savedWork)throw Error('work_not_found');
+    this.flushed=true;
+    const condition=await this.condition.flush();
+    const work=await this.saveProductiveState();
+    return {work,condition};
+  }
   async flush():Promise<ActivitySnapshot>{
+    if(this.savedWork&&!workTerminal(this.savedWork.state))throw Error('productive_work_presentation_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     this.flushed=true;
     const record=await this.condition.flush();
