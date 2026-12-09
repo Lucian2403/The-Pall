@@ -45,7 +45,8 @@ export async function settleLegacyActivity(db: pg.PoolClient, id: string, at?:Da
   let activity = row ? toRun(row) : null;
   if (activity && activityCanFinish(activity, now)) {
     await activityDefinition(activity.key).complete(db, id, now);
-    await db.query('UPDATE player_character_activity SET completed_at=$2 WHERE character_id=$1', [id, now]);
+    // Legacy timestamps may contain sub-millisecond precision; never write before the stored end.
+    await db.query('UPDATE player_character_activity SET completed_at=GREATEST(ends_at,$2::timestamptz) WHERE character_id=$1', [id, now]);
     const duration=(Date.parse(activity.endsAt)-Date.parse(activity.startedAt))/1000;
     if(requiresActivityNotification(duration)){
       await addNotification(db,id,{id:'activity.completed:'+activity.id,kind:'activity.completed',...activityDefinition(activity.key).completionNotice},now);
