@@ -1,6 +1,6 @@
 <script lang="ts">
   import {onMount} from 'svelte';
-  import {activityRunning,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityDeadline,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
   import {createActivitySync} from '$lib/activity-sync';
   import {acceptsActivitySnapshot} from '$lib/condition-view';
@@ -27,7 +27,7 @@
     if(!acceptsActivitySnapshot(activityStatus,snapshot))return;
     const clock=activityStatus?.serverNow===snapshot.serverNow?activityStatus.clock:sampleActivityClock(snapshot.serverNow);
     activityStatus={...snapshot,clock};
-    sync?.update(snapshot.serverNow,activityRunning(snapshot.activity)?snapshot.activity?.endsAt:null,clock.receivedAt);
+    sync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),clock.receivedAt);
   }
   async function loadActivity(){
     if(!character||character.tutorial.stage!==8||character.tutorial.status!=='COMPLETED')return false;
@@ -44,7 +44,7 @@
 
   onMount(()=>{
     sync=createActivitySync(loadActivity);
-    if(activityStatus)sync.update(activityStatus.serverNow,activityRunning(activityStatus.activity)?activityStatus.activity?.endsAt:null,activityStatus.clock.receivedAt);
+    if(activityStatus)sync.update(activityStatus.serverNow,activityDeadline(activityStatus.activity),activityStatus.clock.receivedAt);
     return ()=>{sync?.dispose();sync=undefined;};
   });
   $effect(()=>{
