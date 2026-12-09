@@ -146,7 +146,7 @@
     untrack(()=>{void sync.refresh();});
     return ()=>{disposed=true;fallbackRefresh=undefined;sync.dispose();};
   });
-  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock):undefined);
+  const projectedCondition=$derived(tutorialComplete?projectCondition(currentStatus?.conditionSample,currentStatus?.clock,$activityClock,currentActivity):undefined);
   const stoppableRest=$derived(currentActivity?.key==='home.rest'&&currentActivity.accountingPolicy==='gradual_rest'&&activityRunning(currentActivity)&&currentStatus?.activityRevision!==undefined);
   $effect(()=>{const id=character.id;untrack(()=>{if(stopAttempt?.characterId!==id){stopAttempt=null;stopMessage='';stopPending=false;}});});
   async function stopRest(){
