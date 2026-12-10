@@ -1,8 +1,8 @@
 /**
- * The eight agreed Major Skills and 32 subskills, in canonical order.
- * Source of truth: docs/01-player/skills-progression.md, "Canonical Major
- * Skills and Subskills". These are NAMES, not character XP / levels.
- * A saved character currently exposes recorded majorSkillBonuses only.
+ * Temporary pre-P3 presentation of the eight Major Skills and 32 legacy branches.
+ * Approved progression uses 28 specializations and ranks I–VI; the existing
+ * UI remains unchanged until the separately authorized P3 cutover.
+ * These are presentation names, not saved character XP, levels or ranks.
  */
 export const CHARACTER_SKILLS = [
   {major:'Arms', subskills:['Melee','Pistols','Rifles','Scatterguns','Defense']},
