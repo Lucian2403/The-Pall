@@ -1,6 +1,11 @@
 /** Approved Checking Delivery Records reference content; no profession-specific execution. */
-import {BASE_WAGES, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
+import {BASE_WAGES, INCIDENT_BASE, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
 import type {ProfessionIdentity} from '../../character/progression-identities.js';
+
+const ordinaryIncidentWeight = {
+  numerator: INCIDENT_BASE.ordinaryPercent,
+  denominator: 4,
+} as const;
 
 export const CHECKING_DELIVERY_RECORDS = {
   id: "checking-delivery-records",
@@ -21,10 +26,10 @@ export const CHECKING_DELIVERY_RECORDS = {
     medium: {durationSeconds: 300, resourcePoints: 25, baseCoins: BASE_WAGES.medium},
     large: {durationSeconds: 420, resourcePoints: 35, baseCoins: BASE_WAGES.large},
   },
-  conditions: ["complete","incomplete","inconsistent"],
+  conditions: ["complete", "incomplete", "inconsistent"],
   equipment: [
-    {"id":"basic-records","label":"Basic records","durationPercent":100,"costPercent":100},
-    {"id":"complete-reference-ledger","label":"Complete reference ledger","durationPercent":80,"costPercent":80},
+    {id: "basic-records", label: "Basic records", durationPercent: 100, costPercent: 100},
+    {id: "complete-reference-ledger", label: "Complete reference ledger", durationPercent: 80, costPercent: 80},
   ],
   notices: [
     {
@@ -54,7 +59,7 @@ export const CHECKING_DELIVERY_RECORDS = {
       name: "Missing signature",
       description: "One of the delivery papers doesn't seem to have the required signature.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":4},
+      baseWeight: ordinaryIncidentWeight,
       apparentDiscrepancyOnly: true,
       actions: [
         createIncidentAction("safe", {
@@ -74,15 +79,22 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Confirmation required","correctionRequired":true},
-      riskyFailure: {"description":"Minor contractual violation","correctionRequired":false,"irreversibleLossPercentagePoints":10},
+      skilledFailure: {
+        description: "Confirmation required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Minor contractual violation",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 10,
+      },
     },
     {
       id: "duplicate-invoice",
       name: "Duplicate invoice",
       description: "Two invoices list what looks like the same delivery.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":4},
+      baseWeight: ordinaryIncidentWeight,
       apparentDiscrepancyOnly: true,
       actions: [
         createIncidentAction("safe", {
@@ -102,15 +114,22 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Assistance required","correctionRequired":true},
-      riskyFailure: {"description":"Major accounting error","correctionRequired":false,"irreversibleLossPercentagePoints":30},
+      skilledFailure: {
+        description: "Assistance required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Major accounting error",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 30,
+      },
     },
     {
       id: "incorrect-cargo-quantity",
       name: "Incorrect cargo quantity",
       description: "The quantity written on the delivery papers doesn't look right.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":4},
+      baseWeight: ordinaryIncidentWeight,
       apparentDiscrepancyOnly: true,
       actions: [
         createIncidentAction("safe", {
@@ -130,15 +149,22 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Recount required","correctionRequired":true},
-      riskyFailure: {"description":"Major reporting error","correctionRequired":false,"irreversibleLossPercentagePoints":30},
+      skilledFailure: {
+        description: "Recount required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Major reporting error",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 30,
+      },
     },
     {
       id: "incorrect-ledger-entry",
       name: "Incorrect ledger entry",
       description: "The entry you've just made may not match the original document.",
       classification: "avoidable",
-      baseWeight: {"numerator":40,"denominator":4},
+      baseWeight: ordinaryIncidentWeight,
       apparentDiscrepancyOnly: true,
       actions: [
         createIncidentAction("safe", {
@@ -158,8 +184,15 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Guaranteed full recheck required","correctionRequired":true},
-      riskyFailure: {"description":"Minor contractual violation","correctionRequired":false,"irreversibleLossPercentagePoints":10},
+      skilledFailure: {
+        description: "Guaranteed full recheck required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Minor contractual violation",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 10,
+      },
     },
   ],
   darkDescription: "Someone has drawn unfamiliar symbols in the margin of a delivery paper.",
