@@ -1,0 +1,124 @@
+/** J3.1 pure authored employment data contract. No selection, clock, persistence or execution. */
+export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const);
+export type JobFamily=typeof JOB_FAMILIES[number];
+export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
+export type Workload=typeof WORKLOADS[number];
+export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
+export type Demand=typeof DEMANDS[number];
+export type MajorSkill='Industry'|'Mechanics'|'Commerce';
+export type Specialization='Hauling'|'Pressure Systems'|'Contracts';
+export type JobResource='stamina'|'composure';
+export type JobAttribute='STR'|'DEX'|'INT';
+export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk';
+export type Workplace='depot'|'mechanical-yard';
+export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger';
+export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent';
+export type NoticeId='coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent';
+export type NoticeGuard='handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection';
+export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies';
+export type Requirements=Readonly<{minimumMajor:0;recommendedMajor:5;minimumRank:0}>;
+export type Equipment=Readonly<{id:EquipmentId;label:string;durationPercent:number;costPercent:number}>;
+export type WorkloadTerms=Readonly<{durationSeconds:number;resourcePoints:number;baseCoins:number}>;
+export type Notice=Readonly<{id:NoticeId;text:string;guard:NoticeGuard}>;
+export type ActionProfile='safe'|'skilled'|'risky';
+export type ActionMetadata=Readonly<{
+ label:string; profile:ActionProfile; durationSeconds:number; resource:JobResource; costPoints:number;
+ baseSuccessPercent:number; ceilingPercent:number; attribute:JobAttribute|null; focus:boolean;
+ minimumMajor:0; recommendedMajor:0|5; minimumRank:0; basePracticeXp:0|25|50;
+}>;
+export type Incident=Readonly<{
+ id:string; name:string; description:string; classification:'external'|'avoidable';
+ /** Exact rational percentage; no rounded 13.33 weights. */
+ baseWeight:Readonly<{numerator:number;denominator:number}>;
+ requiresEquipment?:EquipmentId; apparentDiscrepancyOnly?:true;
+ actions:readonly ActionMetadata[];
+ skilledFailure:Readonly<{description:string;correctionRequired:true}>;
+ riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
+}>;
+export type Definition=Readonly<{
+ id:JobFamily; version:1; name:string; employer:Employer; employerName:string; workplace:Workplace; workplaceName:string;
+ difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
+ resource:JobResource; requirements:Requirements;
+ workloads:Readonly<Record<Workload,WorkloadTerms>>; conditions:readonly ConditionId[];
+ equipment:readonly Equipment[]; notices:readonly Notice[];
+ objectives:Readonly<{standardPrimary:Objective; carefulPrimary:Objective; carefulBonus:Objective}>;
+ incidents:readonly Incident[];
+ darkDescription:string;
+}>;
+export type ApproachTerms=Readonly<{durationPercent:number;costPercent:number;avoidableRiskPercent:number}>;
+export const APPROACHES=Object.freeze({
+ careful:Object.freeze({durationPercent:125,costPercent:80,avoidableRiskPercent:75}),
+ standard:Object.freeze({durationPercent:100,costPercent:100,avoidableRiskPercent:100}),
+ rushed:Object.freeze({durationPercent:80,costPercent:125,avoidableRiskPercent:125}),
+} satisfies Record<string,ApproachTerms>);
+export const NOVICE_REQUIREMENTS=Object.freeze({minimumMajor:0,recommendedMajor:5,minimumRank:0} as const);
+export const DEMAND_WAGE_PERCENT=Object.freeze({standard:100,urgent:115,careful:110} as const);
+export const BASE_WAGES=Object.freeze({small:25,medium:30,large:35} as const);
+export const ACTION_PROFILES=Object.freeze({
+ safe:Object.freeze({durationSeconds:45,costPoints:2,baseSuccessPercent:100,recommendedMajor:0}),
+ skilled:Object.freeze({durationSeconds:25,costPoints:5,baseSuccessPercent:75,recommendedMajor:5}),
+ risky:Object.freeze({durationSeconds:5,costPoints:10,baseSuccessPercent:50,recommendedMajor:5}),
+} as const);
+/** Metadata only; actual probability, cooldown, cost and XP accounting is J5/J6. */
+export const INCIDENT_BASE=Object.freeze({nonePercent:55,ordinaryPercent:40,darkPercent:5});
+export const STRANGE_MARKINGS=Object.freeze({
+ id:'strange-markings',repeatable:true,
+ examine:Object.freeze({durationSeconds:15,resource:'composure',costPoints:2,guaranteed:true,basePracticeXp:0}),
+ ignore:Object.freeze({durationSeconds:0,costPoints:0,guaranteed:true,basePracticeXp:0}),
+} as const);
+export const CORRECTION_PROFILE=Object.freeze({durationSeconds:45,costPoints:2,guaranteed:true,additionalPracticeXp:0} as const);
+export const PERFORMANCE_WAGE_PERCENT=Object.freeze({excellent:110,satisfactory:100,poor:80,failedMaximum:50,abandoned:0});
+export const NOVICE_INCIDENT_TIMING=Object.freeze({productiveSeconds:10,shortDurationFraction:Object.freeze({numerator:1,denominator:2})});
+export const INCIDENT_COOLDOWNS=Object.freeze({sameOrdinaryCompletedJobs:2,anyDarkCompletedJobs:5,sameRepeatableDarkCompletedJobs:30});
+/** Integer authored values in seconds/points/percent, NOT an execution rounding policy. */
+export function contractWage(workload:Workload,demand:Demand):number {
+ if(!WORKLOADS.includes(workload)||!DEMANDS.includes(demand))throw Error('invalid_job_wage_terms');
+ return Math.floor((BASE_WAGES[workload]*DEMAND_WAGE_PERCENT[demand]+50)/100);
+}
+export type ObjectiveTerms=Readonly<{primary:Objective;qualityBonus:Objective|null;bonusWithinSeconds:number|null;deadlineSeconds:number|null;poorOverrunThroughSeconds:number|null}>;
+export function objectiveTerms(definition:Definition,workload:Workload,demand:Demand):ObjectiveTerms {
+ if(!WORKLOADS.includes(workload)||!DEMANDS.includes(demand))throw Error('invalid_job_objective_terms');
+ const B=definition.workloads[workload].durationSeconds;
+ return deepFreeze({
+  primary:demand==='careful'?definition.objectives.carefulPrimary:definition.objectives.standardPrimary,
+  qualityBonus:demand==='careful'?definition.objectives.carefulBonus:null,
+  bonusWithinSeconds:demand==='careful'?null:B*(demand==='urgent'?80:100)/100,
+  deadlineSeconds:demand==='urgent'?B*125/100:null,
+  poorOverrunThroughSeconds:demand==='urgent'?B*125*125/10000:null,
+ });
+}
+/** Only these employer-visible facts may justify a locked notice. These are supplied by a
+ * future authoritative authored circumstance adapter, not the browser. No shift system. */
+export type KnownFacts=Readonly<{
+ knownTornSacks?:boolean; shiftDeadlineRepresented?:boolean;
+ reportedPressureLeak?:boolean; knownBlockage?:boolean; sealServiceInScope?:boolean;
+ ledgerComparison?:boolean; knownMissingEntries?:boolean; collectionDeadlineRepresented?:boolean;
+}>;
+export type CandidateInput=Readonly<{
+ family:JobFamily;workload:Workload;demand:Demand;condition:ConditionId;
+ availableEquipment:readonly EquipmentId[];knownFacts:KnownFacts;notice:NoticeId;
+}>;
+export type ContractSource=Readonly<{channel:'board';slot:1|2|3|4|5|6}|{channel:'direct';employer:Employer}>;
+export type ContractIdentity=Readonly<{contractId:string;characterId:string;source:ContractSource}>;
+export type ImmutableContract=Readonly<{
+ identity:ContractIdentity;definitionVersion:1;family:JobFamily;name:string;difficulty:'novice';
+ employer:Employer;employerName:string;workplace:Workplace;workplaceName:string;major:MajorSkill;
+ specialization:Specialization;relevantAttribute:JobAttribute;requirements:Requirements;
+ workload:Workload;demand:Demand;condition:ConditionId;knownFacts:KnownFacts;
+ notice:Notice;equipmentOptions:readonly Equipment[];approaches:typeof APPROACHES;
+ baseDurationSeconds:number;baseResourcePoints:number;resource:JobResource;wageCoins:number;
+ objectives:ObjectiveTerms;incidentCatalogue:readonly Incident[];darkDescription:string;
+}>;
+export function deepFreeze<T>(value:T):T {
+ if(value!==null&&typeof value==='object'){
+  for(const child of Object.values(value))deepFreeze(child);
+  Object.freeze(value);
+ }
+ return value;
+}
+export function record(value:unknown):value is Record<string,unknown> {
+ return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
+}
+export function exactKeys(value:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[]):boolean{
+ return required.every(k=>Object.hasOwn(value,k))&&Object.keys(value).every(k=>required.includes(k)||optional.includes(k));
+}

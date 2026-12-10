@@ -51,6 +51,8 @@ on:
       - 'platform/apps/web/static/locations/job-board/**'
       - 'platform/apps/web/src/lib/FreePlayAnnouncement.svelte'
       - 'platform/packages/game-core/src/city-overview.ts'
+      - 'platform/packages/game-core/src/jobs/**'
+      - 'platform/packages/game-core/test/job-definitions.test.mjs'
       - 'platform/packages/game-core/src/index.ts'
       - 'platform/apps/api/src/index.ts'
       - 'platform/apps/web/src/routes/characters/**'
@@ -105,7 +107,7 @@ jobs:
           cache-dependency-path: platform/package-lock.json
       - run: npm ci
       - run: npm run build:packages
-      - name: Contract and game-core unit tests (including J1.2 and J2.1)
+      - name: Contract and game-core unit tests (including J1.2, J2.1 and J3.1)
         run: npm run test:unit
       - name: J1.4 and J2.5 condition projection and snapshot ordering
         run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts

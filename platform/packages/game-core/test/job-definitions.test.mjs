@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {
+ JOB_FAMILIES,APPROACHES,ACTION_PROFILES,BASE_WAGES,DEMAND_WAGE_PERCENT,
+ INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,
+ contractWage,objectiveTerms,
+} from '../dist/jobs/definitions.js';
+import {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS} from '../dist/jobs/reference-catalogue.js';
+import {validateDefinition,validateCandidate,compatibleNotices,snapshotContract,meetsNoviceSkillRequirements} from '../dist/jobs/contract-validation.js';
+
+const doc=name=>readFileSync(new URL('../../../../docs/05-gameplay/jobs/'+name,import.meta.url),'utf8');
+const rows=(text,re)=>text.split('\n').filter(line=>re.test(line)).map(line=>line.split('|').slice(1,-1).map(x=>x.trim()));
+const clone=x=>JSON.parse(JSON.stringify(x));
+const defs=Object.values(REFERENCE_JOBS);
+const coal={family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',
+ availableEquipment:['manual-carrying','handcart'],knownFacts:{},notice:'coal-standard'};
+const pump={family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',
+ availableEquipment:['basic-tools'],knownFacts:{reportedPressureLeak:true},notice:'pump-leak'};
+const records={family:'checking-delivery-records',workload:'large',demand:'careful',condition:'complete',
+ availableEquipment:['basic-records','complete-reference-ledger'],knownFacts:{ledgerComparison:true},notice:'records-standard'};
+const ident={contractId:'offer-test',characterId:'owner-test',source:{channel:'board',slot:1}};
+const compatible=c=>{const {notice,...rest}=c;return compatibleNotices(rest).map(n=>n.id);};
+
+test('GEN-01.01 / REF-01 exact approved version-1 definitions and required fields',()=>{
+ assert.deepEqual(Object.keys(REFERENCE_JOBS),JOB_FAMILIES);
+ assert.deepEqual(defs.map(d=>[d.name,d.major,d.specialization,d.employerName,d.workplaceName,d.resource,d.relevantAttribute]),[
+ ['Coal Unloading','Industry','Hauling','Depot Foreman','Depot','stamina','STR'],
+ ['Steam Pump Maintenance','Mechanics','Pressure Systems','Maintenance Foreman','Mechanical Yard','stamina','INT'],
+ ['Checking Delivery Records','Commerce','Contracts','Delivery Clerk','Depot','composure','INT']]);
+ for(const [i,d] of defs.entries()){
+  assert.equal(validateDefinition(clone(d)),d);
+  assert.equal(d.version,1);assert.equal(d.difficulty,'novice');
+  assert.deepEqual(d.requirements,{minimumMajor:0,recommendedMajor:5,minimumRank:0});
+  assert.deepEqual(Object.values(d.workloads).map(w=>[w.durationSeconds,w.resourcePoints,w.baseCoins]),
+   [[[180,15,25],[240,20,30],[360,30,35]],[[240,10,25],[360,15,30],[480,20,35]],[[180,15,25],[300,25,30],[420,35,35]]][i]);
+  assert.deepEqual(d.conditions,[['intact','damaged','poorly-secured'],['pressure-leak','blocked-valve','loose-connection','worn-seal'],['complete','incomplete','inconsistent']][i]);
+  for(const key of Object.keys(d)){const broken=clone(d);delete broken[key];assert.throws(()=>validateDefinition(broken),/job_definition/);}
+  for(const change of [{version:2},{id:'carry-crates'},{difficulty:'expert'},{major:'Arms'},{name:''},{notices:[]},{equipment:[]},{requirements:{minimumMajor:1,recommendedMajor:5,minimumRank:0}},{workloads:{...d.workloads,small:{durationSeconds:0,resourcePoints:0,baseCoins:999}}},{incidents:new Array(d.incidents.length)}])
+   assert.throws(()=>validateDefinition({...d,...change}),/job_definition/);
+ }
+ assert.deepEqual(defs.flatMap(d=>d.equipment.map(e=>[e.id,e.durationPercent,e.costPercent])),[
+ ['manual-carrying',100,100],['wheelbarrow',85,75],['handcart',75,60],['basic-tools',100,100],['maintenance-toolkit',80,75],['basic-records',100,100],['complete-reference-ledger',80,80]]);
+ assert.deepEqual(APPROACHES,{careful:{durationPercent:125,costPercent:80,avoidableRiskPercent:75},standard:{durationPercent:100,costPercent:100,avoidableRiskPercent:100},rushed:{durationPercent:80,costPercent:125,avoidableRiskPercent:125}});
+});
+
+test('SET-01 / SET-04 / REF-02.04 all wages and objective terms fixed from unmodified B',()=>{
+ assert.deepEqual(BASE_WAGES,{small:25,medium:30,large:35});
+ assert.deepEqual(DEMAND_WAGE_PERCENT,{standard:100,urgent:115,careful:110});
+ assert.deepEqual(['small','medium','large'].map(w=>['standard','urgent','careful'].map(d=>contractWage(w,d))),[[25,29,28],[30,35,33],[35,40,39]]);
+ assert.throws(()=>contractWage('tiny','urgent'),/invalid_job_wage_terms/);
+ for(const [i,d] of defs.entries()){
+  for(const [w,v] of Object.entries(d.workloads)){
+   const B=v.durationSeconds;
+   assert.deepEqual(objectiveTerms(d,w,'standard'),{primary:['deliver-cargo','restore-functionality','verify-records'][i],qualityBonus:null,bonusWithinSeconds:B,deadlineSeconds:null,poorOverrunThroughSeconds:null});
+   assert.deepEqual(objectiveTerms(d,w,'urgent'),{primary:['deliver-cargo','restore-functionality','verify-records'][i],qualityBonus:null,bonusWithinSeconds:B*.8,deadlineSeconds:B*1.25,poorOverrunThroughSeconds:B*1.25*1.25});
+   assert.deepEqual(objectiveTerms(d,w,'careful'),{primary:['deliver-without-significant-loss','restore-without-additional-damage','verify-without-major-errors'][i],qualityBonus:['zero-additional-loss','resolve-all-existing-defects','resolve-all-existing-discrepancies'][i],bonusWithinSeconds:null,deadlineSeconds:null,poorOverrunThroughSeconds:null});
+  }
+ }
+ assert.deepEqual(PERFORMANCE_WAGE_PERCENT,{excellent:110,satisfactory:100,poor:80,failedMaximum:50,abandoned:0});
+});
+
+test('REF-02.01 all nine locked notices equal reconciled source verbatim',()=>{
+ const files=['coal-unloading-v0-1.md','steam-pump-maintenance-v0-1.md','checking-delivery-records-v0-1.md'];
+ for(const [i,d] of defs.entries()){
+  const text=doc(files[i]).split('## Approved Job Board advertisement example')[1];
+  const expected=[...text.matchAll(/^- \*\*[^*]+:\*\* (.+)$/gm)].map(m=>m[1].trimEnd());
+  assert.equal(expected.length,3);
+  assert.deepEqual(d.notices.map(n=>n.text),expected);
+ }
+});
+
+test('GEN-01.02 / R-09 each notice requires truthful compatible circumstances',()=>{
+ const good=[
+ coal,{...coal,demand:'urgent',knownFacts:{shiftDeadlineRepresented:true},notice:'coal-urgent'},
+ {...coal,condition:'damaged',knownFacts:{knownTornSacks:true},notice:'coal-damaged'},
+ pump,{...pump,condition:'blocked-valve',knownFacts:{knownBlockage:true},notice:'pump-valve'},
+ {...pump,demand:'careful',condition:'worn-seal',knownFacts:{sealServiceInScope:true},notice:'pump-careful'},
+ records,{...records,condition:'incomplete',knownFacts:{knownMissingEntries:true},notice:'records-incomplete'},
+ {...records,demand:'urgent',knownFacts:{collectionDeadlineRepresented:true},notice:'records-urgent'},
+ ];
+ assert.equal(new Set(good.map(c=>c.notice)).size,9);
+ for(const c of good){
+  assert.equal(validateCandidate(c).notice,c.notice);assert.ok(compatible(c).includes(c.notice));
+ }
+ const bad=[
+ {...coal,availableEquipment:['manual-carrying']},
+ {...good[1],knownFacts:{}},{...good[1],demand:'standard'},
+ {...good[2],knownFacts:{}},{...good[2],condition:'intact'},
+ {...pump,knownFacts:{}},{...pump,condition:'blocked-valve'},
+ {...good[4],knownFacts:{}},{...good[4],condition:'pressure-leak'},
+ {...good[5],knownFacts:{}},{...good[5],demand:'urgent'},
+ {...records,knownFacts:{}},{...good[7],knownFacts:{}},{...good[7],condition:'complete'},
+ {...good[8],knownFacts:{}},{...good[8],demand:'careful'},
+ ];
+ for(const c of bad)assert.throws(()=>validateCandidate(c),/incompatible_job_/);
+ assert.deepEqual(compatible({...coal,availableEquipment:['manual-carrying']}),[]);
+ assert.deepEqual(compatible({...coal,demand:'urgent',knownFacts:{}}),['coal-standard']);
+ assert.deepEqual(compatible({...pump,condition:'loose-connection'}),['pump-leak']);
+ assert.deepEqual(compatible({...records,condition:'incomplete'}),['records-standard']);
+});
+
+test('GEN-01.03 / GEN-05 reject unsupported inputs, use raw novice requirements only',()=>{
+ for(const bad of [
+ null,{}, {...coal,family:'carry-crates'},{...coal,workload:'tiny'},{...coal,demand:'express'},
+ {...coal,condition:'complete'},{...coal,availableEquipment:[]},{...coal,availableEquipment:['handcart','handcart']},
+ {...coal,availableEquipment:['basic-tools']},{...coal,availableEquipment:new Array(1)},
+ {...coal,knownFacts:{reportedPressureLeak:true}},{...coal,knownFacts:{knownTornSacks:'yes'}},
+ {...coal,notice:'pump-leak'},{...coal,wageCoins:999},{...coal,seed:1},{...coal,hiddenIncident:'torn-sack'},
+ {...coal,notice:'invented-notice'},{...coal,baseDurationSeconds:1},
+ ])assert.throws(()=>validateCandidate(bad),/job_/);
+ for(const level of [0,1,3,5,15,100])for(const rank of [0,1,6])assert.equal(meetsNoviceSkillRequirements(level,rank),true);
+ for(const [level,rank] of [[-1,0],[101,0],[1.5,0],[0,-1],[0,7],[0,1.5],[undefined,0],[0,undefined],['1',0],[{raw:0,effective:20},0]])assert.equal(meetsNoviceSkillRequirements(level,rank),false);
+});
+
+test('GEN-01.02 / G05/G06 immutable shared channel snapshots do not mutate or reprice inputs',()=>{
+ const c=clone(coal),identity=clone(ident);
+ const a=snapshotContract(identity,c);
+ assert.equal(a.wageCoins,30);assert.equal(a.baseDurationSeconds,240);assert.equal(a.baseResourcePoints,20);
+ assert.equal(a.notice.id,'coal-standard');assert.deepEqual(a.identity,ident);
+ assert.deepEqual(a.equipmentOptions.map(e=>e.id),['manual-carrying','handcart']);
+ assert.equal(a.definitionVersion,1);
+ assert.deepEqual(a,snapshotContract(identity,c));
+ for(const x of [a,a.identity,a.identity.source,a.requirements,a.notice,a.objectives,a.equipmentOptions,a.equipmentOptions[0],a.incidentCatalogue,a.incidentCatalogue[0].actions[0],a.knownFacts,a.approaches])assert.equal(Object.isFrozen(x),true);
+ c.workload='large';c.availableEquipment.pop();c.knownFacts.knownTornSacks=true;identity.source.slot=2;
+ assert.equal(a.workload,'medium');assert.equal(a.identity.source.slot,1);assert.equal(a.equipmentOptions.length,2);assert.deepEqual(a.knownFacts,{});
+ const direct=snapshotContract({...ident,source:{channel:'direct',employer:'delivery-clerk'}},records);
+ assert.equal(direct.wageCoins,39);assert.equal(direct.resource,'composure');assert.equal(direct.objectives.deadlineSeconds,null);
+ assert.throws(()=>snapshotContract({...ident,source:{channel:'direct',employer:'depot-foreman'}},records),/invalid_contract_source/);
+ for(const source of [{channel:'board',slot:0},{channel:'board',slot:7},{channel:'board',slot:1.5},{channel:'board',slot:1,employer:'depot-foreman'},{channel:'direct',employer:'depot-foreman',slot:1},{channel:'other'}])assert.throws(()=>snapshotContract({...ident,source},coal),/invalid_contract_source/);
+ assert.throws(()=>snapshotContract({...ident,characterId:''},coal),/invalid_contract_identity/);
+ // A board slot range is a source identity only. Actual initial 3+3 allocation and acceptance are J3.2+.
+ assert.equal(Object.hasOwn(a,'selectedIncident'),false);assert.equal(Object.hasOwn(a,'startedAt'),false);
+});
+
+test('REF-03 / INC-03 / XP-04 exact ten ordinary rows, thirty action rows, descriptions and metadata',()=>{
+ const I=doc('initial-incident-catalogue-v0-1.md'),R=doc('reference-job-content-review-v0-1.md');
+ const table=rows(I,/^\| (Coal|Pump|Records) \/ /);
+ const descriptions=new Map(rows(R,/^\| (Torn sack|Damaged handcart|Unstable cargo|Stubborn valve|Damaged tool|Unexpected pressure buildup|Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry|Strange Markings — (Coal|Pump|Records)) \|/));
+ const metadata=rows(I,/^\| (Torn sack|Damaged handcart|Unstable cargo|Stubborn valve|Damaged tool|Unexpected pressure buildup|Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry) \| \d/);
+ const all=defs.flatMap(d=>d.incidents);
+ assert.equal(all.length,10);assert.equal(new Set(all.map(i=>i.id)).size,10);assert.equal(all.flatMap(i=>i.actions).length,30);
+ assert.deepEqual(INCIDENT_BASE,{nonePercent:55,ordinaryPercent:40,darkPercent:5});
+ assert.deepEqual(INCIDENT_COOLDOWNS,{sameOrdinaryCompletedJobs:2,anyDarkCompletedJobs:5,sameRepeatableDarkCompletedJobs:30});
+ assert.deepEqual(NOVICE_INCIDENT_TIMING,{productiveSeconds:10,shortDurationFraction:{numerator:1,denominator:2}});
+ assert.deepEqual(ACTION_PROFILES,{safe:{durationSeconds:45,costPoints:2,baseSuccessPercent:100,recommendedMajor:0},skilled:{durationSeconds:25,costPoints:5,baseSuccessPercent:75,recommendedMajor:5},risky:{durationSeconds:5,costPoints:10,baseSuccessPercent:50,recommendedMajor:5}});
+ for(const d of defs){
+  for(const i of d.incidents){
+   const row=table.find(r=>r[0].split(' / ')[1]===i.name),m=metadata.find(r=>r[0]===i.name);
+   assert.ok(row&&m);assert.equal(i.description,descriptions.get(i.name));
+   assert.equal(i.classification,row[1].startsWith('Avoidable')?'avoidable':'external');
+   assert.deepEqual(i.baseWeight,{numerator:40,denominator:d.id==='checking-delivery-records'?4:3});
+   assert.equal(i.requiresEquipment,i.name==='Damaged handcart'?'handcart':undefined);
+   assert.equal(i.apparentDiscrepancyOnly,d.id==='checking-delivery-records'?true:undefined);
+   assert.deepEqual(i.actions.map(a=>a.label),row.slice(2,5));
+   assert.deepEqual(i.actions.map(a=>a.basePracticeXp),m[1].split('/').map(Number));
+   assert.deepEqual(i.actions.map(a=>a.attribute),[null,m[2],m[3]==='None'?null:m[3]]);
+   assert.deepEqual(i.actions.map(a=>a.focus),[false,true,i.name==='Unexpected pressure buildup']);
+   assert.deepEqual(i.actions.map(a=>a.ceilingPercent),[100,100,m[4]==='Yes'?95:100]);
+   assert.deepEqual(i.skilledFailure,{description:row[5],correctionRequired:true});
+   assert.equal(i.riskyFailure.description,row[6]);
+   assert.equal(i.riskyFailure.irreversibleLossPercentagePoints,Number(m[5].replace('pp','')));
+   assert.equal(i.riskyFailure.correctionRequired,i.riskyFailure.irreversibleLossPercentagePoints===0);
+   assert.equal(i.riskyFailure.lossCondition,i.name==='Unexpected pressure buildup'?'pump-non-operational':undefined);
+   for(const a of i.actions){
+    const profile=ACTION_PROFILES[a.profile];for(const [k,v] of Object.entries(profile))assert.equal(a[k],v);
+    assert.equal(a.resource,d.resource);assert.equal(a.minimumMajor,0);assert.equal(a.minimumRank,0);
+   }
+  }
+ }
+ assert.deepEqual(CORRECTION_PROFILE,{durationSeconds:45,costPoints:2,guaranteed:true,additionalPracticeXp:0});
+ assert.deepEqual(STRANGE_MARKINGS,{id:'strange-markings',repeatable:true,examine:{durationSeconds:15,resource:'composure',costPoints:2,guaranteed:true,basePracticeXp:0},ignore:{durationSeconds:0,costPoints:0,guaranteed:true,basePracticeXp:0}});
+ assert.deepEqual(defs.map(d=>d.darkDescription),['Coal','Pump','Records'].map(k=>descriptions.get('Strange Markings — '+k)));
+});
+
+test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus contextual alternatives',()=>{
+ const F=doc('universal-job-framework-v0-1.md'),R=doc('reference-job-content-review-v0-1.md');
+ const player=rows(F.split('## J7.3 — Routine player dialogue variants')[1].split('\n## ')[0],/^\| (Request work|Report for work|Inspect|Start work|Take a break|Resume work|Completion|Cancel before starting|Abandon work) \|/);
+ const employer=rows(R,/^\| (Report|Inspect \/ prepare|Start|Excellent|Satisfactory|Poor|Failed|Abandoned) \|/);
+ assert.equal(player.length,9);assert.equal(employer.length,8);
+ assert.deepEqual(PLAYER_DIALOGUE,Object.fromEntries(player.map(([k,...v])=>[k,v])));
+ for(const [i,d] of defs.entries())assert.deepEqual(EMPLOYER_DIALOGUE[d.employer],Object.fromEntries(employer.map(r=>[r[0],r[i+1]])));
+ assert.equal(Object.values(PLAYER_DIALOGUE).flat().length,27);
+ assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,24);
+ for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,...Object.values(EMPLOYER_CONTEXT_VARIANTS.late)])assert.ok(R.includes('“'+s+'”'));
+});

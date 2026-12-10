@@ -1,0 +1,150 @@
+{
+  "purpose": "Regression-only snapshot of the previously approved, still deployed legacy UI. Not a gameplay or generator authority. Remove/replace at separately approved P3 cutover.",
+  "runtimeBaseline": "1ab418815751b51b85e80f405ec4408d9cf8f384",
+  "legacySourceBlob": "3cc92eb45294761ba7f54602680424f78424910a",
+  "approvedDesignBlob": "a990eb223a0cd09e9033cfd0fd122778789cc160",
+  "legacyTree": [
+    [
+      "Arms",
+      [
+        "Melee",
+        "Pistols",
+        "Rifles",
+        "Scatterguns",
+        "Defense"
+      ]
+    ],
+    [
+      "Fieldcraft",
+      [
+        "Scavenging",
+        "Navigation",
+        "Foraging",
+        "Tracking"
+      ]
+    ],
+    [
+      "Industry",
+      [
+        "Hauling",
+        "Mining",
+        "Construction",
+        "Refining"
+      ]
+    ],
+    [
+      "Mechanics",
+      [
+        "Pressure Systems",
+        "Precision Mechanisms",
+        "Weapon Maintenance",
+        "Industrial Machinery"
+      ]
+    ],
+    [
+      "Craftsmanship",
+      [
+        "Smithing",
+        "Carpentry",
+        "Tailoring",
+        "Cooking"
+      ]
+    ],
+    [
+      "Medicine",
+      [
+        "Trauma",
+        "Surgery",
+        "Disease",
+        "Herbalism"
+      ]
+    ],
+    [
+      "Scholarship",
+      [
+        "Pall Research",
+        "Investigation",
+        "Engineering Theory"
+      ]
+    ],
+    [
+      "Commerce",
+      [
+        "Trading",
+        "Negotiation",
+        "Logistics",
+        "Contracts"
+      ]
+    ]
+  ],
+  "approvedTree": [
+    [
+      "Arms",
+      [
+        "Melee",
+        "Pistols",
+        "Rifles",
+        "Defense"
+      ]
+    ],
+    [
+      "Fieldcraft",
+      [
+        "Scavenging",
+        "Navigation",
+        "Foraging"
+      ]
+    ],
+    [
+      "Industry",
+      [
+        "Hauling",
+        "Mining",
+        "Construction",
+        "Refining"
+      ]
+    ],
+    [
+      "Mechanics",
+      [
+        "Pressure Systems",
+        "Precision Mechanisms",
+        "Weapon Maintenance",
+        "Industrial Machinery"
+      ]
+    ],
+    [
+      "Craftsmanship",
+      [
+        "Smithing",
+        "Carpentry",
+        "Tailoring",
+        "Cooking"
+      ]
+    ],
+    [
+      "Medicine",
+      [
+        "First Aid",
+        "Surgery",
+        "Herbalism"
+      ]
+    ],
+    [
+      "Scholarship",
+      [
+        "Pall Research",
+        "Investigation",
+        "Engineering Theory"
+      ]
+    ],
+    [
+      "Commerce",
+      [
+        "Trading",
+        "Logistics",
+        "Contracts"
+      ]
+    ]
+  ]
+}

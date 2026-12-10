@@ -66,31 +66,41 @@ for(const [key,[name,description]] of Object.entries(descriptions)){
     'Missing approved attribute name or description for '+key);
 }
 
-// Cross-check all Major Skills and subskills against canonical documentation.
+// P3 is separately gated. Retain the exact old UI regression expectation from
+// the accepted J1/J2 baseline, while separately checking the reconciled design.
+// Do not rewrite the deployed skill tree or treat its previews as saved ranks.
+const skillTransition=JSON.parse(read('scripts/fixtures/pre-progression-skill-ui.json'));
 const entries=[...canon.matchAll(/^\| \*\*(.+?)\*\* \| (.+?) \|$/gm)];
 const names=[...skills.matchAll(/\{major:'([^']+)', subskills:\[([^\]]+)\]\}/g)];
 assert.equal(entries.length,8,'Canon must list exactly eight majors');
 assert.equal(names.length,8,'UI must list exactly eight majors');
+assert.deepEqual(entries.map(m=>[m[1],m[2].split(', ')]),skillTransition.approvedTree,'Approved 28-branch target changed');
+assert.equal(entries.flatMap(m=>m[2].split(', ')).length,28,'Approved target must contain 28 branches');
 let subCount=0;
 for(let i=0;i<8;i++){
+  const [major,legacyParts]=skillTransition.legacyTree[i];
+  assert.equal(names[i][1],major,'Legacy Major Skill name/order differs from accepted runtime baseline');
   assert.equal(names[i][1],entries[i][1],'Major Skill name/order differs from canon');
   const parts=names[i][2].match(/'([^']+)'/g)?.map(x=>x.slice(1,-1))??[];
-  assert.deepEqual(parts,entries[i][2].split(', '),'Incorrect specialization list');
+  assert.deepEqual(parts,legacyParts,'Incorrect legacy specialization list before P3 cutover');
   subCount+=parts.length;
 }
-assert.equal(subCount,32,'All canonical 32 subskills must be represented');
+assert.equal(subCount,32,'All previously verified 32 legacy UI subskills must remain until coordinated P3');
 
-// Major Skills use 0–100 and show an owner-approved provisional 1/100 UI
-// baseline if no grant was recorded. Roman I–IV specializations, including
-// Smithing I, remain separate from Major Skill progression.
+// Verify both historical display exception and latest approved progression target.
+// UI checks below still assert all existing display offsets, rank previews and grants;
+// migration and UI changes require separate P3 scope, not a test relaxation.
 assert.ok(canon.includes('Major Skills use a long 0–100 progression') &&
   canon.includes('Specializations use a smaller tier structure') &&
   canon.includes('**1 / 100** instead of a dash') &&
   canon.includes('not a persisted level or an award of XP') &&
-  canon.includes('Roman numerals **I, II, III, IV**') &&
+  canon.includes('**I–VI**') &&
   canon.includes('starting specialization preview') &&
-  canon.includes('grants **+3 levels** to the chosen background Major Skill'),
-  'Canonical progression rule changed: revisit UI treatment before merging');
+  canon.includes('grants **+3 levels** to the chosen background Major Skill') &&
+  canon.includes('Actual-level migration and origin specialization grants') &&
+  canon.includes('Stored 3 = 1,000 XP; stored 1 = 200 XP; absent/zero = 0 XP') &&
+  canon.includes('remove the former display-only 1 and route offset'),
+  'Canonical progression and staged legacy exception changed: review before merging');
 assert.ok(panelMarkup.includes("majorSkillBonuses[major]") &&
   panelMarkup.includes("majorSkillDisplayLevel(origin,major,majorSkillBonuses)+' / 100'") &&
   panelMarkup.includes("majorSkillDisplayLevel(origin,major,majorSkillBonuses)") &&
