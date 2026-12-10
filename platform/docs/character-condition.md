@@ -1,5 +1,7 @@
 # J1.0 — Shared Character Condition: final technical specification
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](../../docs/05-gameplay/jobs/master-development-handoff-v0-1.md). J1 is accepted for its foundation scope; the Master Handoff and current implementation roadmap govern later milestones. Keep T01–T15/A1–A4, all canonical recovery rules and historical J1 approval boundaries. Later employment integration does not reopen them.
+
 **2026-12-01 · Gameplay and technical plan approved, including T01–T15 and A1–A4; owner authorized J1.1 and merge of the verified documentation PR. No production migration or J1.2 authorization.** Architecture and roadmap approved in principle. Current design: PR #75 head d8441e6fbf1bd0a5f3258da65dbdc1d5aaec3e50; runtime audit: main 56d37a66d1f55f1d074d845d51284e927b25ff1c. [Canonical gameplay rules](../../docs/01-player/character-condition-and-recovery.md) are the sole numerical authority; this plan describes implementation, not a second set of formulas.
 
 ## Scope and reconciliation

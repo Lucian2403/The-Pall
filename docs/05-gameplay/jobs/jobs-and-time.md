@@ -1,5 +1,7 @@
 # Jobs and Time System
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](master-development-handoff-v0-1.md). For initial novice employment the Framework's Dec 7 exact 10 productive seconds (D/2 when D≤10s) supersedes the historical two-minute job window. Travel rules are not revised by implication. Approved notice standard and separate productive/elapsed time remain.
+
 **Current employment baseline:** see [Job System Design v0.1](job-system-design-v0-1.md) (owner direction, 2026-11-29). This document retains earlier time/interaction guidance, travel examples and illustrative profession examples. Where employment guidance conflicts with v0.1, see its reconciliation and open-question register; do not implement conflicting examples as rules. The three reference families and [Universal Job Framework](universal-job-framework-v0-1.md) inform the approved-in-principle architecture; Job Framework work remains separately gated. J1.1 condition persistence is the current authorized increment.
 
 ## Core rule
