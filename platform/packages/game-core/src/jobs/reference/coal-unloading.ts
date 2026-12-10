@@ -1,6 +1,11 @@
 /** Approved Coal Unloading reference content; no profession-specific execution. */
-import {BASE_WAGES, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
+import {BASE_WAGES, INCIDENT_BASE, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
 import type {ProfessionIdentity} from '../../character/progression-identities.js';
+
+const ordinaryIncidentWeight = {
+  numerator: INCIDENT_BASE.ordinaryPercent,
+  denominator: 3,
+} as const;
 
 export const COAL_UNLOADING = {
   id: "coal-unloading",
@@ -21,11 +26,11 @@ export const COAL_UNLOADING = {
     medium: {durationSeconds: 240, resourcePoints: 20, baseCoins: BASE_WAGES.medium},
     large: {durationSeconds: 360, resourcePoints: 30, baseCoins: BASE_WAGES.large},
   },
-  conditions: ["intact","damaged","poorly-secured"],
+  conditions: ["intact", "damaged", "poorly-secured"],
   equipment: [
-    {"id":"manual-carrying","label":"Manual carrying","durationPercent":100,"costPercent":100},
-    {"id":"wheelbarrow","label":"Wheelbarrow","durationPercent":85,"costPercent":75},
-    {"id":"handcart","label":"Handcart","durationPercent":75,"costPercent":60},
+    {id: "manual-carrying", label: "Manual carrying", durationPercent: 100, costPercent: 100},
+    {id: "wheelbarrow", label: "Wheelbarrow", durationPercent: 85, costPercent: 75},
+    {id: "handcart", label: "Handcart", durationPercent: 75, costPercent: 60},
   ],
   notices: [
     {
@@ -55,7 +60,7 @@ export const COAL_UNLOADING = {
       name: "Torn sack",
       description: "The side of a coal sack has split. The coal is starting to come through.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       actions: [
         createIncidentAction("safe", {
           label: "Repack coal",
@@ -75,15 +80,22 @@ export const COAL_UNLOADING = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Repacking required","correctionRequired":true},
-      riskyFailure: {"description":"Minor coal loss","correctionRequired":false,"irreversibleLossPercentagePoints":10},
+      skilledFailure: {
+        description: "Repacking required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Minor coal loss",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 10,
+      },
     },
     {
       id: "damaged-handcart",
       name: "Damaged handcart",
       description: "Something's wrong with one of the handcart wheels. It isn't turning properly.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       requiresEquipment: "handcart",
       actions: [
         createIncidentAction("safe", {
@@ -104,15 +116,22 @@ export const COAL_UNLOADING = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Replacement required","correctionRequired":true},
-      riskyFailure: {"description":"Cart breaks; replacement required","correctionRequired":true,"irreversibleLossPercentagePoints":0},
+      skilledFailure: {
+        description: "Replacement required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Cart breaks; replacement required",
+        correctionRequired: true,
+        irreversibleLossPercentagePoints: 0,
+      },
     },
     {
       id: "unstable-cargo",
       name: "Unstable cargo",
       description: "The load has shifted. Move it as it is and some of the coal could fall.",
       classification: "avoidable",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       actions: [
         createIncidentAction("safe", {
           label: "Unload and restack",
@@ -133,8 +152,15 @@ export const COAL_UNLOADING = {
           basePracticeXp: 25,
         }),
       ],
-      skilledFailure: {"description":"Restacking required","correctionRequired":true},
-      riskyFailure: {"description":"Significant coal loss","correctionRequired":false,"irreversibleLossPercentagePoints":30},
+      skilledFailure: {
+        description: "Restacking required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Significant coal loss",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 30,
+      },
     },
   ],
   darkDescription: "There are some unfamiliar marks on the side of one of the sacks.",
