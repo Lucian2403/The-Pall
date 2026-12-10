@@ -1,6 +1,11 @@
 /** Approved Steam Pump Maintenance reference content; no profession-specific execution. */
-import {BASE_WAGES, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
+import {BASE_WAGES, INCIDENT_BASE, NOVICE_REQUIREMENTS, createIncidentAction, type Definition} from '../definitions.js';
 import type {ProfessionIdentity} from '../../character/progression-identities.js';
+
+const ordinaryIncidentWeight = {
+  numerator: INCIDENT_BASE.ordinaryPercent,
+  denominator: 3,
+} as const;
 
 export const STEAM_PUMP_MAINTENANCE = {
   id: "steam-pump-maintenance",
@@ -21,10 +26,10 @@ export const STEAM_PUMP_MAINTENANCE = {
     medium: {durationSeconds: 360, resourcePoints: 15, baseCoins: BASE_WAGES.medium},
     large: {durationSeconds: 480, resourcePoints: 20, baseCoins: BASE_WAGES.large},
   },
-  conditions: ["pressure-leak","blocked-valve","loose-connection","worn-seal"],
+  conditions: ["pressure-leak", "blocked-valve", "loose-connection", "worn-seal"],
   equipment: [
-    {"id":"basic-tools","label":"Basic tools","durationPercent":100,"costPercent":100},
-    {"id":"maintenance-toolkit","label":"Maintenance toolkit","durationPercent":80,"costPercent":75},
+    {id: "basic-tools", label: "Basic tools", durationPercent: 100, costPercent: 100},
+    {id: "maintenance-toolkit", label: "Maintenance toolkit", durationPercent: 80, costPercent: 75},
   ],
   notices: [
     {
@@ -54,7 +59,7 @@ export const STEAM_PUMP_MAINTENANCE = {
       name: "Stubborn valve",
       description: "The valve won't turn. It seems to be stuck.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       actions: [
         createIncidentAction("safe", {
           label: "Request assistance",
@@ -75,15 +80,22 @@ export const STEAM_PUMP_MAINTENANCE = {
           basePracticeXp: 25,
         }),
       ],
-      skilledFailure: {"description":"Assistance required","correctionRequired":true},
-      riskyFailure: {"description":"Valve damaged; corrective repair required","correctionRequired":true,"irreversibleLossPercentagePoints":0},
+      skilledFailure: {
+        description: "Assistance required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Valve damaged; corrective repair required",
+        correctionRequired: true,
+        irreversibleLossPercentagePoints: 0,
+      },
     },
     {
       id: "damaged-tool",
       name: "Damaged tool",
       description: "The tool you're using is damaged. It might not hold if you carry on with it.",
       classification: "external",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       actions: [
         createIncidentAction("safe", {
           label: "Request replacement",
@@ -103,15 +115,22 @@ export const STEAM_PUMP_MAINTENANCE = {
           basePracticeXp: 0,
         }),
       ],
-      skilledFailure: {"description":"Replacement required","correctionRequired":true},
-      riskyFailure: {"description":"Tool breaks; replacement required","correctionRequired":true,"irreversibleLossPercentagePoints":0},
+      skilledFailure: {
+        description: "Replacement required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Tool breaks; replacement required",
+        correctionRequired: true,
+        irreversibleLossPercentagePoints: 0,
+      },
     },
     {
       id: "pressure-buildup",
       name: "Unexpected pressure buildup",
       description: "The pressure in the pump is rising while you're working on it.",
       classification: "avoidable",
-      baseWeight: {"numerator":40,"denominator":3},
+      baseWeight: ordinaryIncidentWeight,
       actions: [
         createIncidentAction("safe", {
           label: "Release pressure slowly",
@@ -133,8 +152,16 @@ export const STEAM_PUMP_MAINTENANCE = {
           basePracticeXp: 25,
         }),
       ],
-      skilledFailure: {"description":"Manual pressure release required","correctionRequired":true},
-      riskyFailure: {"description":"Pump damage; major contractual violation","correctionRequired":false,"irreversibleLossPercentagePoints":100,"lossCondition":"pump-non-operational"},
+      skilledFailure: {
+        description: "Manual pressure release required",
+        correctionRequired: true,
+      },
+      riskyFailure: {
+        description: "Pump damage; major contractual violation",
+        correctionRequired: false,
+        irreversibleLossPercentagePoints: 100,
+        lossCondition: "pump-non-operational",
+      },
     },
   ],
   darkDescription: "You notice unfamiliar markings beneath the pump housing.",
