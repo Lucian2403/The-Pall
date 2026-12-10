@@ -1,5 +1,7 @@
 # Steam Pump Maintenance — Procedural Job Family v0.1
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](master-development-handoff-v0-1.md). The later approved Framework workload/equipment, wages/objectives and novice incident sections and the Initial Incident Catalogue and Reference Job Content Review govern. Earlier deferred balance and example incident options are historical; preserve the three locked notice strings.
+
 **Status (2026-12-01):** Owner provisionally approved identity, reuse-only design constraint, procedural circumstances, preparation and incident catalogue. Performance objectives and character influence approved; detailed outcome tuning and E2E walkthrough remain pending. Documentation only; no framework implementation authorized.
 
 ## Identity and design constraint

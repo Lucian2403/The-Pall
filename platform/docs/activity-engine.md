@@ -1,5 +1,7 @@
 # Universal activity engine — first increment
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](../../docs/05-gameplay/jobs/master-development-handoff-v0-1.md). The accepted J1/J2 foundations and the Master Handoff govern the present architecture. See productive-work-engine.md and job-generation-contracts.md for subsequent runtime evidence and employment-specific integration gaps. Historical fixed-rest and no-checkpoint descriptions remain historical.
+
 ## J1.0 specification — approved (2026-12-01)
 The sections below describe the existing runtime, not the new Free Play rules. See [canonical condition rules](../../docs/01-player/character-condition-and-recovery.md) and [J1 technical plan](character-condition.md). J1 will move Free Play condition out of Home JSON, enable gradual stoppable Bed Rest and retain ordinary city travel as passive recovery. The existing fixed-end rest, full-restore completion hook and no-running-cancellation statements are historical implementation descriptions; legacy commitments remain honored at cutover. No general job cancellation, productive work or job framework is introduced. J2 remains separate. J1.1 is separately authorized; no production migration or later increment.
 

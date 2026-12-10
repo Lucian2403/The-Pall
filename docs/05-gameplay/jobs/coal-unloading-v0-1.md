@@ -1,5 +1,7 @@
 # Coal Unloading — Procedural Job Family v0.1
 
+**Source precedence — 2026-12-09:** See [Master Development Handoff](../../05-gameplay/jobs/master-development-handoff-v0-1.md). The later approved Framework sections on workload/equipment, wages/objectives, incident weights and fixed novice timing, the Initial Incident Catalogue and Reference Job Content Review supersede conflicting historical timing, rank, injury, XP, incident and balance examples below. Preserve the three locked notice strings.
+
 **Status (2026-11-30):** Procedural variables, preparation/work mechanics, incident rules, character influence and objective-based performance evaluation approved by the owner in design chat. Calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
 
 ## Identity and lifecycle
