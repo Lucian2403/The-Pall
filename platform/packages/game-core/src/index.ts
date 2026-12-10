@@ -44,6 +44,9 @@ export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.j
 export {startWorkState,validateWorkState,nextWorkBoundary,advanceWork,transitionWork,projectWork} from './character/work-timeline.js';
 export type {ResolutionContext,ProductiveWorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
 
+// Approved identity data only; P3 remains the future authoritative progression owner.
+export {PROGRESSION_IDENTITIES} from './character/progression-identities.js';
+export type {MajorSkill, Specialization, ProfessionIdentity} from './character/progression-identities.js';
 // J3.1 pure authored content only; no employment route or progression owner.
 export {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT,NOVICE_REQUIREMENTS,ACTION_PROFILES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,contractWage,objectiveTerms} from './jobs/definitions.js';
 export type {JobFamily,Workload,Demand,Definition,JobResource,JobAttribute,Employer,Workplace,EquipmentId,ConditionId,NoticeId,NoticeGuard,Objective,Requirements,Equipment,WorkloadTerms,Notice,ActionProfile,ActionMetadata,Incident,ApproachTerms,ObjectiveTerms,KnownFacts,CandidateInput,ContractSource,ContractIdentity,ImmutableContract} from './jobs/definitions.js';

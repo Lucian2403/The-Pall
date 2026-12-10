@@ -184,3 +184,131 @@ test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus conte
  assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,24);
  for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,...Object.values(EMPLOYER_CONTEXT_VARIANTS.late)])assert.ok(R.includes('“'+s+'”'));
 });
+
+
+// Independent, fixed resolved catalogue extracted from merged J3.1, before
+// any refactoring. Do not regenerate this fixture from the implementation.
+const baseline = JSON.parse(readFileSync(new URL('./fixtures/j3-1-reference-baseline.json', import.meta.url), 'utf8'));
+
+test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () => {
+  assert.equal(baseline.baseline, 'dc1f12a04f8a4b6536e954815dead084bf6802a5');
+  assert.equal(baseline.sourceBlob, 'a1ce68850afe53c988ea723adf09f13cc3ad7eb4');
+  const actual = {REFERENCE_JOBS, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS};
+  function assertDeeplyFrozen(value) {
+    if (value !== null && typeof value === 'object') {
+      assert.ok(Object.isFrozen(value));
+      for (const child of Object.values(value)) assertDeeplyFrozen(child);
+    }
+  }
+  for (const [key, value] of Object.entries(actual)) {
+    assert.deepEqual(value, baseline[key], key);
+    assert.deepEqual(Object.keys(value), Object.keys(baseline[key]), key + ' order');
+    assertDeeplyFrozen(value);
+  }
+});
+
+test('J3.1.1 immutable board/direct snapshots preserve all nine notices and contract terms', () => {
+  // Expected data uses the pre-refactor fixture, independent wage table and
+  // original objective arithmetic, not the current construction functions.
+  const cases = [
+    [coal, ['standard','urgent','careful']],
+    [{...coal, demand:'urgent', knownFacts:{shiftDeadlineRepresented:true}, notice:'coal-urgent'}, ['urgent']],
+    [{...coal, condition:'damaged', knownFacts:{knownTornSacks:true}, notice:'coal-damaged'}, ['standard','urgent','careful']],
+    [pump, ['standard','urgent','careful']],
+    [{...pump, condition:'blocked-valve', knownFacts:{knownBlockage:true}, notice:'pump-valve'}, ['standard','urgent','careful']],
+    [{...pump, demand:'careful', condition:'worn-seal', knownFacts:{sealServiceInScope:true}, notice:'pump-careful'}, ['careful']],
+    [records, ['standard','urgent','careful']],
+    [{...records, condition:'incomplete', knownFacts:{knownMissingEntries:true}, notice:'records-incomplete'}, ['standard','urgent','careful']],
+    [{...records, demand:'urgent', knownFacts:{collectionDeadlineRepresented:true}, notice:'records-urgent'}, ['urgent']],
+  ];
+  const wages = {small:{standard:25,urgent:29,careful:28},medium:{standard:30,urgent:35,careful:33},large:{standard:35,urgent:40,careful:39}};
+  const approaches = {
+    careful:{durationPercent:125,costPercent:80,avoidableRiskPercent:75},
+    standard:{durationPercent:100,costPercent:100,avoidableRiskPercent:100},
+    rushed:{durationPercent:80,costPercent:125,avoidableRiskPercent:125},
+  };
+  let count = 0;
+  for (const [original, demands] of cases) {
+    const d = baseline.REFERENCE_JOBS[original.family];
+    for (const demand of demands) for (const workload of ['small','medium','large']) {
+      const c = {...original, demand, workload};
+      const w = d.workloads[workload];
+      const B = w.durationSeconds;
+      for (const source of [{channel:'board',slot:1}, {channel:'direct',employer:d.employer}]) {
+        const identity = {...ident, source};
+        const expected = {
+          identity, definitionVersion:1, family:d.id, name:d.name, difficulty:d.difficulty,
+          employer:d.employer, employerName:d.employerName, workplace:d.workplace, workplaceName:d.workplaceName,
+          major:d.major, specialization:d.specialization, relevantAttribute:d.relevantAttribute,
+          requirements:d.requirements, workload, demand, condition:c.condition, knownFacts:c.knownFacts,
+          notice:d.notices.find(n=>n.id===c.notice),
+          equipmentOptions:d.equipment.filter(e=>c.availableEquipment.includes(e.id)),
+          approaches, baseDurationSeconds:B, baseResourcePoints:w.resourcePoints,
+          resource:d.resource, wageCoins:wages[workload][demand],
+          objectives:{
+            primary:demand==='careful'?d.objectives.carefulPrimary:d.objectives.standardPrimary,
+            qualityBonus:demand==='careful'?d.objectives.carefulBonus:null,
+            bonusWithinSeconds:demand==='careful'?null:demand==='urgent'?B*.8:B,
+            deadlineSeconds:demand==='urgent'?B*1.25:null,
+            poorOverrunThroughSeconds:demand==='urgent'?B*1.5625:null,
+          },
+          incidentCatalogue:d.incidents, darkDescription:d.darkDescription,
+        };
+        const actual = snapshotContract(identity, c);
+        assert.deepEqual(actual, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
+        assert.ok(Object.isFrozen(actual) && Object.isFrozen(actual.identity.source) &&
+          Object.isFrozen(actual.requirements) && Object.isFrozen(actual.incidentCatalogue) &&
+          Object.isFrozen(actual.objectives) && Object.isFrozen(actual.notice));
+        count++;
+      }
+    }
+  }
+  assert.equal(count, 126);
+});
+
+test('J3.1.1 both compatibility boundaries retain exact errors and false/absent facts', () => {
+  const examples = [
+    [{...coal, condition:'damaged'}, 'knownTornSacks', 'coal-damaged', {condition:'intact'}],
+    [{...coal, demand:'urgent'}, 'shiftDeadlineRepresented', 'coal-urgent', {demand:'standard'}],
+    [{...pump, condition:'blocked-valve', knownFacts:{}}, 'knownBlockage', 'pump-valve', {condition:'pressure-leak'}],
+    [{...pump, demand:'careful', condition:'worn-seal', knownFacts:{}}, 'sealServiceInScope', 'pump-careful', {demand:'standard'}],
+    [{...records, condition:'incomplete', knownFacts:{}}, 'knownMissingEntries', 'records-incomplete', {condition:'complete'}],
+    [{...records, demand:'urgent', knownFacts:{}}, 'collectionDeadlineRepresented', 'records-urgent', {demand:'careful'}],
+    [{...pump, knownFacts:{}}, 'reportedPressureLeak', 'pump-leak', {condition:'blocked-valve'}],
+  ];
+  const exactError = message => error => error instanceof Error && error.message === message;
+  for (const [good, fact, notice, contradictory] of examples) {
+    const valid = {...good, notice, knownFacts:{[fact]:true}};
+    assert.equal(validateCandidate(valid).notice, notice);
+    assert.ok(compatible(valid).includes(notice));
+    const invalid = {...valid, ...contradictory};
+    assert.throws(()=>validateCandidate(invalid), exactError('incompatible_job_known_facts'));
+    assert.throws(()=>compatible(invalid), exactError('incompatible_job_known_facts'));
+    for (const knownFacts of [{}, {[fact]:false}]) {
+      const absent = {...invalid, knownFacts};
+      assert.throws(()=>validateCandidate(absent), exactError('incompatible_job_notice'));
+      assert.ok(!compatible(absent).includes(notice));
+    }
+  }
+  assert.throws(()=>validateCandidate({...coal, knownFacts:{knownTornSacks:'true'}}), exactError('invalid_job_known_facts'));
+  assert.deepEqual(compatible({...coal, availableEquipment:['manual-carrying']}), []);
+  assert.deepEqual(compatible({...pump, condition:'loose-connection'}), ['pump-leak']);
+});
+
+test('J3.1.1 canonical progression identities cover the approved tree without legacy state', async () => {
+  const {PROGRESSION_IDENTITIES} = await import('../dist/character/progression-identities.js');
+  const approved = readFileSync(new URL('../../../../docs/01-player/skills-progression.md', import.meta.url), 'utf8');
+  const tree = [...approved.matchAll(/^\| \*\*(.+?)\*\* \| (.+?) \|$/gm)]
+    .map(m=>[m[1],m[2].split(', ')]);
+  assert.deepEqual(Object.entries(PROGRESSION_IDENTITIES), tree);
+  assert.equal(tree.length, 8);
+  const branches = tree.flatMap(([,specializations])=>specializations);
+  assert.equal(branches.length, 28);
+  assert.equal(new Set(branches).size, 28);
+  assert.ok(Object.isFrozen(PROGRESSION_IDENTITIES));
+  for (const [major, specializations] of Object.entries(PROGRESSION_IDENTITIES)) {
+    assert.ok(Object.isFrozen(specializations), major);
+  }
+  for (const d of defs) assert.ok(PROGRESSION_IDENTITIES[d.major].includes(d.specialization));
+  assert.throws(()=>validateDefinition({...defs[0], major:'Arms', specialization:'Melee'}), /invalid_authored_job_definition/);
+});
