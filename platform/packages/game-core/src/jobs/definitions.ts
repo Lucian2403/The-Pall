@@ -5,8 +5,8 @@ export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
 export type Workload=typeof WORKLOADS[number];
 export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
 export type Demand=typeof DEMANDS[number];
-export type MajorSkill='Industry'|'Mechanics'|'Commerce';
-export type Specialization='Hauling'|'Pressure Systems'|'Contracts';
+import type {MajorSkill, Specialization} from '../character/progression-identities.js';
+export type {MajorSkill, Specialization} from '../character/progression-identities.js';
 export type JobResource='stamina'|'composure';
 export type JobAttribute='STR'|'DEX'|'INT';
 export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk';
@@ -56,9 +56,37 @@ export const DEMAND_WAGE_PERCENT=Object.freeze({standard:100,urgent:115,careful:
 export const BASE_WAGES=Object.freeze({small:25,medium:30,large:35} as const);
 export const ACTION_PROFILES=Object.freeze({
  safe:Object.freeze({durationSeconds:45,costPoints:2,baseSuccessPercent:100,recommendedMajor:0}),
- skilled:Object.freeze({durationSeconds:25,costPoints:5,baseSuccessPercent:75,recommendedMajor:5}),
- risky:Object.freeze({durationSeconds:5,costPoints:10,baseSuccessPercent:50,recommendedMajor:5}),
+ skilled:Object.freeze({durationSeconds:25,costPoints:5,baseSuccessPercent:75,recommendedMajor:NOVICE_REQUIREMENTS.recommendedMajor}),
+ risky:Object.freeze({durationSeconds:5,costPoints:10,baseSuccessPercent:50,recommendedMajor:NOVICE_REQUIREMENTS.recommendedMajor}),
 } as const);
+/** Authored action-specific metadata; profile parameters have one authority.
+ * Focus defaults to the Skilled profile. Only hazardous actions lower the
+ * normal ceiling, and only explicitly authored actions override Focus.
+ */
+type AuthoredAction = Readonly<{
+  label: string;
+  resource: JobResource;
+  attribute?: JobAttribute | null;
+  focus?: boolean;
+  ceilingPercent?: number;
+  basePracticeXp: ActionMetadata['basePracticeXp'];
+}>;
+
+export function createIncidentAction(profile: ActionProfile, action: AuthoredAction): ActionMetadata {
+  return {
+    label: action.label,
+    profile,
+    ...ACTION_PROFILES[profile],
+    resource: action.resource,
+    ceilingPercent: action.ceilingPercent ?? 100,
+    attribute: action.attribute ?? null,
+    focus: action.focus ?? (profile === 'skilled'),
+    minimumMajor: NOVICE_REQUIREMENTS.minimumMajor,
+    minimumRank: NOVICE_REQUIREMENTS.minimumRank,
+    basePracticeXp: action.basePracticeXp,
+  };
+}
+
 /** Metadata only; actual probability, cooldown, cost and XP accounting is J5/J6. */
 export const INCIDENT_BASE=Object.freeze({nonePercent:55,ordinaryPercent:40,darkPercent:5});
 export const STRANGE_MARKINGS=Object.freeze({
