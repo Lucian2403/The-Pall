@@ -31,8 +31,8 @@
       ?'Your second-job route granted +1 to '+major+'. The 1/100 baseline is still provisional.'
       :'Major Skill on the 100-level scale. Without a saved grant, 1/100 is a provisional display baseline.';
   }
-  // A derived introductory *preview*, not a persisted rank. Roman I-IV are
-  // now the proposed tiers; no backend specialization ledger exists yet.
+  // Pre-P3 introductory preview, not a persisted rank. Approved ranks are
+  // I–VI; preserve this legacy display until the authoritative cutover.
   function startingSpecialization(major:string,skill:string):boolean{
     return (origin==='Millhand'&&major==='Craftsmanship'&&skill==='Smithing'&&
       (majorSkillBonuses.Craftsmanship??0)>=3)||
