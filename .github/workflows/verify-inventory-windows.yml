@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'platform/packages/game-core/src/character/condition.ts'
+      - 'platform/packages/game-core/src/character/progression-identities.ts'
+      - 'platform/packages/game-core/src/jobs/**'
       - 'platform/apps/api/src/character-condition-store.ts'
       - 'platform/apps/api/src/inventory-*.ts'
       - 'platform/apps/web/src/lib/*Inventory*.svelte'
