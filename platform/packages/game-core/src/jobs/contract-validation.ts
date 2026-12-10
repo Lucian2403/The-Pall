@@ -28,17 +28,34 @@ const FACT_KEYS:Readonly<Record<JobFamily,readonly (keyof KnownFacts)[]>>=Object
  'steam-pump-maintenance':Object.freeze(['reportedPressureLeak','knownBlockage','sealServiceInScope'] as const),
  'checking-delivery-records':Object.freeze(['ledgerComparison','knownMissingEntries','collectionDeadlineRepresented'] as const),
 });
+// These predicates are shared by fact validation and notice compatibility.
+function isDamagedCargo(condition: ConditionId): boolean {
+  return condition === 'damaged';
+}
+function isBlockedValve(condition: ConditionId): boolean {
+  return condition === 'blocked-valve';
+}
+function isIncompleteRecords(condition: ConditionId): boolean {
+  return condition === 'incomplete';
+}
+function isUrgentDemand(demand: CandidateInput['demand']): boolean {
+  return demand === 'urgent';
+}
+function isCarefulDemand(demand: CandidateInput['demand']): boolean {
+  return demand === 'careful';
+}
+
 function validateFacts(family:JobFamily,condition:ConditionId,demand:CandidateInput['demand'],value:unknown):KnownFacts {
  if(!record(value)||!exactKeys(value,[],FACT_KEYS[family])||
    !Object.values(value).every(x=>typeof x==='boolean'))return fail('invalid_job_known_facts');
  const facts=value as KnownFacts;
- if((facts.knownTornSacks&&condition!=='damaged')||
-    (facts.shiftDeadlineRepresented&&demand!=='urgent')||
+ if((facts.knownTornSacks&&!isDamagedCargo(condition))||
+    (facts.shiftDeadlineRepresented&&!isUrgentDemand(demand))||
     (facts.reportedPressureLeak&&condition!=='pressure-leak'&&condition!=='loose-connection')||
-    (facts.knownBlockage&&condition!=='blocked-valve')||
-    (facts.sealServiceInScope&&demand!=='careful')||
-    (facts.knownMissingEntries&&condition!=='incomplete')||
-    (facts.collectionDeadlineRepresented&&demand!=='urgent'))return fail('incompatible_job_known_facts');
+    (facts.knownBlockage&&!isBlockedValve(condition))||
+    (facts.sealServiceInScope&&!isCarefulDemand(demand))||
+    (facts.knownMissingEntries&&!isIncompleteRecords(condition))||
+    (facts.collectionDeadlineRepresented&&!isUrgentDemand(demand)))return fail('incompatible_job_known_facts');
  return {...facts};
 }
 type Circumstances=Omit<CandidateInput,'notice'>;
@@ -59,15 +76,15 @@ function guard(notice:Notice,c:Circumstances):boolean {
  const f=c.knownFacts;
  switch(notice.guard){
   case 'handcart-available':return c.availableEquipment.includes('handcart');
-  case 'urgent-shift':return c.demand==='urgent'&&f.shiftDeadlineRepresented===true;
-  case 'known-torn-sacks':return c.condition==='damaged'&&f.knownTornSacks===true;
+  case 'urgent-shift':return isUrgentDemand(c.demand)&&f.shiftDeadlineRepresented===true;
+  case 'known-torn-sacks':return isDamagedCargo(c.condition)&&f.knownTornSacks===true;
   case 'reported-pressure-leak':return f.reportedPressureLeak===true&&
    (c.availableEquipment.includes('basic-tools')||c.availableEquipment.includes('maintenance-toolkit'));
-  case 'known-blockage':return c.condition==='blocked-valve'&&f.knownBlockage===true;
-  case 'careful-seals':return c.demand==='careful'&&f.sealServiceInScope===true;
+  case 'known-blockage':return isBlockedValve(c.condition)&&f.knownBlockage===true;
+  case 'careful-seals':return isCarefulDemand(c.demand)&&f.sealServiceInScope===true;
   case 'ledger-comparison':return f.ledgerComparison===true;
-  case 'known-missing-entries':return c.condition==='incomplete'&&f.knownMissingEntries===true;
-  case 'urgent-collection':return c.demand==='urgent'&&f.collectionDeadlineRepresented===true;
+  case 'known-missing-entries':return isIncompleteRecords(c.condition)&&f.knownMissingEntries===true;
+  case 'urgent-collection':return isUrgentDemand(c.demand)&&f.collectionDeadlineRepresented===true;
  }
 }
 /** Returns only compatible reviewed copy, in authored order. Empty means no offer.
