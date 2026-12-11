@@ -3,6 +3,7 @@
     import { goto } from "$app/navigation";
     import {jobBoardHref} from "./job-board-preview";
     import JobBoard from "./JobBoard.svelte";
+    import EmploymentPanel from "./EmploymentPanel.svelte";
     import {
         cityWalkingSeconds,
         activityRunning,activityDeadline,activityBlocks,
@@ -19,8 +20,8 @@
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,requestedJobBoard=false,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean } = $props();
+        onReviewAnnouncement,onActivityStatus,onCoins,requestedJobBoard=false,requestedDepot=false,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;requestedDepot?:boolean;onCoins?:(coins:number)=>void } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -36,6 +37,12 @@
         disposed = false;
     let controller: AbortController | undefined;
     let activitySync:ReturnType<typeof createActivitySync>|undefined;
+    let employmentView:ReturnType<typeof EmploymentPanel>|undefined;
+    function employmentStatus(snapshot:TimedActivityStatus,coins:number){
+        if(!city||!acceptsActivitySnapshot({...city,activity:city.activity??null},snapshot))return;
+        city={...city,...snapshot};onActivityStatus?.(snapshot);onCoins?.(coins);
+        activitySync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),snapshot.clock.receivedAt);
+    }
     // The owning shell requests one fresh city snapshot after Stop Rest.
     export function refreshActivity(){return load();}
     let audio: ReturnType<typeof createCityMapAudio> | undefined;
@@ -59,7 +66,8 @@
     const selected = $derived(points.find((p) => p.id === selectedId));
     const activityBusy = $derived(activityRunning(city?.activity));
     const showBoard=$derived(requestedJobBoard&&city?.currentLocationId==="job-board"&&!city.journey);
-    $effect(()=>{if(requestedJobBoard)selectedId="job-board";});
+    const showDepot=$derived(requestedDepot&&city?.employmentEnabled&&city.currentLocationId==="depot"&&!city.journey);
+    $effect(()=>{if(requestedJobBoard)selectedId="job-board";else if(requestedDepot)selectedId="depot";});
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -98,6 +106,7 @@
     );
     function href(p: CityPointOfInterest | undefined) {
         if(p?.availability==="available"&&p.destination==="jobs")return jobBoardHref(characterId);
+        if(p?.availability==="available"&&p.destination==="employment-depot")return root+"/overview?view=depot";
         return p?.availability === "available" &&
             p.destination &&
             /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(p.destination)
@@ -127,7 +136,7 @@
         )
             selectedId =
                 snapshot.journey?.destinationId ?? snapshot.currentLocationId;
-        audio?.set(snapshot.journey ? "walking" : "city");
+        audio?.set(snapshot.journey ? "walking" : showDepot ? null : "city");
         if (
             !snapshot.journey &&
             (snapshot.arrived ||
@@ -183,6 +192,7 @@
             )
                 throw Error("City data unavailable");
             await apply(snapshot);
+            if(employmentView)await employmentView.refresh();
             return true;
         } catch (error) {
             if (!disposed) {
@@ -280,7 +290,11 @@
     {:else}<span class="poi-icon symbol" aria-hidden="true">{p.symbol}</span
         >{/if}
 {/snippet}
-{#if showBoard}
+{#if showBoard&&city?.employmentEnabled}
+  <EmploymentPanel bind:this={employmentView} {characterId} mode="board" {city} onStatus={employmentStatus}/>
+{:else if showDepot&&city}
+  <EmploymentPanel bind:this={employmentView} {characterId} mode="depot" {city} onStatus={employmentStatus}/>
+{:else if showBoard}
   <JobBoard/>
 {:else}
 <main class="city-workspace" aria-labelledby="city-overview-title">
