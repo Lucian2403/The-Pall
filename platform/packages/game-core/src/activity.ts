@@ -98,10 +98,11 @@ export function requiresActivityNotification(seconds:number):boolean {
   return seconds > ACTIVITY_NOTIFICATION_SECONDS;
 }
 export type GameNotification = Readonly<{
-  id:string; kind:string; title:string; message:string; createdAt:string; readAt:string|null;
+  id:string; kind:string; title:string; message:string; createdAt:string; readAt:string|null; href?:string; resolvedAt?:string|null;
 }>;
 export type NotificationInbox = Readonly<{items:readonly GameNotification[]; unread:number}>;
 export type ActivityStatusSnapshot = ActivitySnapshot & Readonly<{
   notifications?:NotificationInbox|null;
   stamina?:number;
+  employmentTask?:Readonly<{title:string;entries:readonly string[]}>|null;
 }>;
