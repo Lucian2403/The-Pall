@@ -44,7 +44,7 @@ test('INC action metadata, Focus, attributes, failure and guaranteed correction 
  const [safe,skilled,risky]=torn.actions, stats={STR:5,DEX:5,INT:5};
  assert.equal(number(employmentActionChance(safe,0,stats,condition(100,100,0,0))),1);
  assert.equal(number(employmentActionChance(skilled,0,stats,condition())),.75);
- assert.equal(number(employmentActionChance(skilled,0,stats,condition(100,100,0,0))),.15);
+ assert.equal(number(employmentActionChance(skilled,0,stats,condition(100,100,0,0))),.25);
  assert.equal(number(employmentActionChance(risky,0,stats,condition(100,100,0,0))),.5);
  assert.equal(number(employmentActionChance(cart.actions[2],6,stats,condition())),.8);
  assert.equal(number(employmentActionChance(unstable.actions[2],6,{...stats,STR:20},condition())),.95);
