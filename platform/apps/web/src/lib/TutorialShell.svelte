@@ -297,7 +297,7 @@
   // Every playable scene shares one permanent upper-right journal control.
   // Scene components register their already-existing journals through context.
   let sceneJournal=$state<SceneJournalRecord|null>(null);
-  const activeSceneJournal=$derived(journalController??journalContent??sceneJournal);
+  const activeSceneJournal=$derived(currentStatus?.employmentTask??journalController??journalContent??sceneJournal);
   let journalVisible=$state(false);
   const journalExpanded=$derived(journalController?journalController.open:journalVisible);
   const registerJournal:SceneJournalRegistrar=(controller)=>{sceneJournal=controller;};
@@ -721,7 +721,7 @@
       {/key}
     {/if}
 
-    <footer class="onboarding-footer">{freePlayView?'FREE PLAY ENTRY · City travel and paid work are still in development.':'GUIDED CHAPTER · Other game systems are still in development.'}</footer>
+    <footer class="onboarding-footer">{freePlayView?'FREE PLAY · City travel and employment':'GUIDED CHAPTER · Other game systems are still in development.'}</footer>
   </div>
 
   {#if dock}
