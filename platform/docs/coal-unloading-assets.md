@@ -1,0 +1,19 @@
+# Coal Unloading — missing asset register (development only)
+
+Status: requested scope is complete Coal employment, but the artwork and sound files below are optional during development. No new final artwork was created or approved. The current repository's Job Board background, parchment and frame are reused through `apps/web/src/lib/city-map-assets.ts`. The existing Depot background is the environment fallback; use the existing Depot ambience owner in `pall-audio.ts` (which handles load/play errors). Missing additional SFX are intentionally null in the config and must remain silent. The new EmploymentArtwork component provides existing-art then labelled CSS/text fallback; it is not yet mounted in a live employment scene.
+
+Paths are relative to `platform/apps/web/static/`. Dimensions are proposed export targets based on the Asset Production Bible, not new canon or final scene geometry. Incident cards can use text-only controls; optional artwork should never communicate an otherwise hidden mechanic.
+
+| Missing optional asset | Intended purpose | Proposed specification | Destination |
+| --- | --- | --- | --- |
+| Coal yard environment | Depot work area, empty of interactive UI and NPC | 2560×1440 WebP, opaque, mobile-safe crop | locations/employment/coal/coal-unloading-yard.webp |
+| Depot Foreman cutout | Report, prepare and settlement dialogue | 1024×1536 RGBA PNG; same anchor/pivot across any variants | locations/employment/coal/depot-foreman.png |
+| Torn sack | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/torn-sack.webp |
+| Damaged handcart | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/damaged-handcart.webp |
+| Unstable cargo | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/unstable-cargo.webp |
+| Strange Markings | Unexplained marks only after trigger, no narrative clue added | 768×432 WebP, no baked text | locations/employment/coal/strange-markings.webp |
+| Work ambience (optional) | Quiet coal-handling bed during actual work only | seamless 15–30s loop, mono/stereo 44.1 or 48 kHz, MP3 or Ogg, no clipped peaks | audio/the-pall/employment/coal-work-loop.mp3 |
+| Incident cue (optional) | One short notification cue; prefer existing notification sound | 0.3–1s mono, 44.1 or 48 kHz MP3, no clipping | audio/the-pall/employment/coal-incident.mp3 |
+| Settlement cue (optional) | Brief end-of-work feedback | 0.5–1.5s mono, 44.1 or 48 kHz MP3, no clipping | audio/the-pall/employment/coal-settlement.mp3 |
+
+No new player action is dependent on art or sound. Additional audio paths are proposed delivery locations only, not active runtime references; register them centrally only when supplied. Final art direction, audio mixing and placement remain visual/audio refinement, not an asset approval gate for functional development.
