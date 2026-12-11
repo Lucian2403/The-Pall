@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import pg from 'pg';
@@ -35,6 +36,17 @@ const schema='coal_'+randomUUID().replaceAll('-','');
 const admin=new pg.Pool({connectionString:connection,max:1});
 const pool=new pg.Pool({connectionString:connection,options:'-c search_path='+schema,max:8});
 const app=Fastify({logger:false});
+function migrationCli(flags:string[],overrides:Record<string,string>={}){
+ const url=new URL(connection!);
+ url.searchParams.set('options','-c search_path='+schema);
+ const r=spawnSync(process.execPath,['--import','tsx',resolve(import.meta.dirname,'employment-migrate.ts'),...flags],{
+  cwd:resolve(import.meta.dirname,'..'),
+  env:{...process.env,NODE_ENV:'development',API_HOST:'127.0.0.1',DATABASE_URL:url.href,...overrides},
+  encoding:'utf8',timeout:20000
+ });
+ if(r.error)throw r.error;
+ return {status:r.status,output:r.stdout+r.stderr};
+}
 let now=Date.now()+600000,drawMode:'torn'|'none'|'dark'='torn';
 const advance=(ms:number)=>{now+=ms;};
 async function tx<T>(fn:(db:pg.PoolClient)=>Promise<T>){
@@ -94,11 +106,25 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   });
   const id=await seed();
   const migration=sql('0034_coal_employment.sql');
+  const activation=['--activate','--writers-stopped-backup-verified'];
+  const production=migrationCli(activation,{NODE_ENV:'production'});
+  assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
+  const remote=migrationCli(activation,{DATABASE_URL:'postgres://qa:qa@example.invalid/pall_stage6_test'});
+  assert.notEqual(remote.status,0);assert.match(remote.output,/Local PostgreSQL target required/);
+  const override=new URL(connection);override.searchParams.set('host','example.invalid');
+  const ambiguous=migrationCli(activation,{DATABASE_URL:override.href});
+  assert.notEqual(ambiguous.status,0);assert.match(ambiguous.output,/not query overrides/);
+  const unconfirmed=migrationCli(['--activate']);
+  assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
+  const preflight=migrationCli(['--check']);
+  assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false)),{active:false,installed:false});
   await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true)),{active:true,installed:true});
+  const installed=migrationCli(activation);
+  assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true)),{active:true,installed:false});
+  console.log('PASS local migration CLI: production/remote/ambiguous/unconfirmed refused, preflight and isolated activation');
   const resolver=async(headers:any)=>headers['x-test-owner']==='unauthenticated'?null:{user:{id:String(headers['x-test-owner']??owner),emailVerified:true}};
   registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now),testEmploymentEntropy:upper=>{
    if(drawMode==='none')return 0n;
