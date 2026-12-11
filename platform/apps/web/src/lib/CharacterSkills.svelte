@@ -1,17 +1,22 @@
 <script lang="ts">
+  import {PROGRESSION_IDENTITIES, MAJOR_SKILLS, MAJOR_XP_THRESHOLDS, type MajorSkill, type Specialization, type ProgressionView} from '@the-pall/game-core';
   import {CHARACTER_SKILLS} from '$lib/character-skills';
   import {majorSkillDisplayLevel} from '$lib/major-skill-display';
 
-  let {majorSkillBonuses,origin}:{
+  let {majorSkillBonuses,origin,progression}:{
     majorSkillBonuses:Record<string,number>;
     origin:string;
+    progression?:ProgressionView;
   }=$props();
+  const skillGroups=$derived(progression?MAJOR_SKILLS.map(major=>({major,subskills:PROGRESSION_IDENTITIES[major]})):CHARACTER_SKILLS);
+  const roman=['—','I','II','III','IV','V','VI'] as const;
   let windowElement:HTMLDialogElement|undefined;
   let dialogPosition=$state({x:100,y:70});
   let dragStart:{x:number;y:number;left:number;top:number}|null=null;
 
   function displayMajor(major:string){
-    // Saved route grants must become visible above the provisional 1/100
+    if(progression)return progression.rawMajor[major as MajorSkill]+' / 100';
+    // Legacy-only compatibility: saved route grants must become visible above the provisional 1/100
     // baseline; Craftsmanship's existing +3 remains 3/100.
     return majorSkillDisplayLevel(origin,major,majorSkillBonuses)+' / 100';
   }
@@ -27,6 +32,11 @@
       majorSkillBonuses[major]>0;
   }
   function majorSkillTitle(major:string):string{
+    if(progression){
+      const key=major as MajorSkill,level=progression.rawMajor[key],xp=progression.wholeXp[key];
+      return level===100?xp.toLocaleString()+' XP · Maximum level':
+        xp.toLocaleString()+' / '+MAJOR_XP_THRESHOLDS[level+1].toLocaleString()+' cumulative XP';
+    }
     return secondJobRouteAward(major)
       ?'Your second-job route granted +1 to '+major+'. The 1/100 baseline is still provisional.'
       :'Major Skill on the 100-level scale. Without a saved grant, 1/100 is a provisional display baseline.';
@@ -42,9 +52,11 @@
       (majorSkillBonuses.Medicine??0)>=3);
   }
   function specializationLabel(major:string,skill:string){
+    if(progression)return roman[progression.rank[skill as Specialization]];
     return startingSpecialization(major,skill)?'I · starting':'—';
   }
   function specializationTitle(major:string,skill:string){
+    if(progression)return progression.rank[skill as Specialization]>0?'Saved specialization rank':'No specialization rank recorded';
     return startingSpecialization(major,skill)
       ?'Starting specialization preview; rank not persisted in the current character API'
       :'No specialization rank recorded';
@@ -94,11 +106,11 @@
     <button class="framed-action view-all" type="button" data-pall-sfx="paper" onclick={openWindow}>View all the skills</button>
   </div>
   <div class="skill-accordions">
-    {#each CHARACTER_SKILLS as group (group.major)}
+    {#each skillGroups as group (group.major)}
       <details class="skill-category">
         <summary data-pall-sfx="click">
           <span class="skill-name">{group.major}</span>
-          <span class:trained={(majorSkillBonuses[group.major]??0)>0} class="level" title={majorSkillTitle(group.major)}>
+          <span class:trained={(progression?progression.rawMajor[group.major as MajorSkill]:(majorSkillBonuses[group.major]??0))>0} class="level" title={majorSkillTitle(group.major)}>
             {displayMajor(group.major)}
           </span>
           <span class="twist" aria-hidden="true">⌄</span>
@@ -129,11 +141,16 @@
     <button class="window-close" type="button" data-pall-sfx="paper" aria-label="Close skills window" onclick={()=>windowElement?.close()}>×</button>
   </div>
   <div class="window-body">
-    <p class="skill-note">Major Skills use a 100-level scale. Skills without a recorded grant display a provisional 1 / 100 baseline. Your chosen second-job route grants +1 to a different Major Skill, displayed as 2 / 100 over that baseline (Industry, Commerce or Scholarship for Millhand and Stitcher; Commerce, Medicine or Mechanics for Bellrunner). Roman I–IV specializations are planned; Smithing I, Hauling I and Trauma I are starting previews, not persisted training ranks.</p>
+    {#if progression}
+    <p class="skill-note">Saved Major Skill levels advance with cumulative XP. Specializations have recorded ranks I–VI; — means untrained.</p>
+    {:else}
+    <p class="skill-note">Progression migration is not active. Major Skills use a 100-level scale. Skills without a recorded grant display a provisional 1 / 100 baseline. Your chosen second-job route grants +1 to a different Major Skill, displayed as 2 / 100 over that baseline (Industry, Commerce or Scholarship for Millhand and Stitcher; Commerce, Medicine or Mechanics for Bellrunner). Roman I–IV specializations are planned; Smithing I, Hauling I and Trauma I are starting previews, not persisted training ranks.</p>
+    {/if}
     <div class="window-list">
-      {#each CHARACTER_SKILLS as group (group.major)}
+      {#each skillGroups as group (group.major)}
         <section class="window-skill">
           <h3>{group.major} <span>{displayMajor(group.major)}</span></h3>
+          {#if progression}<p class="skill-note">{majorSkillTitle(group.major)}</p>{/if}
           <ul>
             {#each group.subskills as skill (skill)}
               <li><span>{skill}</span><span class:starting={specializationLabel(group.major,skill)!=='—'} class="tier"

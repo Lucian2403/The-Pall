@@ -113,6 +113,7 @@
     "verify:combat-narration": "node --import tsx --test scripts/verify-combat-narration.test.ts scripts/verify-combat-rounds.test.ts",
     "verify:stage-seven": "node --import tsx --test scripts/verify-stage-seven.test.ts",
     "verify:stage-eight": "node --import tsx --test scripts/verify-stage-eight.test.ts",
-    "verify:stitcher-ward-items": "node --import tsx --test scripts/verify-stitcher-ward-items.test.ts"
+    "verify:stitcher-ward-items": "node --import tsx --test scripts/verify-stitcher-ward-items.test.ts",
+    "progression:migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/progression-migrate.ts"
   }
 }

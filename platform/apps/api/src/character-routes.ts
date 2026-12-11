@@ -4,13 +4,15 @@ import type {IncomingHttpHeaders} from 'node:http';
 import pg from 'pg';
 import {getGameplayPool} from './database-pool.js';
 import {createHash, randomUUID} from 'node:crypto';
-import {APPROVED_STARTING_FACTS, ORIGIN_CATALOGUE} from '@the-pall/game-core';
+import {APPROVED_STARTING_FACTS, ORIGIN_CATALOGUE, type ProgressionView} from '@the-pall/game-core';
 import {INITIAL_CHARACTER_SLOT_LIMIT, parseCreateCharacterCommand} from '@the-pall/contracts';
 import {auth} from './auth.js';
 import {runtimeConditionActive} from './condition-activity-runtime.js';
 import {settleActivity} from './activity-engine.js';
 import {activityStatus} from './notification-store.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
+
+import {readProgression,initializeCreatedProgression} from './character-progression-store.js';
 
 const CHARACTER_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const STARTING_LOCATIONS: Record<string, string> = {
@@ -33,13 +35,14 @@ type CharacterRow = {
   starting_location: string; tutorial_stage: number; tutorial_status: string; avatar_id: string|null; created_at: Date; welcome_seen_at:Date|null;
 };
 
-function serialize(row: CharacterRow) {
+function serialize(row: CharacterRow, progression?: ProgressionView|null) {
   return {
     id: row.id, name: row.name, sex: row.sex, origin: row.origin, avatarId: row.avatar_id,
     attributes: {STR: row.str, DEX: row.dex, INT: row.intel, RES: row.res},
     health: {current: row.current_health, maximum: row.max_health},
     coins: Number(row.coins),
     majorSkillBonuses: row.major_skill_bonuses,
+    ...(progression?{progression}:{}),
     starterItemRequirements: row.starter_item_requirements,
     startingLocation: row.starting_location,
     tutorial: {stage: row.tutorial_stage, status: row.tutorial_status},
@@ -68,11 +71,13 @@ export function registerCharacterRoutes(app:FastifyInstance,options:{
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const state = await client.query('SELECT revision FROM player_character_account_state WHERE account_id=$1', [session.user.id]);
       const rows = await client.query(`SELECT ${columns} FROM player_characters WHERE account_id=$1 ORDER BY created_at, id`, [session.user.id]);
+      const characters=[];
+      for(const row of rows.rows as CharacterRow[])characters.push(serialize(row,await readProgression(client,row.id)));
       await client.query('COMMIT');
       return {
         revision: Number(state.rows[0]?.revision ?? 0),
         slots: {used: rows.rowCount ?? 0, limit: INITIAL_CHARACTER_SLOT_LIMIT},
-        characters: rows.rows.map((row: CharacterRow) => serialize(row))
+        characters
       };
     } catch (error) {
       await client.query('ROLLBACK');
@@ -94,10 +99,11 @@ export function registerCharacterRoutes(app:FastifyInstance,options:{
       const result=await client.query<CharacterRow>(`SELECT ${columns} FROM player_characters WHERE id=$1 AND account_id=$2 FOR UPDATE`,[request.params.id,session.user.id]);
       if(!result.rowCount)return reply.code(404).send({error:'not_found'});
       const row=result.rows[0];
+      const progression=await readProgression(client,row.id);
       const status=row.tutorial_stage===8&&row.tutorial_status==='COMPLETED'&&await runtimeConditionActive(client,row.id)
         ?await activityStatus(client,row.id,await settleActivity(client,row.id)):undefined;
       await client.query('COMMIT');open=false;
-      return {character:serialize(row),...(status?{activityStatus:status}:{})};
+      return {character:serialize(row,progression),...(status?{activityStatus:status}:{})};
     }catch(error){
       if(error instanceof CharacterConditionMissing||['42P01','42703'].includes((error as {code?:string})?.code??''))
         return reply.code(503).send({error:'condition_schema_missing',setup:'npm run condition:runtime-migrate'});
@@ -224,7 +230,8 @@ export function registerCharacterRoutes(app:FastifyInstance,options:{
           JSON.stringify(bonuses), JSON.stringify(requirements), STARTING_LOCATIONS[cmd.origin], cmd.avatarId
         ]
       );
-      const response = {revision: revision + 1, character: serialize(inserted.rows[0] as CharacterRow)};
+      const progression=await initializeCreatedProgression(client,id,cmd.origin,bonuses);
+      const response = {revision: revision + 1, character: serialize(inserted.rows[0] as CharacterRow,progression)};
       await client.query('INSERT INTO player_character_create_receipts(account_id, request_id, request_hash, character_id, result) VALUES ($1,$2,$3,$4,$5::jsonb)',
         [session.user.id, cmd.requestId, hash, id, JSON.stringify(response)]);
       await client.query('UPDATE player_character_account_state SET revision=revision+1 WHERE account_id=$1', [session.user.id]);

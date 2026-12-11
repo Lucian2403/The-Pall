@@ -1,3 +1,4 @@
+import {syncTutorialProgression} from './character-progression-store.js';
 import {developerToolsEnabled} from './developer-timing.js';
 /**
  * Local developer tool for replaying Millhand and Bellrunner introduction stages with one
@@ -528,6 +529,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
         await client.query(
           "UPDATE player_characters SET tutorial_stage=$2,tutorial_status='IN_PROGRESS',major_skill_bonuses=$3::jsonb WHERE id=$1",
           [req.params.id,next.stage,JSON.stringify(bonuses)]);
+        await syncTutorialProgression(client,req.params.id,c.rows[0].origin,c.rows[0].major_skill_bonuses,bonuses);
         await client.query('COMMIT');transaction=false;
         return {stage:next.stage,tutorialStatus:'IN_PROGRESS',
           route:'/characters/'+req.params.id+'/stitcher/ward',coinDelta:0};
@@ -632,6 +634,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
         await client.query(
           "UPDATE player_characters SET tutorial_stage=3,tutorial_status='IN_PROGRESS',major_skill_bonuses=$2::jsonb WHERE id=$1",
           [req.params.id,JSON.stringify(bonuses)]);
+        await syncTutorialProgression(client,req.params.id,c.rows[0].origin,c.rows[0].major_skill_bonuses,bonuses);
         await client.query('COMMIT');transaction=false;
         return {stage:3,tutorialStatus:'IN_PROGRESS',
           route:'/characters/'+req.params.id+'/bellrunner/wrong-bell',coinDelta:0};
@@ -1185,6 +1188,7 @@ export function registerMillhandStageRewindRoutes(app:FastifyInstance,options:{
         'UPDATE player_characters SET tutorial_stage=$2,tutorial_status=$3,major_skill_bonuses=$4::jsonb WHERE id=$1',
         [req.params.id,plan.toStage,status,JSON.stringify(plan.nextBonuses)]
       );
+      await syncTutorialProgression(client,req.params.id,c.rows[0].origin,c.rows[0].major_skill_bonuses,plan.nextBonuses);
       await client.query('COMMIT');transaction=false;
       const route=plan.toStage===1?'opening':plan.toStage===2?'millhand/work':plan.toStage===3?'millhand/missing-stamp':'millhand/second-job';
       return {stage:plan.toStage,tutorialStatus:status,route:'/characters/'+req.params.id+'/'+route};

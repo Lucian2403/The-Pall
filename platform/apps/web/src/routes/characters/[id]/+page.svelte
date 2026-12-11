@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type {ProgressionView} from '@the-pall/game-core';
   import {onMount} from 'svelte';
   import {activityDeadline,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
@@ -14,6 +15,7 @@
     health: {current: number; maximum: number};
     coins: number;
     majorSkillBonuses: Record<string, number>;
+    progression?:ProgressionView;
     starterItemRequirements: {name: string; quantity: number}[];
     startingLocation: string;
     tutorial: {stage: number; status: string};

@@ -66,9 +66,7 @@ for(const [key,[name,description]] of Object.entries(descriptions)){
     'Missing approved attribute name or description for '+key);
 }
 
-// P3 is separately gated. Retain the exact old UI regression expectation from
-// the accepted J1/J2 baseline, while separately checking the reconciled design.
-// Do not rewrite the deployed skill tree or treat its previews as saved ranks.
+// Preserve the exact pre-cutover fallback and verify the active canonical tree independently.
 const skillTransition=JSON.parse(read('scripts/fixtures/pre-progression-skill-ui.json'));
 const entries=[...canon.matchAll(/^\| \*\*(.+?)\*\* \| (.+?) \|$/gm)];
 const names=[...skills.matchAll(/\{major:'([^']+)', subskills:\[([^\]]+)\]\}/g)];
@@ -85,7 +83,20 @@ for(let i=0;i<8;i++){
   assert.deepEqual(parts,legacyParts,'Incorrect legacy specialization list before P3 cutover');
   subCount+=parts.length;
 }
-assert.equal(subCount,32,'All previously verified 32 legacy UI subskills must remain until coordinated P3');
+assert.equal(subCount,32,'Inactive migration retains all legacy UI branches');
+const {PROGRESSION_IDENTITIES,progressionFromLegacy,progressionView}=await import('../packages/game-core/dist/index.js');
+assert.deepEqual(Object.entries(PROGRESSION_IDENTITIES),skillTransition.approvedTree);
+assert.ok(panelMarkup.includes('progression?MAJOR_SKILLS.map(major=>({major,subskills:PROGRESSION_IDENTITIES[major]})):CHARACTER_SKILLS'));
+assert.ok(panelMarkup.includes("if(progression)return progression.rawMajor[major as MajorSkill]+' / 100'"));
+assert.ok(panelMarkup.includes('if(progression)return roman[progression.rank[skill as Specialization]]'));
+assert.ok(panelMarkup.includes('MAJOR_XP_THRESHOLDS[level+1]'));
+assert.ok(markup.includes('progression={character.progression}'));
+const active=progressionView(progressionFromLegacy('Millhand',{Craftsmanship:3,Industry:1}),'0');
+assert.equal(active.rawMajor.Arms,0);
+assert.equal(active.rawMajor.Industry,1);
+assert.equal(active.wholeXp.Industry,200);
+assert.equal(active.rank.Smithing,1);
+assert.equal(active.rank.Hauling,0);
 
 // Verify both historical display exception and latest approved progression target.
 // UI checks below still assert all existing display offsets, rank previews and grants;
@@ -121,7 +132,7 @@ assert.ok(panelMarkup.includes("majorSkillBonuses[major]") &&
 for(const frag of [
   '<details class="skill-category">','<summary data-pall-sfx="click">',
   '<ul class="subskills">','<li><span>{skill}</span>',
-  'CHARACTER_SKILLS as group',
+  'skillGroups as group',
   'View all the skills',
   '<dialog bind:this={windowElement}',
   'role=', // see additional role-agnostic native dialogue check below

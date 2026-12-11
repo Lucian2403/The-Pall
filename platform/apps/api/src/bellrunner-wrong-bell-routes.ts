@@ -1,3 +1,4 @@
+import {syncTutorialProgression} from './character-progression-store.js';
 /** Bellrunner Stage 3 — The Wrong Bell. Authenticated, transactional and replay safe.
  * The Stage 2 sealed order is a task prop. No coins, ordinary XP or loot.
  */
@@ -170,6 +171,7 @@ export function registerBellrunnerWrongBellRoutes(app:FastifyInstance,options?:{
         'UPDATE player_characters SET tutorial_stage=$2,tutorial_status=$3,major_skill_bonuses=$4::jsonb WHERE id=$1',
         [req.params.id,character.tutorial_stage,character.tutorial_status,
           JSON.stringify(character.major_skill_bonuses)]);
+      await syncTutorialProgression(client,req.params.id,ch.rows[0].origin,ch.rows[0].major_skill_bonuses,character.major_skill_bonuses);
       if(next.phase==='committed'&&current.phase!=='committed')
          await archiveJournalTask(client,bellrunnerWrongBellTask(req.params.id,next));
        const result=view(character,next);
