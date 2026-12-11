@@ -297,3 +297,18 @@ test('Player-facing durations are human readable without changing underlying tim
  assert.equal(formatDuration(450),'7 min 30 sec');
  assert.equal(formatDuration(132.125),'2 min 12.125 sec');
 });
+
+ test('Activity presentation supports actual physical, mental and combined cost shapes',async()=>{
+ const {workPreview,contractFacts,preparationFields}=await import('../apps/web/src/lib/employment-presentation.ts');
+ const {displayNumber,displayChance}=await import('../apps/web/src/lib/activity-presentation.ts');
+ const {CONDITION_UNITS_PER_POINT:U}=await import('@the-pall/game-core');
+ const mental=workPreview({durationMs:132125,context:'mental',costs:{stamina:0,composure:7*U},checkpointMs:null},75);
+ assert.deepEqual(mental.metrics,[{label:'Work time',value:'2 min 13 sec'},{label:'Composure cost',value:'7 points'}]);
+ assert.ok(mental.warnings!.some(w=>w.includes('Stress')));assert.ok(!mental.warnings!.some(w=>w.includes('Stamina')));
+ const mixed=workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null});
+ assert.deepEqual(mixed.metrics.map(m=>m.label),['Work time','Stamina cost','Composure cost']);
+ assert.equal(displayNumber(7.00001),'7');assert.equal(displayChance(99.99),'<100%');
+ const offer={difficulty:'novice',workload:'small',demand:'careful',major:'Mechanics',specialization:'Pressure Systems',requirements:{minimumMajor:0,minimumRank:0,recommendedMajor:5},objectives:{primary:'restore-without-additional-damage',qualityBonus:'resolve-all-existing-defects',deadlineSeconds:null,bonusWithinSeconds:null,poorOverrunThroughSeconds:null},equipmentOptions:[],approaches:{}} as unknown as Parameters<typeof contractFacts>[0];
+ assert.equal(contractFacts(offer,true).find(f=>f.label==='Primary objective')?.value,'Restore without additional damage');
+ assert.deepEqual(preparationFields(offer,'',''),[]);
+ });

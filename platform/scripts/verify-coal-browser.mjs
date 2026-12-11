@@ -61,7 +61,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('Accepted — report to the Depot Foreman')"),false);
   assert.equal(await evalJS("document.querySelector('.employment').innerText.match(/Coal Unloading/g)?.length"),1);
   assert.equal(await evalJS("document.querySelector('.employment').innerText.includes('Travel to the Depot from')"),false);
-  assert.equal(await evalJS("document.querySelector('.employment .terms').innerText.includes('Requirements')"),false);
+  assert.equal(await evalJS("document.querySelector('.employment .activity-facts').innerText.includes('Requirements')"),false);
   assert.equal(await evalJS("[...document.querySelectorAll('.employment header a')].some(a=>a.textContent.trim()==='City Map')"),false);
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
   await selectLocation('Depot');await button('Walk there');
@@ -69,11 +69,17 @@ export async function runCoalBrowser(characterId,advance){
   await until(()=>evalJS("document.querySelector('.employment-location [aria-label=\"Depot Foreman\"]')!==null"),'foreman present');
   await until(()=>evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),'current contract in reading column');
   await button('Report for work');
-  await button('Inspect shipment');
+  await button('Inspect');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
   await button('Review');
-  await text('Work: ');
-  const duration=await evalJS("(()=>{const p=[...document.querySelectorAll('.depot-dialogue p')].find(p=>p.textContent.startsWith('Work: '));const time=p.textContent.split(' · ')[0];const m=Number(time.match(/([\\d.]+) min/)?.[1]??0),s=Number(time.match(/([\\d.]+) sec/)?.[1]??0);return Math.round((60*m+s)*1000)})()");
+  await until(()=>evalJS("!!document.querySelector('.activity-preview')&&!!document.querySelector('.activity-primary')"),'reviewed preparation');
+  const duration=await evalJS("fetch(location.pathname.replace('/overview','/free-play/employment')).then(r=>r.json()).then(s=>s.quote.durationMs)");
+  assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Stamina cost')"),true);
+  assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
+  assert.equal(await evalJS("(()=>{const start=document.querySelector('.activity-primary'),review=document.querySelector('.activity-review'),cancel=document.querySelector('.activity-secondary');return start.offsetHeight>review.offsetHeight&&start.offsetHeight>cancel.offsetHeight&&parseFloat(getComputedStyle(start).fontSize)>parseFloat(getComputedStyle(review).fontSize)&&getComputedStyle(start).borderImageSource.includes('button-hover-trim.png')&&getComputedStyle(review).borderImageSource.includes('button-normal-trim.png')})()"),true);
+  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
+  await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.ok(duration>10000);
   await button('Start Work');
   await button('Take a Break');
@@ -92,7 +98,7 @@ export async function runCoalBrowser(characterId,advance){
   const settlement=()=>until(()=>evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText"),'settlement');
   await reload();
   const result=await settlement();
-  assert.match(result,/Wages: \d+ coins/);
+  assert.match(result,/Wages\s+\d+ coins/);
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);

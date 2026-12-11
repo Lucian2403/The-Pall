@@ -186,6 +186,6 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
   direct:state.offers.direct?publicOffer(state.offers.direct):null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
-  quote,incident,lastResult:state.lastResult,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
+  quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
   coins,progression,...await activityStatus(db,id,activity)};
 }

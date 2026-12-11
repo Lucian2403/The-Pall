@@ -5,7 +5,7 @@ import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,
   progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
-  type Performance} from '@the-pall/game-core';
+  type Performance,type ImmutableContract} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
 import {addNotification} from './notification-store.js';
 import {archiveJournalTask} from './personal-journal-store.js';
@@ -15,7 +15,7 @@ export type ActiveEmployment={
  runId:string;selection:IncidentSelection;rawAtStart:number;triggered:boolean;
  actionXp:ExactXp;loss:number;correctionRequired:boolean;outcome:string|null;
 };
-export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string};
+export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization']};
 export type EmploymentState={
  offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;settlementDismissed?:boolean;
  dialogue:Record<string,string>;lastPlayerLine:string|null;
@@ -124,7 +124,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
- const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue};
+ const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization};
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
  await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false});
  await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading',taskInstanceId:'employment:settlement:'+run.runId,
