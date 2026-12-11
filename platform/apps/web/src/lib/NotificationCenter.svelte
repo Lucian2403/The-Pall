@@ -23,6 +23,10 @@
     try{localStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
     dismiss();toast=fresh[0];
     playActivityCompletionSfx();
+    const incident=fresh.find(item=>item.kind==='employment.incident'&&!item.resolvedAt);
+    if(incident&&document.hidden&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+      try{const notice=new Notification(incident.title,{body:incident.message,tag:incident.id});notice.onclick=()=>{window.focus();if(incident.href)location.assign(incident.href);notice.close();};}catch{/* unsupported or blocked: persistent in-game notice remains */}
+    }
     timer=setTimeout(dismiss,7000);
   }
   $effect(()=>{const id=characterId,next=inbox;untrack(()=>apply(id,next));});
@@ -48,10 +52,13 @@
     <aside class="notification-panel" aria-label="Notifications">
       <header><strong>Notifications</strong><button type="button" onclick={()=>open=false} aria-label="Close notifications">×</button></header>
       {#if current.unread}<button type="button" class="read-all" disabled={pending} onclick={()=>{void markRead();}}>Mark all as read ({current.unread})</button>{/if}
-      {#if error}<p role="alert">{error}</p>{/if}
+      {#if typeof Notification!=='undefined'&&Notification.permission==='default'}<button type="button" onclick={()=>{void Notification.requestPermission().catch(()=>{});}}>Enable browser alerts</button>{/if}
+    {#if error}<p role="alert">{error}</p>{/if}
       {#each current.items as item (item.id)}
         <article class:unread={!item.readAt}>
           <strong>{item.title}</strong><p>{item.message}</p>
+          {#if item.resolvedAt}<small>Resolved</small>{/if}
+          {#if item.href}<a href={item.href}>Open employment</a>{/if}
           <time datetime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
         </article>
       {:else}<p>No notifications.</p>{/each}
@@ -60,7 +67,7 @@
 </div>
 {#if toast}
   <aside class="notification-toast" aria-label="Activity notification">
-    <div role="status"><strong>{toast.title}</strong><p>{toast.message}</p></div>
+    <div role="status"><strong>{toast.title}</strong><p>{toast.message}</p>{#if toast.href}<a href={toast.href}>Open employment</a>{/if}</div>
     <button type="button" aria-label="Dismiss notification" onclick={dismiss}>×</button>
   </aside>
 {/if}
@@ -74,7 +81,7 @@
   .read-all{margin:8px 0;width:100%}
   article{border-top:1px solid #785b3b;padding:10px 5px}
   article.unread{border-left:3px solid #d6ac66;padding-left:9px}
-  p{margin:5px 0}time{font-size:12px;color:#bca17a}
+  a{display:block;color:#efc991}p{margin:5px 0}time{font-size:12px;color:#bca17a}
   .notification-toast{bottom:18px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
   .notification-toast button{flex:none}
 </style>
