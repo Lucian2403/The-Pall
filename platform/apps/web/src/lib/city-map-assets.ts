@@ -12,3 +12,27 @@ export const cityMapAssets={
  fadeMs:450,
  zoomMin:1,zoomMax:4,zoomStep:1.25
 } as const;
+
+/** Employment visuals are presentation only. Optional asset failure must
+ * never prevent a contract command; reuse approved depot artwork/ambience. */
+export const employmentAssets={
+ board:{
+  background:'/locations/job-board/JobBoardBackground.webp',
+  notice:'/locations/job-board/JobItemBackground.webp',
+  button:'/locations/job-board/ButtonFrame.webp'
+ },
+ coal:{
+  environment:'/locations/employment/coal/coal-unloading-yard.webp',
+  fallbackEnvironment:'/locations/depot/depot-background-cold.webp',
+  foreman:'/locations/employment/coal/depot-foreman.png',
+  incidents:{
+   'torn-sack':'/locations/employment/coal/torn-sack.webp',
+   'damaged-handcart':'/locations/employment/coal/damaged-handcart.webp',
+   'unstable-cargo':'/locations/employment/coal/unstable-cargo.webp',
+   'strange-markings':'/locations/employment/coal/strange-markings.webp'
+  },
+  // Existing claimDepotAmbience owns playback and error handling.
+  // No additional SFX playback until files are supplied and enabled.
+  optionalSfx:{workLoop:null,incident:null,settlement:null}
+ }
+} as const;
