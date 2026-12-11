@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {employmentAssets} from './city-map-assets';
   import JobNoticeCard from './JobNoticeCard.svelte';
   import {previewJobs,visiblePreviewJobs,type BoardFilters,type PreviewJob} from './job-board-preview';
   let filters=$state<BoardFilters>({family:'',faction:'',distance:'',risk:'',sort:'newest'});
@@ -31,7 +32,7 @@
     <button type="button" class="reset" onclick={clearFilters}>Reset</button>
     <span class="notice-count" aria-live="polite">{matching.length} of {previewJobs.length} notices</span>
   </div>
-  <div class="board" aria-label="Employment notices">
+  <div class="board" aria-label="Employment notices" style={`--job-board-art:url("${employmentAssets.board.background}")`}>
     <div class="notices">
       {#each matching as job (job.id)}
         <JobNoticeCard {job} selected={selectedId===job.id} confirmed={confirmed===job.id}
@@ -54,7 +55,7 @@
   .filters label{display:grid;gap:4px;flex:1 1 115px;min-width:0;font:11px var(--pall-font-label,Arial,sans-serif);color:#c9ad83}
   select,.reset{min-width:0;width:100%;min-height:34px;color:#eed9b7;background:#211a14;border:1px solid #9b774d;border-radius:3px;padding:5px 8px;font:14px var(--pall-font-reading,Georgia,serif)}
   .reset{flex:0 0 auto;width:auto;cursor:pointer}
-  .board{padding:clamp(32px,6.5cqw,78px) clamp(17px,3.5cqw,46px) clamp(32px,4.5cqw,56px);background:linear-gradient(#422c1b25,#271a1140),#543721 url('/locations/job-board/JobBoardBackground.webp') center/100% 100% no-repeat;border:5px solid #74583a;border-radius:10px;box-shadow:inset 0 0 0 1px #c49a62,0 4px 10px #0c0906a0}
+  .board{padding:clamp(32px,6.5cqw,78px) clamp(17px,3.5cqw,46px) clamp(32px,4.5cqw,56px);background:linear-gradient(#422c1b25,#271a1140),#543721 var(--job-board-art) center/100% 100% no-repeat;border:5px solid #74583a;border-radius:10px;box-shadow:inset 0 0 0 1px #c49a62,0 4px 10px #0c0906a0}
   .notices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6cqw,18px);align-items:stretch}
   .reset:hover{filter:brightness(1.2)}
   .notice-count{align-self:center;font-size:13px;color:#d8b88a;white-space:nowrap}
