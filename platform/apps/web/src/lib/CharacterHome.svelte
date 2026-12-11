@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type {ProgressionView} from '@the-pall/game-core';
   import {onMount} from 'svelte';
   import CharacterAvatar from '$lib/CharacterAvatar.svelte';
   import {originVisual} from '$lib/origin-visuals';
@@ -16,6 +17,7 @@
     fatigue?:{current:number;maximum:number};
     focus?:{current:number;maximum:number};
     majorSkillBonuses:Record<string,number>;
+    progression?:ProgressionView;
     starterItemRequirements:{name:string;quantity:number}[];
     startingLocation:string;
     tutorial:{stage:number;status:string};
@@ -292,7 +294,7 @@
       </section>
       {/snippet}
       {#snippet stage()}
-      <CharacterSkills majorSkillBonuses={character.majorSkillBonuses} origin={character.origin}/>
+      <CharacterSkills majorSkillBonuses={character.majorSkillBonuses} origin={character.origin} progression={character.progression}/>
       {/snippet}
     </ActivityLayout>
   </section>
