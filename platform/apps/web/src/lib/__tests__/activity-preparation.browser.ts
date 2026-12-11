@@ -20,8 +20,9 @@ export async function verifyPreparationFixtures(){
   check(host.querySelector('.activity-review')?.textContent?.trim()==='Check references'&&host.querySelector('.activity-primary')?.textContent?.trim()==='Begin research','configurable action labels');
   check(host.querySelector('.activity-warning-copy')===null,'no assumed warnings');
   const primary=host.querySelector<HTMLButtonElement>('.activity-primary')!,secondary=host.querySelector<HTMLButtonElement>('.activity-review')!;
-  check(getComputedStyle(primary,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(secondary,'::before').borderImageSource.includes('accept-frame-light.webp'),'shared original frame');
-  check(getComputedStyle(primary,'::before').filter!==getComputedStyle(secondary,'::before').filter&&primary.offsetHeight>secondary.offsetHeight,'primary emphasis');
+  check(getComputedStyle(primary,'::before').borderImageSource.includes('accept-frame-dark.webp')&&getComputedStyle(secondary,'::before').borderImageSource.includes('accept-frame-light.webp'),'original primary and secondary frames');
+  check(primary.offsetHeight===secondary.offsetHeight&&primary.offsetWidth===secondary.offsetWidth,'equal action dimensions');
+  check(getComputedStyle(primary).color!==getComputedStyle(secondary).color,'primary emphasis through contrast');
   const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
   check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
   const select=host.querySelector('select')!;

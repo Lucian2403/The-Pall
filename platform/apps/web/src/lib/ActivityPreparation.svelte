@@ -1,6 +1,6 @@
 <script lang="ts">
  import ActivityFacts from './ActivityFacts.svelte';
- import {activityFrameArt} from './ui-assets';
+ import {activityFrameArt,activitySecondaryFrameArt} from './ui-assets';
  import type {PreparationField,ActivityPreview} from './activity-presentation';
  import './pall-activity-reading.css';
  let {fields,preview,busy=false,onChange,onReview,onStart,
@@ -24,7 +24,7 @@
     {/each}
    </div>
   {/if}
-  {#if onReview}<button type="button" class="activity-action activity-review" style:--activity-frame-art={activityFrameArt} disabled={busy} onclick={onReview}>{reviewLabel}</button>{/if}
+  {#if onReview}<button type="button" class="activity-action activity-review" style:--activity-secondary-frame-art={activitySecondaryFrameArt} disabled={busy} onclick={onReview}>{reviewLabel}</button>{/if}
  </section>
 {/if}
 {#if preview&&(preview.metrics.length||preview.warnings?.length)}
@@ -42,5 +42,5 @@
  select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#28170c;font:400 16px/1.3 var(--pall-font-reading,Georgia,serif)}
  select:focus-visible{outline:2px solid #795021;outline-offset:2px}
   .activity-warning-copy{margin:8px 0 0;color:#51371f;font:italic 400 15px/1.45 var(--pall-font-reading,Georgia,serif)}
- @container activity-panel (max-width:340px){.preparation-field{grid-template-columns:1fr;gap:4px}.activity-review{width:100%}}
+ @container activity-panel (max-width:340px){.preparation-field{grid-template-columns:1fr;gap:4px}}
 </style>

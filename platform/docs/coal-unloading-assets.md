@@ -28,9 +28,9 @@ All nine transparent WebP files are stored unchanged in `apps/web/static/ui-kit/
 | Distance_Icon.webp | icons/walking-distance.webp | Walking distance |
 | Time_Icon.webp | icons/work-time.webp | Work time |
 | StaminaUsage_Icon.webp | icons/stamina-cost.webp | Stamina cost when present |
-| ButtonFrame.webp | buttons/accept-frame-dark.webp | Accept Job, board and direct offers |
-| Accept_Frame.webp | buttons/accept-frame-light.webp | Shared job activity controls: gold-emphasized primary, muted secondary |
+| ButtonFrame.webp | buttons/accept-frame-dark.webp | Accept Job and all primary employment actions |
+| Accept_Frame.webp | buttons/accept-frame-light.webp | Secondary employment actions and incident choices |
 | Location_Icon.webp | icons/location-pin.webp | Reserved for future use |
 | Pay_Icon.webp | icons/pay-pouch.webp | Reserved for future use |
 
-The dark frame and coin stack match the supplied notice reference. Job activity controls reuse the supplied light frame with CSS-only nine-slice scaling and selective gold emphasis. The original dark Accept Job frame and unrelated scene controls remain unchanged. The source-image reference mockup is not a production asset. Automated checks verify original blob hashes, alpha flags, loaded dimensions and the existing employment lifecycle.
+The dark frame and coin stack match the supplied notice reference. Job activity controls reuse the supplied dark Accept Job frame for primary actions and the light parchment frame for secondary actions. Both share equal dimensions within each step; long decision content can expand rather than truncate. CSS-only nine-slice scaling preserves corner geometry. Unrelated scene controls remain unchanged. The source-image reference mockup is not a production asset. Automated checks verify original blob hashes, alpha flags, loaded dimensions and the existing employment lifecycle.

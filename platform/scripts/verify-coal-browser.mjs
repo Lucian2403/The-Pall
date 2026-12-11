@@ -63,6 +63,9 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.equal(await evalJS("document.querySelector('[data-job]').innerText.includes('Primary objective')"),true);
   assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
+  // Single-line actions use identical dimensions within each step; long choice
+  // descriptions may grow rather than truncating their consequences.
+  const equalActions=(labels,context)=>until(()=>evalJS(`(()=>{const scope=document.querySelector('[aria-label="Current employment"]');if(!scope)return false;const actions=${JSON.stringify(labels)}.map(label=>[...scope.querySelectorAll('.activity-action')].find(a=>a.textContent.trim()===label));if(actions.some(a=>!a))return false;const first=actions[0];return actions.every(a=>a.offsetWidth===first.offsetWidth&&a.offsetHeight===first.offsetHeight&&getComputedStyle(a,'::before').borderImageSource.includes(a.classList.contains('activity-primary')?'accept-frame-dark.webp':'accept-frame-light.webp'))})()`),context);
   await button('Accept Job');
   await until(()=>evalJS("document.querySelector('[aria-label=\"Current employment\"] h2')?.textContent.trim()==='Coal Unloading'"),'accepted contract');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('Accepted — report to the Depot Foreman')"),false);
@@ -70,16 +73,19 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('.employment').innerText.includes('Travel to the Depot from')"),false);
   assert.equal(await evalJS("document.querySelector('.employment .activity-facts').innerText.includes('Requirements')"),false);
   assert.equal(await evalJS("[...document.querySelectorAll('.employment header a')].some(a=>a.textContent.trim()==='City Map')"),false);
+  await equalActions(['Go to Depot','Cancel before starting'],'accepted board action geometry and frames');
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
   await selectLocation('Depot');await button('Walk there');
   await depotReady();
   await until(()=>evalJS("(()=>{const portrait=document.querySelector('.employment-location [aria-label=\"Hector D. Smoke\"] img.portrait');return portrait?.naturalWidth>0&&portrait.src.endsWith('/characters/hector/hector-d-smoke.webp')})()"),'existing Hector portrait decoded');
   assert.equal(await evalJS("document.querySelector('.employment-location .npc .placeholder')===null"),true);
   await until(()=>evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),'current contract in reading column');
+  await equalActions(['Report for work','Cancel before starting'],'report action geometry and frames');
   await button('Report for work');
-  await until(()=>evalJS("(()=>{const p=document.querySelector('.activity-primary'),s=document.querySelector('.activity-secondary');return p?.textContent.trim()==='Inspect'&&s?.textContent.trim()==='Cancel before starting'&&p.offsetHeight>s.offsetHeight&&getComputedStyle(p,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(s,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(p,'::before').filter!==getComputedStyle(s,'::before').filter})()"),'inspection primary and secondary frame hierarchy');
+  await equalActions(['Inspect','Cancel before starting'],'inspection action geometry and frames');
   await button('Inspect');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
+  await equalActions(['Review','Cancel before starting'],'preparation action geometry and frames');
   await button('Review');
   await until(()=>evalJS("!!document.querySelector('.activity-preview')&&!!document.querySelector('.activity-primary')"),'reviewed preparation');
   const duration=await evalJS("fetch('/api'+location.pathname.replace('/overview','/free-play/employment')).then(r=>r.json()).then(s=>s.quote.durationMs)");
@@ -89,20 +95,23 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
   assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
-  assert.equal(await evalJS("(()=>{const start=document.querySelector('.activity-primary'),review=document.querySelector('.activity-review'),cancel=document.querySelector('.activity-secondary');return start.offsetHeight>review.offsetHeight&&start.offsetHeight>cancel.offsetHeight&&parseFloat(getComputedStyle(start).fontSize)>parseFloat(getComputedStyle(review).fontSize)&&getComputedStyle(start,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(review,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(cancel,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(start,'::before').filter!==getComputedStyle(cancel,'::before').filter})()"),true);
+  await equalActions(['Review','Start Work','Cancel before starting'],'reviewed preparation action geometry and frames');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await equalActions(['Review','Start Work','Cancel before starting'],'mobile preparation action geometry and frames');
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.ok(duration>10000);
   await button('Start Work');
+  await equalActions(['Take a Break','Abandon Work'],'working action geometry and frames');
   await button('Take a Break');
   await text('Taking a break');
   await until(()=>evalJS("document.querySelector('.hud-activity')===null&&document.querySelectorAll('.employment .activity-progress').length===1"),'single progress display');
   assert.equal(await evalJS("document.querySelector('.employment').innerText.match(/Coal Unloading/g)?.length"),1);
-  await reload();await button('Resume Work');
+  await reload();await equalActions(['Resume Work','Abandon Work'],'break action geometry and frames');await button('Resume Work');
   await until(()=>evalJS("[...document.querySelectorAll('button')].some(b=>!b.disabled&&b.textContent.trim()==='Take a Break')"),'resume committed');
   advance(10000);
   await reload();await text('unfamiliar marks');
+  assert.equal(await evalJS("[...document.querySelectorAll('.activity-choice')].every(a=>getComputedStyle(a,'::before').borderImageSource.includes('accept-frame-light.webp'))"),true);
   await until(()=>evalJS("(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim().startsWith('Examine markings'));if(!b)return false;b.click();return true;})()"),'dark incident choice');
   await text('Resolving incident');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});

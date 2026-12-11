@@ -11,7 +11,7 @@
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
  import UiFramedAction from './UiFramedAction.svelte';
- import {activityFrameArt} from './ui-assets';
+ import {activityFrameArt,activitySecondaryFrameArt} from './ui-assets';
  import ActivityPreparation from './ActivityPreparation.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
@@ -199,7 +199,7 @@
  </aside>
 {/snippet}
 
-<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style:--activity-frame-art={activityFrameArt}>
+<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
  {#if mode==='depot'}
   <EmploymentLocationScene location="depot" panel={depotPanel}/>
  {:else}
@@ -238,9 +238,8 @@
  .employment{width:100%;box-sizing:border-box;min-width:0;padding:clamp(12px,2vw,24px);color:#ead5b5;background:#211a14;container-type:inline-size;font-family:var(--pall-font-reading,Georgia,serif)}
  .current-contract,.depot-dialogue{box-sizing:border-box;width:100%;min-width:0;background:#e9d8b7;color:#2a1c13;border:2px solid #785637;padding:18px}
  .current-contract{margin:0 0 16px}
- .contract-controls{display:flex;flex-wrap:wrap;gap:10px}
- .contract-controls :global(.activity-action){width:auto;flex:1 1 180px;margin-top:0}
- .contract-controls :global(.activity-secondary){align-self:center}
+ .contract-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+ .contract-controls :global(.activity-action){margin-top:0}
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
@@ -251,10 +250,10 @@
  .settlement{border-bottom:1px solid #a98a62;margin:0 0 18px;padding-bottom:12px}
  .rank-award{font-weight:700;color:#52361c}
  .activity-decision{margin:12px 0}
- .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+ .controls{display:grid;grid-template-columns:minmax(0,1fr)}
  button:disabled{opacity:.55;cursor:default}
  button:focus-visible,a:focus-visible{outline:2px solid #a97830;outline-offset:3px}
  .error{color:#842c19}
  @container(max-width:850px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @container(max-width:500px){.board{grid-template-columns:1fr}.contract-controls>*{width:100%}}
+ @container(max-width:500px){.board{grid-template-columns:1fr}.contract-controls{grid-template-columns:minmax(0,1fr)}}
 </style>
