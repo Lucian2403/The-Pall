@@ -22,3 +22,17 @@ BEGIN
  AND pg_get_constraintdef(oid) LIKE '%phase <> %awaiting_decision%OR (NOT checkpoint_resolved)%';
  EXECUTE format('ALTER TABLE player_character_work_detail DROP CONSTRAINT %I',name);
 END $$;
+
+ALTER TABLE player_character_work_detail ADD CONSTRAINT work_correction_continuation_valid CHECK (
+ (phase='awaiting_decision' AND checkpoint_resolved AND resolution_after IS NOT DISTINCT FROM 'correction')
+ OR (phase='awaiting_decision' AND NOT checkpoint_resolved AND resolution_after IS NULL)
+ OR (phase='resolving_incident' AND checkpoint_resolved)
+ OR (phase NOT IN ('awaiting_decision','resolving_incident') AND resolution_after IS NULL)
+);
+ALTER TABLE player_character_activity DROP CONSTRAINT activity_work_terminal_valid;
+ALTER TABLE player_character_activity ADD CONSTRAINT activity_work_terminal_valid CHECK (
+ (accounting_policy<>'productive_work' AND work_abandoned_at IS NULL)
+ OR (accounting_policy='productive_work' AND activity_key IN ('work.fixture','work.coal-unloading') AND stopped_at IS NULL
+ AND NOT (completed_at IS NOT NULL AND work_abandoned_at IS NOT NULL)
+ AND (completed_at IS NULL OR (completed_at>=started_at AND ends_at IS NULL))
+ AND (work_abandoned_at IS NULL OR (work_abandoned_at>=started_at AND ends_at IS NULL))));
