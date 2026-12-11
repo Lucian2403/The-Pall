@@ -1,10 +1,10 @@
 <script lang="ts">
- import {employmentAssets} from './city-map-assets';
+ import {employmentAssets,employmentLocations} from './city-map-assets';
  type Incident=keyof typeof employmentAssets.coal.incidents;
  let {kind='environment',incident,description}:{kind?:'environment'|'foreman'|'incident';incident?:Incident;description:string}=$props();
  let failed=$state<string[]>([]);
  const paths=$derived(kind==='environment'?[employmentAssets.coal.environment,employmentAssets.coal.fallbackEnvironment]:
-  kind==='foreman'?[employmentAssets.coal.foreman]:incident?[employmentAssets.coal.incidents[incident]]:[]);
+  kind==='foreman'?[employmentLocations.depot.npc.portrait]:incident?[employmentAssets.coal.incidents[incident]]:[]);
  const source=$derived(paths.find(path=>!failed.includes(path)));
 </script>
 <figure class="artwork" class:environment={kind==='environment'}>
