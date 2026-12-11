@@ -14,25 +14,27 @@ import {requireProgression} from './character-progression-store.js';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {addNotification,activityStatus} from './notification-store.js';
 import {archiveJournalTask} from './personal-journal-store.js';
-import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,employmentDialogue as say,
+import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,employmentDialogue as say,
  type EmploymentState,type SavedEmployment} from './employment-store.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type Base={requestId:string;revision:string;contractId:string};
-export type EmploymentCommand=Base&(
+type Base={requestId:string;revision:string};
+export type EmploymentCommand=(Base&({kind:'request-work';employerId:string}|{kind:'decline-work';employerId:string}))|(Base&{contractId:string}&(
  {kind:'accept'|'cancel'|'report'|'inspect'}|
  {kind:'prepare';equipment:EquipmentId;approach:EmploymentApproach}|
  {kind:'start';durationMs:number;staminaUnits:number;confirmed:true}|
  {kind:'break'|'resume';runId:string;workRevision:string}|
  {kind:'abandon';runId:string;workRevision:string;confirmed:true}|
- {kind:'choose';runId:string;workRevision:string;choice:string});
+ {kind:'choose';runId:string;workRevision:string;choice:string}));
 export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_employment_command');
  const c=input as Record<string,unknown>;
- const base=['requestId','revision','contractId','kind'];
- const fields:Record<string,string[]>={accept:[],cancel:[],report:[],inspect:[],prepare:['equipment','approach'],start:['durationMs','staminaUnits','confirmed'],break:['runId','workRevision'],resume:['runId','workRevision'],abandon:['runId','workRevision','confirmed'],choose:['runId','workRevision','choice']};
- if(typeof c.kind!=='string'||!Object.hasOwn(fields,c.kind)||Object.keys(c).sort().join(',')!==[...base,...fields[c.kind]].sort().join(',')||
-   typeof c.requestId!=='string'||!uuid.test(c.requestId)||typeof c.contractId!=='string'||!uuid.test(c.contractId)||
+ const base=['requestId','revision','kind'];
+ const discovery=c.kind==='request-work'||c.kind==='decline-work';
+ const fields:Record<string,string[]>={'request-work':['employerId'],'decline-work':['employerId'],accept:[],cancel:[],report:[],inspect:[],prepare:['equipment','approach'],start:['durationMs','staminaUnits','confirmed'],break:['runId','workRevision'],resume:['runId','workRevision'],abandon:['runId','workRevision','confirmed'],choose:['runId','workRevision','choice']};
+ if(typeof c.kind!=='string'||!Object.hasOwn(fields,c.kind)||Object.keys(c).sort().join(',')!==[...base,...(discovery?[]:['contractId']),...fields[c.kind]].sort().join(',')||
+   typeof c.requestId!=='string'||!uuid.test(c.requestId)||
+   (discovery?(typeof c.employerId!=='string'||!/^[-a-z0-9]{1,80}$/.test(c.employerId)):(typeof c.contractId!=='string'||!uuid.test(c.contractId)))||
    typeof c.revision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.revision))throw Error('invalid_employment_command');
  if('runId' in c&&(typeof c.runId!=='string'||!uuid.test(c.runId)||typeof c.workRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.workRevision)))throw Error('invalid_employment_command');
  if('confirmed' in c&&c.confirmed!==true)throw Error('invalid_employment_command');
@@ -89,6 +91,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  let saved=await ensureEmployment(db,id);
  const city=await citySnapshot(db,id,CITY_OVERVIEW,undefined,false,new Date(runtime.employmentNowMs));
  const location:EmploymentLocation={id:city.currentLocationId,travelling:Boolean(city.journey)};
+ // Enabled employers enter through the existing generation context's site registry.
+ const site=generationContext(progression).availableSites.find(s=>s.workplace===location.id&&!location.travelling);
  const stats=await attributes(db,id);
  const token=command?await receipt(db,id,command):null;
  if(command&&!token!.replayed){
@@ -96,17 +100,32 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   const c=command;
   let state=saved.state;
   const accepted=state.offers.accepted;
-  if(c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
+  if('contractId' in c&&c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
   const work=runtime.persistedProductiveWork,current=runtime.currentProductiveState;
-  if(c.kind==='accept'){
+  if(c.kind==='request-work'||c.kind==='decline-work'){
+   if(!site||site.employer!==c.employerId)throw Error('employment_wrong_location');
+   if(accepted)throw Error('employment_already_accepted');
+   if(c.kind==='request-work'){
+    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
+    const offers=issueCoalDirect(state.offers,location,generationContext(progression),drawIndex,issueId);
+    const contractId=offers.direct?.identity.contractId??null;
+    if(!directConversationAt(state,site,location)||state.directConversation?.contractId!==contractId)
+     state=say({...state,offers,directConversation:{...site,contractId},settlementDismissed:true},'Request work',true);
+   }else{
+    if(!directConversationAt(state,site,location))throw Error('employment_request_required');
+    state={...state,directConversation:null,lastPlayerLine:null};
+   }
+  }else if(c.kind==='accept'){
    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
+   const direct=state.offers.direct;
+   if(direct?.identity.contractId===c.contractId&&(!site||!directConversationAt(state,site,location)||state.directConversation?.contractId!==c.contractId))
+    throw Error('employment_request_required');
    const offers=acceptCoalOffer(state.offers,location,c.contractId);
-   state={...state,offers,settlementDismissed:true,lastPlayerLine:null};
-   if(offers.accepted!.contract.identity.source.channel==='direct')state=say(state,'Request work',true);
+   state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null};
    await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:'Coal Unloading accepted',message:'Report to the Depot Foreman.'},now);
    await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
     stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a coal unloading job. I need to report to the Depot Foreman.']});
-  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true},'Cancel before starting');
+  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null},'Cancel before starting');
   else if(c.kind==='report')state=say({...state,offers:reportCoalOffer(state.offers,location,c.contractId)},'Report for work',accepted!.contract.identity.source.channel==='direct');
   else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId)},'Inspect');
   else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
@@ -168,7 +187,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     runtime=await ConditionActivityRuntime.open(db,id,now,true);
    }
   }
-  if(state!==saved.state&&['accept','cancel','report','inspect','prepare'].includes(c.kind))saved=await saveEmployment(db,id,saved,state);
+  if(state!==saved.state&&['request-work','decline-work','accept','cancel','report','inspect','prepare'].includes(c.kind))saved=await saveEmployment(db,id,saved,state);
   await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[id,c.requestId,token!.hash]);
  }
  const activity=await runtime.flush();
@@ -180,7 +199,14 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  if(!location.travelling&&location.id==='job-board')offers=issueCoalBoard(offers,location,context,drawIndex,issueId);
  if(!location.travelling&&location.id==='depot')offers=issueCoalDirect(offers,location,context,drawIndex,issueId);
  if(offers!==state.offers){saved=await saveEmployment(db,id,saved,{...state,offers});state=saved.state;}
+ // Reconcile stale conversation state if travel was settled outside this endpoint.
+ if(state.directConversation&&(location.travelling||location.id!==state.directConversation.workplace)){
+  await dismissEmploymentInteraction(db,id,location);
+  saved=(await loadEmployment(db,id))!;state=saved.state;
+ }
  const a=state.offers.accepted;
+ const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.direct?.identity.contractId??null));
+ const direct=requested?state.offers.direct:null;
  const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
  const incident=choiceProjection(state,runtime,progression.rank.Hauling,stats);
  const employerLine=a?.phase==='reported'?dialogue.Report:a?.phase==='inspected'||a?.phase==='prepared'?
@@ -188,7 +214,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   a?.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
-  direct:state.offers.direct?publicOffer(state.offers.direct):null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
+  direct:direct?publicOffer(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
   coins,progression,...await activityStatus(db,id,activity)};
 }

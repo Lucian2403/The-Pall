@@ -16,7 +16,7 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
-import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp} from '@the-pall/game-core';
+import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -81,6 +81,11 @@ async function act(id:string,s:any,kind:string,extra:Record<string,unknown>={},c
  const command={kind,requestId:randomUUID(),revision:s.revision,contractId,...extra};
  return {command,s:await req(id,'/employment',command)};
 }
+const storedDirect=async(id:string)=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state.offers.direct;
+async function request(id:string,s:any,kind='request-work'){
+ const command={kind,requestId:randomUUID(),revision:s.revision,employerId:'depot-foreman'};
+ return {command,s:await req(id,'/employment',command)};
+}
 const control=(s:any)=>({runId:s.activity.id,workRevision:s.activity.work.revision});
 async function prepare(id:string,s:any,contractId:string){
  s=(await act(id,s,'accept',{},contractId)).s;
@@ -140,6 +145,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await req(id,'/employment',undefined,stranger,404);
   let s=await req(id,'/employment');
   assert.equal(s.board.filter((x:any)=>x.offer).length,0);
+  assert.equal(s.direct,null);assert.equal(s.requestWork,null);
+  await req(id,'/employment',{kind:'request-work',requestId:randomUUID(),revision:s.revision,employerId:'depot-foreman'},owner,409);
   await travel(id,'job-board');
   s=await req(id,'/employment');
   const offer=s.board[0].offer;
@@ -200,9 +207,35 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await pool.query("SELECT count(*)::int n FROM player_character_work_effects WHERE character_id=$1 AND run_id=$2",[id,runId])).rows[0].n,3);
   const journal=await app.inject({url:'/api/characters/'+id+'/journal',headers:{'x-test-owner':owner}});
   assert.equal(journal.statusCode,200);assert.ok(journal.json().completed.some((j:any)=>j.taskInstanceId==='employment:settlement:'+runId));
-  // No-incident direct employment: verify qualification, no hidden reroll,
-  // one source replacement, and repeat settlement exactly once.
-  drawMode='none';const direct=s.direct;
+  // Board settlement must not reveal the independently retained direct offer.
+  assert.equal(s.direct,null);assert.equal(s.directRequested,false);
+  const retained=await storedDirect(id);
+  assert.ok(retained);
+  await req(id,'/employment',{kind:'accept',requestId:randomUUID(),revision:s.revision,contractId:retained.identity.contractId},owner,409);
+  await req(id,'/employment',{kind:'request-work',requestId:randomUUID(),revision:s.revision,employerId:'delivery-clerk'},owner,409);
+  const first=await request(id,s);s=first.s;
+  assert.equal(s.showSettlement,false);assert.deepEqual(s.direct.identity,retained.identity);
+  assert.ok(PLAYER_DIALOGUE['Request work'].includes(s.playerLine));
+  const firstLine=s.playerLine,firstRevision=s.revision;
+  const replay=await req(id,'/employment',first.command);
+  assert.equal(replay.playerLine,firstLine);assert.equal(replay.revision,firstRevision);
+  assert.deepEqual((await req(id,'/employment')).direct,s.direct);
+  s=(await request(id,s,'decline-work')).s;
+  assert.equal(s.direct,null);assert.equal(s.directRequested,false);assert.deepEqual(await storedDirect(id),retained);
+  s=(await request(id,s)).s;
+  assert.notEqual(s.playerLine,firstLine);
+  assert.equal(s.direct.identity.contractId,retained.identity.contractId);
+  await travel(id,'job-board');await travel(id,'depot');
+  s=await req(id,'/employment');assert.equal(s.direct,null);assert.equal(s.directRequested,false);
+  assert.deepEqual(await storedDirect(id),retained);
+  s=(await request(id,s)).s;
+  const direct=s.direct;
+  s=(await act(id,s,'accept',{},direct.identity.contractId)).s;
+  s=(await act(id,s,'cancel')).s;
+  assert.equal(s.direct,null);assert.deepEqual(await storedDirect(id),retained);
+  s=(await request(id,s)).s;assert.deepEqual(s.direct,direct);
+  // No-incident direct employment: settle once and replace the retained offer atomically.
+  drawMode='none';
   s=await prepare(id,s,direct.identity.contractId);
   assert.equal(s.showSettlement,false);assert.equal(s.lastResult.runId,runId);
   const q=s.quote;
@@ -210,12 +243,16 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   advance(q.durationMs);s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.progression.rank.Hauling,1);
   assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
-  assert.notEqual(s.direct.identity.contractId,direct.identity.contractId);
+  assert.equal(s.direct,null);assert.equal(s.directRequested,false);
+  const replacement=await storedDirect(id);assert.notEqual(replacement.identity.contractId,direct.identity.contractId);
+  assert.deepEqual(await storedDirect(id),replacement);
   const result=s.lastResult;
   assert.deepEqual((await req(id,'/employment')).lastResult,result);
   assert.equal(s.showSettlement,true);
   await travel(id,'job-board');await travel(id,'depot');
-  const returned=await req(id,'/employment');assert.equal(returned.showSettlement,false);assert.deepEqual(returned.lastResult,result);
+  const returned=await req(id,'/employment');assert.equal(returned.showSettlement,false);assert.deepEqual(returned.lastResult,result);assert.equal(returned.direct,null);
+  const again=(await request(id,returned)).s;assert.equal(again.direct.identity.contractId,replacement.identity.contractId);
+  console.log('PASS explicit direct request, dialogue persistence, decline, revisit, cancel and hidden atomic replacement');
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){
    const browserId=await seed();

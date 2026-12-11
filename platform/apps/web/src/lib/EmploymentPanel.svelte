@@ -10,7 +10,6 @@
  import type {PreviewJob} from './job-board-preview';
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
- import UiFramedAction from './UiFramedAction.svelte';
  import {activityFrameArt,activitySecondaryFrameArt} from './ui-assets';
  import ActivityPreparation from './ActivityPreparation.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
@@ -20,7 +19,7 @@
  type Slot={position:number;status:'offered'|'reserved'|'unavailable'|'disabled';offer?:Offer};
  type Choice={id:string;label:string;durationSeconds:number;resource:string;costPoints:number;successPercent:number;failure?:string|null};
  type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string};
- type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;
+ type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;coins:number};
@@ -101,6 +100,10 @@
   if(!snapshot||uncertain||busy)return;
   void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,contractId,...extra});
  }
+ function employerCommand(kind:'request-work'|'decline-work'){
+  if(!snapshot?.requestWork||uncertain||busy)return;
+  void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,employerId:snapshot.requestWork.employerId});
+ }
  function workCommand(kind:string,extra:Record<string,unknown>={}){
   if(accepted&&run)command(kind,accepted.contract.identity.contractId,{runId:run.id,workRevision:run.work.revision,...extra});
  }
@@ -110,6 +113,8 @@
   employment_stale_contract:'This offer is no longer current.',
   employment_offer_not_found:'This offer is no longer available.',
   employment_wrong_location:'You need to be at the workplace.',
+  employment_request_required:'Ask the employer for work first.',
+  employment_already_accepted:'You already have a job.',
   activity_in_progress:'Finish your current activity first.',
   employment_schema_missing:'Employment is unavailable. The local database needs updating.'
  };
@@ -187,13 +192,19 @@
 
      {#if accepted.phase!=='started'}<button class="activity-action activity-secondary" disabled={busy||!!uncertain} onclick={()=>command('cancel',offer.identity.contractId)}>Cancel before starting</button>{/if}
     </section>
-   {:else if snapshot.direct}
+   {:else if snapshot.directRequested}
     <section aria-label="Direct employment">
-     <h2 class="activity-title">{snapshot.direct.name}</h2>
-     <p>{snapshot.direct.notice.text}</p>
-     {@render terms(snapshot.direct)}
-     <UiFramedAction class="direct-accept" label="Accept Job" ariaLabel={'Accept Job: '+snapshot.direct.name} disabled={busy||!!uncertain} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}/>
+     {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
+     {#if snapshot.direct}
+      <h2 class="activity-title">{snapshot.direct.name}</h2>
+      <p>{snapshot.direct.notice.text}</p>
+      {@render terms(snapshot.direct)}
+      <button class="activity-action activity-primary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}>Accept Job</button>
+     {:else}<p>No work available.</p>{/if}
+     <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
+   {:else if snapshot.requestWork}
+    <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>Request Work</button>
    {/if}
   {/if}
  </aside>
@@ -243,7 +254,6 @@
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
- .depot-dialogue :global(.direct-accept){display:grid;width:min(100%,240px);margin:8px 0 0 auto;font-size:18px}
  .npc-speech,.player-speech{margin:12px 0;font:400 17px/1.5 var(--pall-font-reading,Georgia,serif)}
  .npc-speech{border-left:2px solid #9e8159;padding-left:12px;font-style:italic}
  .player-speech span{display:block;color:#684528;font-size:13px}
