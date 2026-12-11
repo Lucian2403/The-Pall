@@ -64,3 +64,7 @@ export type {ReferenceCircumstance} from './jobs/reference-generator.js';
 export {MAJOR_XP_THRESHOLDS, MAX_MAJOR_XP} from './character/progression-thresholds.js';
 export {MAJOR_SKILLS,SPECIALIZATIONS,RANK_MAJOR_THRESHOLDS,ORIGIN_SPECIALIZATION,exactXp,rawMajorLevel,accumulateXp,validateLegacyGrants,progressionFromLegacy,validateProgression,progressionView,applyTutorialGrantChange} from './character/progression.js';
 export type {ExactXp,ProgressionState,ProgressionLevels,ProgressionView} from './character/progression.js';
+
+// Shared novice employment rules; live service must commit through the existing engine.
+export {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentActionCost,employmentLearningPercent,employmentWorkloadXp,employmentActionXp,evaluateCoalSettlement} from './jobs/employment-rules.js';
+export type {EmploymentApproach,Performance,IncidentSelection,IncidentHistory,WeightedIncident,IncidentDistribution} from './jobs/employment-rules.js';
