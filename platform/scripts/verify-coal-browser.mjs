@@ -66,6 +66,7 @@ export async function runCoalBrowser(characterId,advance){
   await button('Take a Break');
   await text('Taking a break');
   await reload();await button('Resume Work');
+  await until(()=>evalJS("[...document.querySelectorAll('button')].some(b=>!b.disabled&&b.textContent.trim()==='Take a Break')"),'resume committed');
   advance(10000);
   await reload();await text('unfamiliar marks');
   await until(()=>evalJS("(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim().startsWith('Examine markings'));if(!b)return false;b.click();return true;})()"),'dark incident choice');
