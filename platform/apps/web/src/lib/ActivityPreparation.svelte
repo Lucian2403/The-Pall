@@ -24,21 +24,20 @@
   {#if onReview}<button type="button" class="activity-action activity-review" disabled={busy} onclick={onReview}>Review</button>{/if}
  </section>
 {/if}
-{#if preview}
+{#if preview&&(preview.metrics.length||preview.warnings?.length)}
  <section class="activity-preview" aria-label="Work preview">
   <h3 class="activity-subtitle">Work preview</h3>
   <ActivityFacts items={preview.metrics} layout="metrics"/>
   {#if preview.warnings?.length}<p class="activity-warning-copy">{preview.warnings.join(' ')}</p>{/if}
  </section>
 {/if}
-{#if preview&&onStart}<button type="button" class="activity-action activity-primary" disabled={busy} onclick={onStart}>Start Work</button>{/if}
+{#if onStart}<button type="button" class="activity-action activity-primary" disabled={busy} onclick={onStart}>Start Work</button>{/if}
 <style>
  .activity-preparation,.activity-preview{margin:0 0 16px;min-width:0}
  .preparation-fields{display:grid;gap:8px}
  .preparation-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;font-weight:700;color:#34200f}
  select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#28170c;font:700 16px/1.3 var(--pall-font-reading,Georgia,serif)}
  select:focus-visible{outline:2px solid #795021;outline-offset:2px}
- .activity-review{margin:10px 0 0 auto;width:auto;min-width:116px}
- .activity-warning-copy{margin:8px 0 0;color:#51371f;font:italic 600 15px/1.45 var(--pall-font-reading,Georgia,serif)}
+  .activity-warning-copy{margin:8px 0 0;color:#51371f;font:italic 600 15px/1.45 var(--pall-font-reading,Georgia,serif)}
  @container activity-panel (max-width:340px){.preparation-field{grid-template-columns:1fr;gap:4px}.activity-review{width:100%}}
 </style>

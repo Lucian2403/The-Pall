@@ -30,7 +30,8 @@
 .activity-reading .activity-action.activity-primary:hover:not(:disabled){filter:brightness(1.08)}
 .activity-reading .activity-action.activity-primary:active:not(:disabled){border-image-source:url('/ui-kit/buttons/button-pressed-trim.png')}
 .activity-reading .activity-action.activity-secondary{font-size:15px;min-height:44px;font-weight:600}
-.activity-reading .activity-action.activity-review{width:auto;min-width:116px;margin-left:auto}
+ .activity-reading .activity-action.activity-review{width:auto;min-width:116px;margin:10px 0 0 auto}
+ @container activity-panel (max-width:340px){.activity-reading .activity-action.activity-review{width:100%}}
 .activity-reading .activity-action.activity-choice{align-items:start;text-align:left;gap:5px}
 .activity-reading .activity-choice small{font:600 14px/1.35 var(--pall-font-reading,Georgia,serif);color:#4c301b}
 .activity-reading .activity-choice .choice-consequence{color:#722c19}

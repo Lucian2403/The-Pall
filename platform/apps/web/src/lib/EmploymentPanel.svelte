@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {activityRunning,cityWalkingSeconds,CONDITION_UNITS_PER_POINT as U,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance} from '@the-pall/game-core';
+ import {activityRunning,cityWalkingSeconds,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance} from '@the-pall/game-core';
  import {sampleActivityClock,type TimedActivityStatus} from './activity-clock';
  import ActivityProgress from './ActivityProgress.svelte';
  import JobNoticeCard from './JobNoticeCard.svelte';
@@ -11,7 +11,7 @@
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
  import ActivityPreparation from './ActivityPreparation.svelte';
- import {contractFacts,preparationFields,workPreview,rewardFacts,type Offer} from './employment-presentation';
+ import {contractFacts,preparationFields,workPreview,rewardFacts,startConfirmation,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
  import './pall-activity-reading.css';
 
@@ -24,7 +24,7 @@
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;coins:number};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|'depot';city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
- let equipment=$state<EquipmentId>('manual-carrying'),approach=$state<EmploymentApproach>('standard');
+ let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
  let uncertain=$state<Record<string,unknown>|null>(null),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
@@ -40,22 +40,31 @@
    description:offer.notice.text,pay:offer.wageCoins,distance:Math.ceil((distance(offer)??0)/60),minutes:Math.ceil(offer.baseDurationSeconds/60)};
  }
  const quote=$derived(snapshot?.quote&&accepted?.preparation?.equipment===equipment&&accepted.preparation.approach===approach?snapshot.quote:null);
- const preview=$derived(quote&&accepted?workPreview(quote,accepted.contract.approaches[approach]?.avoidableRiskPercent):null);
+ const preview=$derived(quote&&accepted?workPreview(quote,approach?accepted.contract.approaches[approach]?.avoidableRiskPercent:undefined):null);
  function changePreparation(id:string,value:string){
   if(id==='equipment')equipment=value as EquipmentId;
   if(id==='approach')approach=value as EmploymentApproach;
  }
  function startWork(){
-  if(accepted&&quote&&confirm('Start work?'))command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
+  if(accepted&&quote&&confirm('Start work?'))command('start',accepted.contract.identity.contractId,startConfirmation(quote));
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
+  const before=snapshot?.accepted;
   snapshot=next;clock=sampleActivityClock(next.serverNow);
-  if(next.accepted?.preparation){equipment=next.accepted.preparation.equipment;approach=next.accepted.preparation.approach;}
-  else if(next.accepted){
-   const options=next.accepted.contract.equipmentOptions;
-   if(options.length&&!options.some(e=>e.id===equipment))equipment=options[0].id;
-  }
+  const current=next.accepted;
+  if(current){
+   const changedContract=before?.contract.identity.contractId!==current.contract.identity.contractId;
+   const saved=current.preparation;
+   const changedPreparation=saved&&(changedContract||before?.preparation?.equipment!==saved.equipment||before?.preparation?.approach!==saved.approach);
+   if(saved&&changedPreparation){equipment=saved.equipment;approach=saved.approach;}
+   else if(changedContract||!saved){
+    const options=current.contract.equipmentOptions;
+    const approaches=Object.keys(current.contract.approaches) as EmploymentApproach[];
+    if(changedContract||!options.some(e=>e.id===equipment))equipment=options[0]?.id??'';
+    if(changedContract||!approaches.some(a=>a===approach))approach=approaches.includes('standard')?'standard':approaches[0]??'';
+   }
+  }else{equipment='';approach='';}
   // Employment revision is a separate concurrency token, never a city revision.
   const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask}=next;
   onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock},next.coins);
@@ -150,7 +159,7 @@
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
       {#if offer.condition}<p class="activity-condition">Condition: {offer.condition.replaceAll('-',' ')}.</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}
-       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={startWork}/>
+       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
       {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p role="status">{snapshot.actionOutcome}</p>{/if}
@@ -228,8 +237,8 @@
  .current-contract,.depot-dialogue{box-sizing:border-box;width:100%;min-width:0;background:#e9d8b7;color:#2a1c13;border:2px solid #785637;padding:18px}
  .current-contract{margin:0 0 16px}
  .contract-controls{display:flex;flex-wrap:wrap;gap:10px}
- .notice-secondary{font-size:15px;font-weight:600}
- .notice-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 24px;color:#fff0ce;background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;border:0;border-radius:4px;font:700 17px/1.25 var(--pall-font-reading,Georgia,serif);text-decoration:none;cursor:pointer;text-align:center}
+  .notice-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 24px;color:#fff0ce;background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;border:0;border-radius:4px;font:700 17px/1.25 var(--pall-font-reading,Georgia,serif);text-decoration:none;cursor:pointer;text-align:center}
+ .notice-action.notice-secondary{font-size:15px;font-weight:600}
  .notice-action:hover:not(:disabled){filter:brightness(1.18)}
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
@@ -242,7 +251,7 @@
  .activity-decision{margin:12px 0}
  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
  button:disabled{opacity:.55;cursor:default}
- button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a97830;outline-offset:3px}
+ button:focus-visible,a:focus-visible{outline:2px solid #a97830;outline-offset:3px}
  .error{color:#842c19}
  @container(max-width:850px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
  @container(max-width:500px){.board{grid-template-columns:1fr}.contract-controls>*{width:100%}}

@@ -124,7 +124,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
- const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization};
+ const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec};
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
  await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false});
  await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading',taskInstanceId:'employment:settlement:'+run.runId,

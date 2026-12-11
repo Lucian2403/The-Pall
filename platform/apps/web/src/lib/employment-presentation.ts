@@ -42,3 +42,9 @@ export function workPreview(plan:WorkPlan,riskPercent?:number):ActivityPreview{
 export function rewardFacts(result:{coins:number;xp:ExactXp;major:string}):ActivityFact[]{
  return [{label:'Wages',value:result.coins+' coins',emphasis:true},{label:result.major+' practice',value:Math.floor(Number(result.xp.numerator)/Number(result.xp.denominator))+' XP'}];
 }
+
+/** Existing Coal-only runtime protocol. The reusable preparation view never sees this payload.
+ * A later runtime can confirm its own full cost vector without changing the presentation. */
+export function startConfirmation(quote:WorkPlan){
+ return {durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true as const};
+}

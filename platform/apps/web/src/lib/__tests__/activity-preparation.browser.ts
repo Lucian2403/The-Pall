@@ -1,0 +1,37 @@
+/** Browser-only presentation fixture. No API, gameplay, character or persistence access. */
+import {mount,unmount,tick} from 'svelte';
+import {CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
+import ActivityPreparation from '../ActivityPreparation.svelte';
+import {workPreview} from '../employment-presentation';
+export async function verifyPreparationFixtures(){
+ const host=document.createElement('div');
+ host.className='activity-reading';
+ host.style.cssText='position:fixed;top:0;left:0;width:min(320px,100vw);background:#eddbb8;z-index:100000;container-type:inline-size';
+ document.body.append(host);
+ let instance:ReturnType<typeof mount>|undefined;
+ try{
+  const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
+  const fields=[{id:'method',label:'Reference material',value:'ledger',options:[{value:'ledger',label:'Complete reference ledger with a long descriptive name'}]}];
+  let chosen='',reviewed=false,started=false;
+  instance=mount(ActivityPreparation,{target:host,props:{fields,preview:workPreview({durationMs:132000,context:'mental',costs:{stamina:0,composure:7*U},checkpointMs:null}),onChange:(id:string,value:string)=>{chosen=id+':'+value;},onReview:()=>{reviewed=true;},onStart:()=>{started=true;}}});
+  await tick();
+  check(host.innerText.includes('2 min 12 sec')&&host.innerText.includes('Composure cost')&&!host.innerText.includes('Stamina'),'mental resource rendering');
+  const select=host.querySelector('select')!;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+  host.querySelector<HTMLButtonElement>('.activity-review')!.click();
+  host.querySelector<HTMLButtonElement>('.activity-primary')!.click();
+  check(chosen==='method:ledger'&&reviewed&&started,'generic preparation callbacks');
+  check(host.scrollWidth<=host.clientWidth+1,'long content fits narrow container');
+  await unmount(instance);instance=undefined;
+  instance=mount(ActivityPreparation,{target:host,props:{fields:[],preview:workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null}),onChange:()=>{},onStart:()=>{}}});
+  await tick();
+  check(host.querySelector('.activity-preparation')===null,'empty preparation omitted');
+  check(host.innerText.includes('Stamina cost')&&host.innerText.includes('Composure cost'),'combined resource rendering');
+  check(host.scrollWidth<=host.clientWidth+1,'combined metrics fit narrow container');
+  await unmount(instance);instance=undefined;
+  instance=mount(ActivityPreparation,{target:host,props:{fields:[],preview:null,onChange:()=>{},onStart:()=>{}}});
+  await tick();
+  check(host.querySelector('.activity-preparation')===null&&host.querySelector('.activity-preview')===null&&host.innerText.trim()==='Start Work','irrelevant sections omitted');
+  return true;
+ }finally{if(instance)await unmount(instance);host.remove();}
+}
