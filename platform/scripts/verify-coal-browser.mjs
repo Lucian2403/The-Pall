@@ -71,7 +71,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
   // Single-line actions use identical dimensions within each step; long choice
   // descriptions may grow rather than truncating their consequences.
-  const equalActions=(labels,context)=>until(()=>evalJS(`(()=>{const scope=document.querySelector('[aria-label="Current employment"]');if(!scope)return false;const actions=${JSON.stringify(labels)}.map(label=>[...scope.querySelectorAll('.activity-action')].find(a=>a.textContent.trim()===label));if(actions.some(a=>!a))return false;const first=actions[0];return actions.every(a=>a.offsetWidth===first.offsetWidth&&a.offsetHeight===first.offsetHeight&&getComputedStyle(a,'::before').borderImageSource.includes(a.classList.contains('activity-primary')?'accept-frame-dark.webp':'accept-frame-light.webp'))})()`),context);
+  const equalActions=(labels,context)=>until(()=>evalJS(`(()=>{const scope=document.querySelector('[aria-label="Current employment"]');if(!scope)return false;const actions=${JSON.stringify(labels)}.map(label=>[...scope.querySelectorAll('.activity-action')].find(a=>a.textContent.trim()===label));if(actions.some(a=>!a))return false;const first=actions[0];return actions.every(a=>a.offsetWidth===first.offsetWidth&&a.offsetHeight===first.offsetHeight&&Number(getComputedStyle(a).fontWeight)>=700&&getComputedStyle(a).webkitTextStrokeWidth==='0.25px'&&getComputedStyle(a,'::before').borderImageSource.includes(a.classList.contains('activity-primary')?'accept-frame-dark.webp':'accept-frame-light.webp'))})()`),context);
   await button('Accept Job');
   await until(()=>evalJS("document.querySelector('[aria-label=\"Current employment\"] h2')?.textContent.trim()==='Coal Unloading'"),'accepted contract');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('Accepted — report to the Depot Foreman')"),false);
@@ -86,9 +86,11 @@ export async function runCoalBrowser(characterId,advance){
   await until(()=>evalJS("(()=>{const portrait=document.querySelector('.employment-location [aria-label=\"Hector D. Smoke\"] img.portrait');return portrait?.naturalWidth>0&&portrait.src.endsWith('/characters/hector/hector-d-smoke.webp')})()"),'existing Hector portrait decoded');
   assert.equal(await evalJS("document.querySelector('.employment-location .npc .placeholder')===null"),true);
   await until(()=>evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),'current contract in reading column');
-  await equalActions(['Report for work','Cancel before starting'],'report action geometry and frames');
-  await button('Report for work');
-  await equalActions(['Inspect','Cancel before starting'],'inspection action geometry and frames');
+  await equalActions(['Inspect','Cancel before starting'],'arrival opens inspection directly');
+  assert.equal(await evalJS("[...document.querySelectorAll('.employment button')].some(b=>b.textContent.trim()==='Report for work')"),false);
+  const reportedDialogue=await evalJS("document.querySelector('.player-speech').innerText");
+  await reload();await equalActions(['Inspect','Cancel before starting'],'reported phase retained after refresh');
+  assert.equal(await evalJS("document.querySelector('.player-speech').innerText"),reportedDialogue);
   const readableTerms=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),rows=[...scope.querySelectorAll('.activity-fact')],difficulty=rows.find(r=>r.querySelector('dt')?.textContent==='Difficulty'),objective=rows.find(r=>r.querySelector('dt')?.textContent==='Primary objective'),wage=rows.find(r=>r.querySelector('dt')?.textContent==='Agreed wage');if(!difficulty||!objective||!wage)return false;const label=getComputedStyle(difficulty.querySelector('dt')),value=getComputedStyle(difficulty.querySelector('dd')),important=getComputedStyle(objective.querySelector('dd'));return parseFloat(label.fontSize)===16&&parseFloat(value.fontSize)===16&&Number(label.fontWeight)>=600&&Number(value.fontWeight)===600&&Number(important.fontWeight)>Number(value.fontWeight)&&parseFloat(important.fontSize)===18&&((getComputedStyle(difficulty).columnGap==='10px'&&getComputedStyle(difficulty).paddingTop==='8px')||(getComputedStyle(difficulty).columnGap==='2px'&&getComputedStyle(difficulty).paddingTop==='6px'))&&getComputedStyle(scope.querySelector('.activity-facts')).marginBottom==='16px'&&parseFloat(getComputedStyle(wage).borderBottomWidth)===0})()");
   assert.equal(await readableTerms(),true);
   const readableDialogue=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),player=scope.querySelector('.player-speech'),npc=scope.querySelector('.npc-speech'),facts=scope.querySelector('.activity-facts');if(!player||!npc||!facts)return false;const p=getComputedStyle(player),n=getComputedStyle(npc),label=getComputedStyle(player.querySelector('span'));return parseFloat(p.fontSize)===17&&parseFloat(n.fontSize)===17&&Number(p.fontWeight)===700&&Number(n.fontWeight)===700&&p.color==='rgb(27, 14, 6)'&&n.color===p.color&&p.webkitTextStrokeWidth==='0.45px'&&n.webkitTextStrokeWidth==='0.45px'&&parseFloat(label.fontSize)===13&&Number(label.fontWeight)===700&&label.webkitTextStrokeWidth==='0.18px'&&p.marginTop==='12px'&&n.marginTop==='12px'&&n.paddingLeft==='12px'&&n.fontStyle==='normal'&&parseFloat(n.borderLeftWidth)>=2&&player.getBoundingClientRect().top>facts.getBoundingClientRect().bottom&&npc.getBoundingClientRect().top>player.getBoundingClientRect().bottom})()");
@@ -150,13 +152,15 @@ export async function runCoalBrowser(characterId,advance){
   assert.match(first,/Is there any work available\?|Got any work for me\?|Anything that needs doing\?/);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
   await reload();assert.equal(await requested(),first);
+  assert.equal(await evalJS("(()=>{const b=document.querySelector('[aria-label=\"Direct employment\"] .activity-secondary');return getComputedStyle(b).fontWeight==='700'&&getComputedStyle(b).webkitTextStrokeWidth==='0.25px'})()"),true);
   await button('Decline');await text('Request Work');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Direct employment\"]')===null"),true);
   await button('Request Work');await requested();
   await button('Accept Job');
   await until(()=>evalJS("document.querySelector('[aria-label=\"Current employment\"] h2')?.textContent.trim()==='Coal Unloading'"),'next contract');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
-  await reload();await until(()=>evalJS("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Report for work')"),'second contract after reload');
+  await equalActions(['Inspect','Cancel before starting'],'direct acceptance reports immediately');
+  await reload();await equalActions(['Inspect','Cancel before starting'],'second contract after reload');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('I’ve finished the job')"),false);
   assert.equal(await evalJS("import('/src/lib/__tests__/activity-preparation.browser.ts').then(m=>m.verifyPreparationFixtures())"),true);

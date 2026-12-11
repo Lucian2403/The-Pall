@@ -34,9 +34,11 @@ export async function activityStatus(db:pg.PoolClient,id:string,snapshot:Activit
   const {stamina}=snapshot.conditionSample?.values??await readCharacterCondition(db,id);
   let employmentTask:ActivityStatusSnapshot['employmentTask'];
   if((await db.query("SELECT to_regclass('player_character_employment') AS name")).rows[0]?.name){
-    const a=(await db.query<{phase:string|null}>(`SELECT state->'offers'->'accepted'->>'phase' AS phase
-      FROM player_character_employment WHERE character_id=$1`,[id])).rows[0]?.phase;
-    employmentTask=a?{title:'Coal Unloading',entries:[a==='accepted'?'I need to report to the Depot Foreman.':a==='started'?'I have started unloading coal at the Depot.':'I need to prepare the coal shipment before I start work.']}:null;
+    const a=(await db.query<{phase:string|null;name:string|null;workplace:string|null}>(`SELECT state->'offers'->'accepted'->>'phase' AS phase,
+      state->'offers'->'accepted'->'contract'->>'name' AS name,
+      state->'offers'->'accepted'->'contract'->>'workplaceName' AS workplace
+      FROM player_character_employment WHERE character_id=$1`,[id])).rows[0];
+    employmentTask=a?.phase&&a.name?{title:a.name,entries:[a.phase==='accepted'?'I need to go to '+a.workplace+'.':a.phase==='started'?'I have started work.':a.phase==='reported'?'I need to inspect the task.':'I need to prepare before I start work.']}:null;
   }
   return {...snapshot,notifications,stamina,...(employmentTask!==undefined?{employmentTask}:{})};
 }

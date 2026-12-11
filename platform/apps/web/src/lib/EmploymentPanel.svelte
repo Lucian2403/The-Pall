@@ -161,8 +161,7 @@
      {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected')}
       <blockquote class="npc-speech">“{snapshot.employerLine}”</blockquote>
      {/if}
-     {#if accepted.phase==='accepted'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('report',offer.identity.contractId)}>Report for work</button>
-     {:else if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>Inspect</button>
+     {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>Inspect</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
       {#if offer.condition}<p class="activity-condition">Condition: {offer.condition.replaceAll('-',' ')}.</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}

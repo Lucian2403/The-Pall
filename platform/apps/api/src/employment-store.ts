@@ -2,7 +2,7 @@
  * All writes require the owner lock and enclosing transaction. No clocks or routes. */
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
-import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,
+import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,reportCoalOffer,
   progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance,type ImmutableContract,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
@@ -91,6 +91,26 @@ export function employmentDialogue(state:EmploymentState,type:keyof typeof PLAYE
  const filtered=lines.filter(line=>line!==state.dialogue[type]&&(!direct||!line.includes('notice')));
  const line=filtered[drawIndex(filtered.length)];
  return {...state,dialogue:{...state.dialogue,[type]:line},lastPlayerLine:line};
+}
+/** Shared arrival transition. No client command, work plan, cost or entropy
+ * for generation is involved. The existing report transition validates phase,
+ * contract identity and location; this boundary additionally verifies owner. */
+export function reportEmploymentArrival(state:EmploymentState,id:string,location:EmploymentLocation):EmploymentState{
+ const accepted=state.offers.accepted;
+ if(!accepted||accepted.phase!=='accepted')return state;
+ if(accepted.contract.identity.characterId!==id||state.offers.board.characterId!==id)
+  throw Error('employment_stale_contract');
+ if(location.travelling||location.id!==accepted.contract.workplace)return state;
+ return employmentDialogue({...state,offers:reportCoalOffer(state.offers,location,accepted.contract.identity.contractId)},
+  'Report for work',accepted.contract.identity.source.channel==='direct');
+}
+/** Caller holds the authenticated character row lock and transaction.
+ * Reconciliation of the same arrival is a no-op, including reconnects. */
+export async function reconcileEmploymentArrival(db:pg.PoolClient,id:string,location:EmploymentLocation){
+ const saved=await loadEmployment(db,id);
+ if(!saved)return null;
+ const state=reportEmploymentArrival(saved.state,id,location);
+ return state===saved.state?saved:saveEmployment(db,id,saved,state);
 }
 export function sumXp(a:ExactXp,b:ExactXp):ExactXp{
  return exactXp(BigInt(a.numerator)*BigInt(b.denominator)+BigInt(b.numerator)*BigInt(a.denominator),BigInt(a.denominator)*BigInt(b.denominator));

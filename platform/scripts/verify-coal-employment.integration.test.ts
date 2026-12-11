@@ -66,8 +66,8 @@ async function seed(){
  return id;
 }
 const base=(id:string)=>'/api/characters/'+id+'/free-play';
-async function req(id:string,suffix:string,payload?:unknown,account=owner,expected=200){
- const r=await app.inject({method:payload===undefined?'GET':'POST',url:base(id)+suffix,headers:{'x-test-owner':account,origin,cookie:'pall_timed_actions=off',...(payload===undefined?{}:{'content-type':'application/json'})},payload:payload===undefined?undefined:JSON.stringify(payload)});
+async function req(id:string,suffix:string,payload?:unknown,account=owner,expected=200,timed=false){
+ const r=await app.inject({method:payload===undefined?'GET':'POST',url:base(id)+suffix,headers:{'x-test-owner':account,origin,cookie:timed?'':'pall_timed_actions=off',...(payload===undefined?{}:{'content-type':'application/json'})},payload:payload===undefined?undefined:JSON.stringify(payload)});
  assert.equal(r.statusCode,expected,r.body);
  return r.json();
 }
@@ -89,9 +89,33 @@ async function request(id:string,s:any,kind='request-work'){
 const control=(s:any)=>({runId:s.activity.id,workRevision:s.activity.work.revision});
 async function prepare(id:string,s:any,contractId:string){
  s=(await act(id,s,'accept',{},contractId)).s;
- await travel(id,'depot');
+ const city=await req(id,'/city');
+ if(city.currentLocationId!=='depot'){
+  assert.equal(s.accepted.phase,'accepted');
+  assert.equal(s.employerLine,null);
+  const report={kind:'report',requestId:randomUUID(),revision:s.revision,contractId};
+  await req(id,'/employment',report,owner,409);
+  await req(id,'/employment',{...report,requestId:randomUUID(),kind:'inspect'},owner,409);
+  const travel=await req(id,'/city/travel',{destinationId:'depot',expectedRevision:city.revision,requestId:randomUUID()},owner,200,true);
+  assert.ok(travel.journey);
+  assert.equal((await req(id,'/employment')).accepted.phase,'accepted');
+  advance(Date.parse(travel.journey.arrivesAt)-now+1);
+  await req(id,'/city');
+ }
  s=await req(id,'/employment');
- s=(await act(id,s,'report')).s;
+ assert.equal(s.accepted.phase,'reported');
+ assert.equal(s.accepted.preparation,null);
+ assert.equal(s.quote,null);
+ assert.equal(s.activity?.key==='work.coal-unloading',false);
+ assert.ok(s.employerLine);
+ assert.ok(PLAYER_DIALOGUE['Report for work'].includes(s.playerLine));
+ const revision=s.revision,line=s.playerLine;
+ const refreshed=await req(id,'/employment');
+ assert.equal(refreshed.revision,revision);assert.equal(refreshed.playerLine,line);
+ await req(id,'/employment',undefined,stranger,404);
+ const legacy=await act(id,s,'report');
+ assert.equal(legacy.s.revision,revision);assert.equal(legacy.s.playerLine,line);
+ s=legacy.s;
  s=(await act(id,s,'inspect')).s;
  s=(await act(id,s,'prepare',{equipment:'handcart',approach:'standard'})).s;
  return s;
@@ -161,6 +185,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=(await act(id,s,'cancel')).s;
   assert.equal(s.board[0].offer.identity.contractId,offer.identity.contractId);
   s=await prepare(id,s,offer.identity.contractId);
+  console.log('PASS server-side automatic reporting, timed arrival, owner/location checks and idempotent reconnect');
   const initial=s.coins,plan=s.quote;
   const start=await act(id,s,'start',{durationMs:plan.durationMs,staminaUnits:plan.costs.stamina,confirmed:true});
   s=start.s;const runId=s.activity.id;
@@ -231,6 +256,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=(await request(id,s)).s;
   const direct=s.direct;
   s=(await act(id,s,'accept',{},direct.identity.contractId)).s;
+  assert.equal(s.accepted.phase,'reported');assert.equal(s.quote,null);
   s=(await act(id,s,'cancel')).s;
   assert.equal(s.direct,null);assert.deepEqual(await storedDirect(id),retained);
   s=(await request(id,s)).s;assert.deepEqual(s.direct,direct);

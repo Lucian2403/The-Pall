@@ -2,7 +2,7 @@
  * cannot supply contracts, work plans, random rolls, costs or rewards. */
 import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
-import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,reportCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
+import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,
  exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
@@ -14,7 +14,7 @@ import {requireProgression} from './character-progression-store.js';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {addNotification,activityStatus} from './notification-store.js';
 import {archiveJournalTask} from './personal-journal-store.js';
-import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,employmentDialogue as say,
+import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,reportEmploymentArrival,employmentDialogue as say,
  type EmploymentState,type SavedEmployment} from './employment-store.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,7 +43,6 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  if(c.kind==='choose'&&(typeof c.choice!=='string'||!['safe','skilled','risky','examine','ignore','correct'].includes(c.choice)))throw Error('invalid_employment_command');
  return c as EmploymentCommand;
 }
-const dialogue=EMPLOYER_DIALOGUE['depot-foreman'];
 function publicOffer(c:ImmutableContract){
  const {incidentCatalogue,darkDescription:_,...visible}=c;
  // Authored capability only; do not expose secret incident selections,
@@ -122,11 +121,17 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     throw Error('employment_request_required');
    const offers=acceptCoalOffer(state.offers,location,c.contractId);
    state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null};
-   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:'Coal Unloading accepted',message:'Report to the Depot Foreman.'},now);
+   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:offers.accepted!.contract.name+' accepted',message:'Go to '+offers.accepted!.contract.workplaceName+'.'},now);
    await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
-    stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a coal unloading job. I need to report to the Depot Foreman.']});
+    stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a job. I need to go to '+offers.accepted!.contract.workplaceName+'.']});
   }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null},'Cancel before starting');
-  else if(c.kind==='report')state=say({...state,offers:reportCoalOffer(state.offers,location,c.contractId)},'Report for work',accepted!.contract.identity.source.channel==='direct');
+  else if(c.kind==='report'){
+   // Legacy clients may retry a report already reconciled by arrival.
+   // Still enforce owner, exact workplace and pre-inspection phase.
+   if(!accepted||accepted.contract.identity.characterId!==id||!['accepted','reported'].includes(accepted.phase))throw Error('employment_stale_contract');
+   if(location.travelling||location.id!==accepted.contract.workplace)throw Error('employment_wrong_location');
+   state=reportEmploymentArrival(state,id,location);
+  }
   else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId)},'Inspect');
   else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
   else if(c.kind==='start'){
@@ -204,14 +209,20 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   await dismissEmploymentInteraction(db,id,location);
   saved=(await loadEmployment(db,id))!;state=saved.state;
  }
+ // Direct acceptance at the workplace and employment-only reconnects use
+ // the very same transition as city arrival. No inspection or preparation.
+ const reported=reportEmploymentArrival(state,id,location);
+ if(reported!==state){saved=await saveEmployment(db,id,saved,reported);state=saved.state;}
  const a=state.offers.accepted;
  const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.direct?.identity.contractId??null));
  const direct=requested?state.offers.direct:null;
  const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
  const incident=choiceProjection(state,runtime,progression.rank.Hauling,stats);
- const employerLine=a?.phase==='reported'?dialogue.Report:a?.phase==='inspected'||a?.phase==='prepared'?
-  a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?dialogue['Inspect / prepare']:EMPLOYER_CONTEXT_VARIANTS.manualOnly:
-  a?.phase==='started'?dialogue.Start:null;
+ const dialogue=a?EMPLOYER_DIALOGUE[a.contract.employer]:null;
+ const employerLine=!dialogue||!a||location.travelling||location.id!==a.contract.workplace?null:
+  a.phase==='reported'?dialogue.Report:a.phase==='inspected'||a.phase==='prepared'?
+  a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
+  a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
   direct:direct?publicOffer(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
