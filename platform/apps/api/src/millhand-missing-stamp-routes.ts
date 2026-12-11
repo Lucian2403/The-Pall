@@ -1,3 +1,4 @@
+import {syncTutorialProgression} from './character-progression-store.js';
 import type {FastifyInstance} from 'fastify';
 import {archiveJournalTask} from './personal-journal-store.js';
 import {missingStampTask} from './personal-journal-tasks.js';
@@ -178,6 +179,7 @@ export function registerMissingStampRoutes(app:FastifyInstance, options:{pool?:p
         'UPDATE player_character_missing_stamp SET state=$2::jsonb,revision=$3,updated_at=NOW() WHERE character_id=$1',
         [req.params.id,JSON.stringify(next),next.revision]
       );
+      await syncTutorialProgression(client,req.params.id,ch.rows[0].origin,ch.rows[0].major_skill_bonuses,nextCharacter.major_skill_bonuses);
       if(branchChosen||next.phase==='SELECTED'){
         await client.query(
           'UPDATE player_characters SET major_skill_bonuses=$2::jsonb,tutorial_stage=$3,tutorial_status=$4 WHERE id=$1',
