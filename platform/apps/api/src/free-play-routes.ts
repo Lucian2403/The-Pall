@@ -17,6 +17,9 @@ import {createHash} from 'node:crypto';
 import {developerToolsEnabled,instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {executeWorkCommand,quoteWorkFixtures,type WorkCommand} from './productive-work-accounting.js';
+import {employmentReady} from './employment-store.js';
+import {progressionActive} from './character-progression-store.js';
+import {employmentSnapshot,parseEmploymentCommand,type EmploymentCommand} from './employment-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -105,10 +108,13 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
-   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
+   const employmentEnabled=await employmentReady(db)&&await progressionActive(db)&&await runtimeConditionActive(db,req.params.id);
+   const catalogue=options.cityCatalogue??CITY_OVERVIEW;
+   const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p)}:catalogue;
+   const snapshot=await citySnapshot(db,req.params.id,liveCatalogue,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
-   return {...snapshot,...status};
+   return {...snapshot,...status,...(employmentEnabled?{employmentEnabled:true}:{})};
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* Preserve original */}}
    if(error instanceof CityTravelConflict)return reply.code(409).send({error:error.message});
@@ -117,6 +123,37 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    throw error;
   }finally{db.release();}
  }});
+ }
+ // One authenticated, character-scoped employment boundary, using the same
+ // owner lock, condition runtime and clock as other Free Play routes.
+ for(const method of ['GET','POST'] as const){
+  app.route<{Params:{id:string}}>({method,url:base+'/employment',handler:async(req,reply)=>{
+   reply.header('Cache-Control','no-store');
+   const owner=await identity(req.headers);
+   if(!owner)return reply.code(401).send({error:'unauthorized'});
+   if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+   let command:EmploymentCommand|undefined;
+   if(method==='POST'){
+    if(req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))return reply.code(403).send({error:'invalid_origin'});
+    if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))return reply.code(415).send({error:'json_required'});
+    try{command=parseEmploymentCommand(req.body);}catch{return reply.code(400).send({error:'invalid_employment_command'});}
+   }
+   const db=await pool.connect();let open=false;
+   try{
+    await db.query('BEGIN');open=true;
+    const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
+    if(!found.rowCount)return reply.code(404).send({error:'not_found'});
+    if(!unlocked(found.rows[0])||found.rows[0].free_play_intro_seen_at===null)return reply.code(409).send({error:'free_play_not_unlocked'});
+    const result=await employmentSnapshot(db,req.params.id,command);
+    await db.query('COMMIT');open=false;return result;
+   }catch(error){
+    const message=(error as Error).message;
+    if(schemaMissing(error)||message==='employment_schema_missing'||message==='progression_not_activated'||message==='condition_runtime_not_activated'||message==='work_persistence_schema_missing'||message==='work_accounting_schema_missing')
+     return reply.code(503).send({error:'employment_schema_missing'});
+    if(/^(employment_|stale_work_|invalid_work_transition|activity_in_progress|work_confirmation_required|idempotency_key_reuse)/.test(message))return reply.code(409).send({error:message});
+    throw error;
+   }finally{try{if(open)await db.query('ROLLBACK');}finally{db.release();}}
+  }});
  }
  // Read-only screens use this status endpoint when they do not already own a Home/city snapshot.
  // Marking notifications read changes only inbox metadata, never gameplay.
