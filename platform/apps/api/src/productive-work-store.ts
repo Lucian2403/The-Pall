@@ -11,7 +11,7 @@ type Row={
   plan_version:number;duration_ms:string;stamina_cost_units:string;composure_cost_units:string;
   work_context:WorkContext;checkpoint_ms:string|null;checkpoint_id:string|null;phase:ProductiveWorkPhase;
   progress_ms:string;cursor_ms:string;checkpoint_resolved:boolean;resolution_end_ms:string|null;
-  resolution_context:ResolutionContext|null;work_revision:string;
+  resolution_context:ResolutionContext|null;resolution_after:'correction'|null;work_revision:string;
 };
 export type PersistedWork=Readonly<{
   runId:string;startedAtMs:number;plan:WorkPlan;checkpointId:string|null;
@@ -59,7 +59,7 @@ function decode(row:Row):PersistedWork{
     context:row.work_context,checkpointMs:row.checkpoint_ms===null?null:integer(row.checkpoint_ms)};
   const state:WorkState={phase:row.phase,progressMs:integer(row.progress_ms),cursorMs:integer(row.cursor_ms),
     checkpointResolved:row.checkpoint_resolved,
-    resolution:row.resolution_end_ms===null?null:{endsAtMs:integer(row.resolution_end_ms),context:row.resolution_context!},
+    resolution:row.resolution_end_ms===null?null:{endsAtMs:integer(row.resolution_end_ms),context:row.resolution_context!,...(row.resolution_after?{after:row.resolution_after}:{})},
     terminalAtMs:(row.completed_at??row.work_abandoned_at)?.getTime()??null};
   const startedAtMs=row.started_at.getTime();
   validateChronology(plan,state,startedAtMs);
@@ -79,7 +79,7 @@ export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<Pers
   const row=(await db.query<Row>(`SELECT a.run_id,a.started_at,a.ends_at,a.completed_at,a.work_abandoned_at,
     d.plan_version,d.duration_ms,d.stamina_cost_units,d.composure_cost_units,d.work_context,d.checkpoint_ms,
     d.checkpoint_id,d.phase,d.progress_ms,d.cursor_ms,d.checkpoint_resolved,d.resolution_end_ms,d.resolution_context,
-    d.work_revision::text AS work_revision
+    to_jsonb(d)->>'resolution_after' AS resolution_after,d.work_revision::text AS work_revision
     FROM player_character_activity a JOIN player_character_work_detail d
       ON d.character_id=a.character_id AND d.run_id=a.run_id AND d.accounting_policy=a.accounting_policy
     WHERE a.character_id=$1 FOR UPDATE OF d`,[id])).rows[0];
@@ -143,6 +143,10 @@ export async function savePersistedWork(db:pg.PoolClient,id:string,current:Persi
     [id,current.runId,next.phase,next.progressMs,next.cursorMs,next.checkpointResolved,
       next.resolution?.endsAtMs??null,next.resolution?.context??null,boundary?1:0,current.revision,old.cursorMs]);
   if(changed.rowCount!==1)throw Error('work_revision_conflict');
+  if(old.resolution?.after||next.resolution?.after){
+    await db.query('UPDATE player_character_work_detail SET resolution_after=$3 WHERE character_id=$1 AND run_id=$2',
+      [id,current.runId,next.resolution?.after??null]);
+  }
   const slot=await db.query(`UPDATE player_character_activity SET ends_at=$3,completed_at=$4,work_abandoned_at=$5
     WHERE character_id=$1 AND run_id=$2 AND accounting_policy='productive_work'
       AND completed_at IS NULL AND work_abandoned_at IS NULL`,
