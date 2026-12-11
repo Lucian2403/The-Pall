@@ -70,7 +70,10 @@ export function classifyProfessions(progression: GenerationProgression): Readonl
   return Object.freeze(result);
 }
 
-function prepareGeneration<T>(context: GenerationContext<T>) {
+function prepareGeneration<T>(context: GenerationContext<T>): {
+  classes: Readonly<Record<MajorSkill, ProfessionCategory>>;
+  candidates: readonly SelectionCandidate<T>[];
+} {
   const classes = classifyProfessions(context.progression);
   const seen = new Set<string>();
   if (!Array.isArray(context.availableSites) || !context.availableSites.every(s =>
@@ -88,7 +91,9 @@ function prepareGeneration<T>(context: GenerationContext<T>) {
     }
     seen.add(candidate.candidateId);
   }
-  const candidates = context.candidates.filter(c =>
+  // Array.isArray narrows readonly arrays to any[] in TypeScript; retain the
+  // checked candidate element type at the filtering boundary.
+  const candidates = context.candidates.filter((c: SelectionCandidate<T>) =>
     c.otherRequirementsMet &&
     context.progression.rawMajor[c.major] >= c.minimumMajor &&
     context.progression.rank[c.specialization] >= c.minimumRank &&
