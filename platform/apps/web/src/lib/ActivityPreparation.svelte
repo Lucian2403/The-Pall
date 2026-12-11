@@ -2,14 +2,16 @@
  import ActivityFacts from './ActivityFacts.svelte';
  import type {PreparationField,ActivityPreview} from './activity-presentation';
  import './pall-activity-reading.css';
- let {fields,preview,busy=false,onChange,onReview,onStart}:{
+ let {fields,preview,busy=false,onChange,onReview,onStart,
+  preparationHeading='Preparation',previewHeading='Work preview',reviewLabel='Review',startLabel='Start Work'}:{
   fields:readonly PreparationField[];preview:ActivityPreview|null;busy?:boolean;
-  onChange:(id:string,value:string)=>void;onReview?:()=>void;onStart?:()=>void
+  onChange:(id:string,value:string)=>void;onReview?:()=>void;onStart?:()=>void;
+  preparationHeading?:string;previewHeading?:string;reviewLabel?:string;startLabel?:string
  }=$props();
 </script>
 {#if fields.length||onReview}
- <section class="activity-preparation" aria-label="Preparation">
-  <h3 class="activity-subtitle">Preparation</h3>
+ <section class="activity-preparation" aria-label={preparationHeading}>
+  <h3 class="activity-subtitle">{preparationHeading}</h3>
   {#if fields.length}
    <div class="preparation-fields">
     {#each fields as field (field.id)}
@@ -21,23 +23,23 @@
     {/each}
    </div>
   {/if}
-  {#if onReview}<button type="button" class="activity-action activity-review" disabled={busy} onclick={onReview}>Review</button>{/if}
+  {#if onReview}<button type="button" class="activity-action activity-review" disabled={busy} onclick={onReview}>{reviewLabel}</button>{/if}
  </section>
 {/if}
 {#if preview&&(preview.metrics.length||preview.warnings?.length)}
- <section class="activity-preview" aria-label="Work preview">
-  <h3 class="activity-subtitle">Work preview</h3>
+ <section class="activity-preview" aria-label={previewHeading}>
+  <h3 class="activity-subtitle">{previewHeading}</h3>
   <ActivityFacts items={preview.metrics} layout="metrics"/>
   {#if preview.warnings?.length}<p class="activity-warning-copy">{preview.warnings.join(' ')}</p>{/if}
  </section>
 {/if}
-{#if onStart}<button type="button" class="activity-action activity-primary" disabled={busy} onclick={onStart}>Start Work</button>{/if}
+{#if onStart}<button type="button" class="activity-action activity-primary" disabled={busy} onclick={onStart}>{startLabel}</button>{/if}
 <style>
  .activity-preparation,.activity-preview{margin:0 0 16px;min-width:0}
  .preparation-fields{display:grid;gap:8px}
- .preparation-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;font-weight:700;color:#34200f}
- select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#28170c;font:700 16px/1.3 var(--pall-font-reading,Georgia,serif)}
+ .preparation-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;font-weight:400;color:#34200f}
+ select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#28170c;font:400 16px/1.3 var(--pall-font-reading,Georgia,serif)}
  select:focus-visible{outline:2px solid #795021;outline-offset:2px}
-  .activity-warning-copy{margin:8px 0 0;color:#51371f;font:italic 600 15px/1.45 var(--pall-font-reading,Georgia,serif)}
+  .activity-warning-copy{margin:8px 0 0;color:#51371f;font:italic 400 15px/1.45 var(--pall-font-reading,Georgia,serif)}
  @container activity-panel (max-width:340px){.preparation-field{grid-template-columns:1fr;gap:4px}.activity-review{width:100%}}
 </style>

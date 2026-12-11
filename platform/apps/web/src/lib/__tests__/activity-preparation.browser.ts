@@ -13,9 +13,14 @@ export async function verifyPreparationFixtures(){
   const check=(condition:unknown,message:string)=>{if(!condition)throw Error(message);};
   const fields=[{id:'method',label:'Reference material',value:'ledger',options:[{value:'ledger',label:'Complete reference ledger with a long descriptive name'}]}];
   let chosen='',reviewed=false,started=false;
-  instance=mount(ActivityPreparation,{target:host,props:{fields,preview:workPreview({durationMs:132000,context:'mental',costs:{stamina:0,composure:7*U},checkpointMs:null}),onChange:(id:string,value:string)=>{chosen=id+':'+value;},onReview:()=>{reviewed=true;},onStart:()=>{started=true;}}});
+  instance=mount(ActivityPreparation,{target:host,props:{fields,preview:workPreview({durationMs:132000,context:'mental',costs:{stamina:0,composure:7*U},checkpointMs:null}),onChange:(id:string,value:string)=>{chosen=id+':'+value;},onReview:()=>{reviewed=true;},onStart:()=>{started=true;},preparationHeading:'Research method',previewHeading:'Expected effort',reviewLabel:'Check references',startLabel:'Begin research'}});
   await tick();
   check(host.innerText.includes('2 min 12 sec')&&host.innerText.includes('Composure cost')&&!host.innerText.includes('Stamina'),'mental resource rendering');
+  check(host.querySelector('[aria-label="Research method"] h3')?.textContent==='Research method'&&host.querySelector('[aria-label="Expected effort"] h3')?.textContent==='Expected effort','configurable headings and accessible labels');
+  check(host.querySelector('.activity-review')?.textContent?.trim()==='Check references'&&host.querySelector('.activity-primary')?.textContent?.trim()==='Begin research','configurable action labels');
+  check(host.querySelector('.activity-warning-copy')===null,'no assumed warnings');
+  const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
+  check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
   const select=host.querySelector('select')!;
   select.dispatchEvent(new Event('change',{bubbles:true}));
   host.querySelector<HTMLButtonElement>('.activity-review')!.click();
@@ -23,9 +28,11 @@ export async function verifyPreparationFixtures(){
   check(chosen==='method:ledger'&&reviewed&&started,'generic preparation callbacks');
   check(host.scrollWidth<=host.clientWidth+1,'long content fits narrow container');
   await unmount(instance);instance=undefined;
-  instance=mount(ActivityPreparation,{target:host,props:{fields:[],preview:workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null}),onChange:()=>{},onStart:()=>{}}});
+  instance=mount(ActivityPreparation,{target:host,props:{fields:[],preview:workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null},['Check the equipment before continuing.']),onChange:()=>{},onStart:()=>{}}});
   await tick();
   check(host.querySelector('.activity-preparation')===null,'empty preparation omitted');
+  check(host.querySelector('[aria-label="Work preview"] h3')?.textContent==='Work preview','default preview heading');
+  check(host.querySelector('.activity-warning-copy')?.textContent==='Check the equipment before continuing.','caller-supplied warnings only');
   check(host.innerText.includes('Stamina cost')&&host.innerText.includes('Composure cost'),'combined resource rendering');
   check(host.scrollWidth<=host.clientWidth+1,'combined metrics fit narrow container');
   await unmount(instance);instance=undefined;

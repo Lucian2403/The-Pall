@@ -76,6 +76,8 @@ export async function runCoalBrowser(characterId,advance){
   const duration=await evalJS("fetch('/api'+location.pathname.replace('/overview','/free-play/employment')).then(r=>r.json()).then(s=>s.quote.durationMs)");
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Stamina cost')"),true);
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
+  assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
+  assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
   assert.equal(await evalJS("(()=>{const start=document.querySelector('.activity-primary'),review=document.querySelector('.activity-review'),cancel=document.querySelector('.activity-secondary');return start.offsetHeight>review.offsetHeight&&start.offsetHeight>cancel.offsetHeight&&parseFloat(getComputedStyle(start).fontSize)>parseFloat(getComputedStyle(review).fontSize)&&getComputedStyle(start).borderImageSource.includes('button-hover-trim.png')&&getComputedStyle(review).borderImageSource.includes('button-normal-trim.png')})()"),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
@@ -112,7 +114,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('I’ve finished the job')"),false);
   assert.equal(await evalJS("import('/src/lib/__tests__/activity-preparation.browser.ts').then(m=>m.verifyPreparationFixtures())"),true);
-  console.log('PASS universal activity preparation: mental, combined, long options, empty sections and callbacks');
+  console.log('PASS universal activity preparation: mental, combined, custom labels, supplied warnings, selective emphasis, empty sections and callbacks');
   console.log('PASS real Coal browser: board → travel → Depot → preparation → break → reload → incident → settlement, 390px');
  }finally{
   try{ws?.close();}catch{}

@@ -147,6 +147,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.board.filter((x:any)=>x.offer).length,1);
   assert.equal((await req(id,'/employment')).board[0].offer.identity.contractId,offer.identity.contractId);
   assert.equal('incidentCatalogue' in offer,false);
+  assert.equal('darkDescription' in offer,false);
+  assert.deepEqual(offer.incidentRules,{possible:true,avoidable:true});
   s=(await act(id,s,'accept',{},offer.identity.contractId)).s;
   assert.equal(s.board[0].status,'reserved');
   s=(await act(id,s,'cancel')).s;

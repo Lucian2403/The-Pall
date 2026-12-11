@@ -1,7 +1,8 @@
 import {CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type WorkPlan,type ExactXp} from '@the-pall/game-core';
 import {formatDuration} from './format-duration';
 import {displayNumber,titleCase,type ActivityFact,type ActivityPreview,type PreparationField} from './activity-presentation';
-export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'>;
+export type IncidentRules=Readonly<{possible:boolean;avoidable:boolean}>;
+export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'>&{incidentRules:IncidentRules};
 const objectives:Record<ImmutableContract['objectives']['primary'],string>={
  'deliver-cargo':'Deliver the cargo',
  'restore-functionality':'Restore functionality',
@@ -18,9 +19,9 @@ export function contractFacts(offer:Offer,accepted=false):ActivityFact[]{
  const o=offer.objectives,r=offer.requirements;
  return [
   {label:'Difficulty',value:[offer.difficulty,offer.workload,offer.demand].filter(Boolean).map(titleCase).join(' · ')},
-  ...(!accepted?[{label:'Requirements',value:r.minimumMajor===0&&r.minimumRank===0?'No prior experience':[r.minimumMajor?offer.major+' '+r.minimumMajor:'',r.minimumRank?offer.specialization+' rank '+r.minimumRank:''].filter(Boolean).join(' · ')},{label:'Risk',value:'Incidents possible'}]:[]),
-  {label:'Primary objective',value:objectiveText(o.primary)+(o.deadlineSeconds!==null?' within '+formatDuration(o.deadlineSeconds):'')},
-  ...(o.bonusWithinSeconds!==null?[{label:'Bonus objective',value:'Finish within '+formatDuration(o.bonusWithinSeconds)}]:o.qualityBonus?[{label:'Bonus objective',value:objectiveText(o.qualityBonus)}]:[])
+  ...(!accepted?[{label:'Requirements',value:r.minimumMajor===0&&r.minimumRank===0?'No prior experience':[r.minimumMajor?offer.major+' '+r.minimumMajor:'',r.minimumRank?offer.specialization+' rank '+r.minimumRank:''].filter(Boolean).join(' · ')},...(offer.incidentRules?.possible?[{label:'Risk',value:'Incidents possible'}]:[])]:[]),
+  {label:'Primary objective',value:objectiveText(o.primary)+(o.deadlineSeconds!==null?' within '+formatDuration(o.deadlineSeconds):''),emphasis:true},
+  ...(o.bonusWithinSeconds!==null?[{label:'Bonus objective',value:'Finish within '+formatDuration(o.bonusWithinSeconds),emphasis:true}]:o.qualityBonus?[{label:'Bonus objective',value:objectiveText(o.qualityBonus),emphasis:true}]:[])
  ];
 }
 export function preparationFields(offer:Offer,equipment:string,approach:string):PreparationField[]{
@@ -29,22 +30,26 @@ export function preparationFields(offer:Offer,equipment:string,approach:string):
   ...(Object.keys(offer.approaches).length?[{id:'approach',label:'Approach',value:approach,options:Object.keys(offer.approaches).map(id=>({value:id,label:titleCase(id)}))}]:[])
  ];
 }
-/** WorkPlan may be physical, mental or combined. Zero-cost resources are omitted. */
-export function workPreview(plan:WorkPlan,riskPercent?:number):ActivityPreview{
- const costs=Object.entries(plan.costs).filter(([,units])=>units>0);
- const warnings=['Incidents may cost extra time and resources.'];
+/** Employment supplies warnings from its own rules; never infer incident
+ * availability from a resource or the preview's intentionally secret checkpoint. */
+export function employmentWarnings(plan:WorkPlan,rules:IncidentRules,riskPercent?:number):string[]{
+ const warnings:string[]=[];
+ if(rules.possible)warnings.push('Incidents may cost extra time and resources.');
  if(plan.costs.stamina>0)warnings.push('Low Stamina can cause Fatigue.');
  if(plan.costs.composure>0)warnings.push('Low Composure can cause Stress.');
- if(riskPercent!==undefined&&riskPercent!==100)warnings.push(riskPercent<100?'This approach reduces avoidable risk.':'This approach increases avoidable risk.');
- return {metrics:[{label:'Work time',value:formatDuration(Math.ceil(plan.durationMs/1000))},
-  ...costs.map(([resource,units])=>({label:titleCase(resource)+' cost',value:displayNumber(units/U)+' points'}))],warnings};
+ if(rules.possible&&rules.avoidable&&riskPercent!==undefined&&riskPercent!==100)
+  warnings.push(riskPercent<100?'This approach reduces avoidable risk.':'This approach increases avoidable risk.');
+ return warnings;
+}
+/** The caller supplies applicable warnings. Physical, mental and combined
+ * plans share the same display; zero-cost resources are omitted. */
+export function workPreview(plan:WorkPlan,warnings:readonly string[]=[]):ActivityPreview{
+ const costs=Object.entries(plan.costs).filter(([,units])=>units>0);
+ return {metrics:[{label:'Work time',value:formatDuration(Math.ceil(plan.durationMs/1000)),emphasis:true},
+  ...costs.map(([resource,units])=>({label:titleCase(resource)+' cost',value:displayNumber(units/U)+' points',emphasis:true}))],
+  ...(warnings.length?{warnings}: {})};
 }
 export function rewardFacts(result:{coins:number;xp:ExactXp;major:string}):ActivityFact[]{
  return [{label:'Wages',value:result.coins+' coins',emphasis:true},{label:result.major+' practice',value:Math.floor(Number(result.xp.numerator)/Number(result.xp.denominator))+' XP'}];
 }
 
-/** Existing Coal-only runtime protocol. The reusable preparation view never sees this payload.
- * A later runtime can confirm its own full cost vector without changing the presentation. */
-export function startConfirmation(quote:WorkPlan){
- return {durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true as const};
-}

@@ -4,7 +4,7 @@ import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,reportCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,
- exactXp,STRANGE_MARKINGS,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
+ exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 import {serverTime} from './activity-engine.js';
@@ -43,8 +43,11 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
 }
 const dialogue=EMPLOYER_DIALOGUE['depot-foreman'];
 function publicOffer(c:ImmutableContract){
- const {incidentCatalogue:_,darkDescription:__,...visible}=c;
- return visible;
+ const {incidentCatalogue,darkDescription:_,...visible}=c;
+ // Authored capability only; do not expose secret incident selections,
+ // eligibility, cooldowns, weights or descriptions through a preview.
+ const ordinary=incidentCatalogue.filter(incident=>incident.baseWeight.numerator>0);
+ return {...visible,incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
 }
 async function attributes(db:pg.PoolClient,id:string):Promise<Record<JobAttribute,number>>{
  const r=(await db.query<{str:number;dex:number;intel:number}>('SELECT str,dex,intel FROM player_characters WHERE id=$1',[id])).rows[0];

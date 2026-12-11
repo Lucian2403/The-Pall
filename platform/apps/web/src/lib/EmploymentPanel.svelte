@@ -11,7 +11,7 @@
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
  import ActivityPreparation from './ActivityPreparation.svelte';
- import {contractFacts,preparationFields,workPreview,rewardFacts,startConfirmation,type Offer} from './employment-presentation';
+ import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
  import './pall-activity-reading.css';
 
@@ -40,13 +40,13 @@
    description:offer.notice.text,pay:offer.wageCoins,distance:Math.ceil((distance(offer)??0)/60),minutes:Math.ceil(offer.baseDurationSeconds/60)};
  }
  const quote=$derived(snapshot?.quote&&accepted?.preparation?.equipment===equipment&&accepted.preparation.approach===approach?snapshot.quote:null);
- const preview=$derived(quote&&accepted?workPreview(quote,approach?accepted.contract.approaches[approach]?.avoidableRiskPercent:undefined):null);
+ const preview=$derived(quote&&accepted?workPreview(quote,employmentWarnings(quote,accepted.contract.incidentRules,approach?accepted.contract.approaches[approach]?.avoidableRiskPercent:undefined)):null);
  function changePreparation(id:string,value:string){
   if(id==='equipment')equipment=value as EquipmentId;
   if(id==='approach')approach=value as EmploymentApproach;
  }
  function startWork(){
-  if(accepted&&quote&&confirm('Start work?'))command('start',accepted.contract.identity.contractId,startConfirmation(quote));
+  if(accepted&&quote&&confirm('Start work?'))command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
@@ -238,12 +238,12 @@
  .current-contract{margin:0 0 16px}
  .contract-controls{display:flex;flex-wrap:wrap;gap:10px}
   .notice-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 24px;color:#fff0ce;background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;border:0;border-radius:4px;font:700 17px/1.25 var(--pall-font-reading,Georgia,serif);text-decoration:none;cursor:pointer;text-align:center}
- .notice-action.notice-secondary{font-size:15px;font-weight:600}
+ .notice-action.notice-secondary{font-size:15px;font-weight:400}
  .notice-action:hover:not(:disabled){filter:brightness(1.18)}
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
- .npc-speech,.player-speech{margin:12px 0;font:600 17px/1.5 var(--pall-font-reading,Georgia,serif)}
+ .npc-speech,.player-speech{margin:12px 0;font:400 17px/1.5 var(--pall-font-reading,Georgia,serif)}
  .npc-speech{border-left:2px solid #9e8159;padding-left:12px;font-style:italic}
  .player-speech span{display:block;color:#684528;font-size:13px}
  .settlement{border-bottom:1px solid #a98a62;margin:0 0 18px;padding-bottom:12px}

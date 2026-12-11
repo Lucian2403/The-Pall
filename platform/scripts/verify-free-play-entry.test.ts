@@ -299,16 +299,24 @@ test('Player-facing durations are human readable without changing underlying tim
 });
 
  test('Activity presentation supports actual physical, mental and combined cost shapes',async()=>{
- const {workPreview,contractFacts,preparationFields}=await import('../apps/web/src/lib/employment-presentation.ts');
+ const {workPreview,employmentWarnings,contractFacts,preparationFields}=await import('../apps/web/src/lib/employment-presentation.ts');
  const {displayNumber,displayChance}=await import('../apps/web/src/lib/activity-presentation.ts');
  const {CONDITION_UNITS_PER_POINT:U}=await import('@the-pall/game-core');
- const mental=workPreview({durationMs:132125,context:'mental',costs:{stamina:0,composure:7*U},checkpointMs:null},75);
- assert.deepEqual(mental.metrics,[{label:'Work time',value:'2 min 13 sec'},{label:'Composure cost',value:'7 points'}]);
- assert.ok(mental.warnings!.some(w=>w.includes('Stress')));assert.ok(!mental.warnings!.some(w=>w.includes('Stamina')));
+ const mentalPlan={durationMs:132125,context:'mental' as const,costs:{stamina:0,composure:7*U},checkpointMs:null};
+ const mental=workPreview(mentalPlan,employmentWarnings(mentalPlan,{possible:false,avoidable:false},75));
+ assert.deepEqual(mental.metrics,[{label:'Work time',value:'2 min 13 sec',emphasis:true},{label:'Composure cost',value:'7 points',emphasis:true}]);
+ assert.deepEqual(mental.warnings,['Low Composure can cause Stress.']);
+ assert.equal(workPreview(mentalPlan).warnings,undefined);
+ assert.deepEqual(workPreview(mentalPlan,['Consult the reference ledger.']).warnings,['Consult the reference ledger.']);
+ assert.ok(employmentWarnings(mentalPlan,{possible:true,avoidable:true},75).some(w=>w.includes('reduces avoidable risk')));
+ assert.ok(!employmentWarnings(mentalPlan,{possible:true,avoidable:false},75).some(w=>w.includes('avoidable risk')));
  const mixed=workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null});
  assert.deepEqual(mixed.metrics.map(m=>m.label),['Work time','Stamina cost','Composure cost']);
  assert.equal(displayNumber(7.00001),'7');assert.equal(displayChance(99.99),'<100%');
- const offer={difficulty:'novice',workload:'small',demand:'careful',major:'Mechanics',specialization:'Pressure Systems',requirements:{minimumMajor:0,minimumRank:0,recommendedMajor:5},objectives:{primary:'restore-without-additional-damage',qualityBonus:'resolve-all-existing-defects',deadlineSeconds:null,bonusWithinSeconds:null,poorOverrunThroughSeconds:null},equipmentOptions:[],approaches:{}} as unknown as Parameters<typeof contractFacts>[0];
+ const offer={difficulty:'novice',workload:'small',demand:'careful',major:'Mechanics',specialization:'Pressure Systems',requirements:{minimumMajor:0,minimumRank:0,recommendedMajor:5},objectives:{primary:'restore-without-additional-damage',qualityBonus:'resolve-all-existing-defects',deadlineSeconds:null,bonusWithinSeconds:null,poorOverrunThroughSeconds:null},equipmentOptions:[],approaches:{},incidentRules:{possible:false,avoidable:false}} as unknown as Parameters<typeof contractFacts>[0];
  assert.equal(contractFacts(offer,true).find(f=>f.label==='Primary objective')?.value,'Restore without additional damage');
  assert.deepEqual(preparationFields(offer,'',''),[]);
+ assert.ok(!contractFacts(offer).some(f=>f.label==='Risk'));
+ assert.ok(contractFacts({...offer,incidentRules:{possible:true,avoidable:false}}).some(f=>f.label==='Risk'));
+ assert.equal(contractFacts(offer,true).find(f=>f.label==='Primary objective')?.emphasis,true);
  });
