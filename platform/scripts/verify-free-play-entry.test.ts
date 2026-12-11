@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {cityWalkingSeconds,startCityJourney,settleCityJourney,type CityCatalogue} from '@the-pall/game-core';
 import {CITY_OVERVIEW} from '../apps/api/src/city-poi-catalogue.ts';
+import {formatDuration} from '../apps/web/src/lib/format-duration.ts';
 
 const root=resolve(import.meta.dirname,'..');
 const source=(path:string)=>readFileSync(resolve(root,path),'utf8');
@@ -82,7 +83,7 @@ test('Completed characters enter a new overview without changing the physical re
  const profile=source('apps/web/src/lib/CharacterHome.svelte');
  assert.ok(overview.includes("fetch(base+'/free-play',{cache:'no-store'})"));
  assert.ok(overview.includes('status=\'locked\''));
- assert.ok(overview.includes("activePage={showJobs?'jobs':'overview'}"));
+ assert.ok(overview.includes("activePage={visibleView==='board'?'jobs':'overview'}"));
  assert.ok(!overview.includes('Your life within the walls'));
  assert.ok(!overview.includes('free-play-entry'));
  assert.ok(overview.includes('access.announcementSeen===true'));
@@ -285,4 +286,14 @@ test('Debug time preference is local-development only and defaults to real time'
  assert.equal(instantTimedActions('pall_timed_actions=off',{NODE_ENV:'production',API_HOST:'127.0.0.1'}),false);
  assert.equal(instantTimedActions('pall_timed_actions=off',{NODE_ENV:'development',API_HOST:'0.0.0.0'}),false);
  assert.equal(instantTimedActions('pall_timed_actions=on',{NODE_ENV:'development'}),false);
+});
+
+test('Player-facing durations are human readable without changing underlying time',()=>{
+ assert.equal(formatDuration(0),'0 sec');
+ assert.equal(formatDuration(7),'7 sec');
+ assert.equal(formatDuration(60),'1 min');
+ assert.equal(formatDuration(132),'2 min 12 sec');
+ assert.equal(formatDuration(240),'4 min');
+ assert.equal(formatDuration(450),'7 min 30 sec');
+ assert.equal(formatDuration(132.125),'2 min 12.125 sec');
 });

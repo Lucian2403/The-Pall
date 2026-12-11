@@ -18,11 +18,8 @@
   }
 </script>
 
-<main class="job-board" aria-labelledby="job-board-title">
-  <header class="heading">
-    <div><h1 id="job-board-title">Job Board</h1><p>Notices from employers around Grand Cylinder City.</p></div>
-    <span class="preview-label">PREVIEW · No live contracts</span>
-  </header>
+<main class="job-board" aria-label="Job Board">
+  <p class="preview-label">Preview only — no live contracts.</p>
   <div class="filters" aria-label="Filter employment notices">
     <label><span>Job family</span><select bind:value={filters.family}><option value="">All Jobs</option>{#each families as family}<option value={family}>{family}</option>{/each}</select></label>
     <label><span>Employer</span><select bind:value={filters.faction}><option value="">All Factions</option>{#each factions as faction}<option value={faction}>{faction}</option>{/each}</select></label>
@@ -42,14 +39,10 @@
       {/each}
     </div>
   </div>
-  <p class="disclaimer">Illustrative notices, pay, travel estimates and risks. Actual employment is not yet available.</p>
 </main>
 
 <style>
   .job-board{container-type:inline-size;width:100%;min-width:0;padding:clamp(12px,2vw,24px);background:#211a14;color:#ead5b5}
-  .heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-  h1{font:600 clamp(29px,3vw,39px)/1.1 var(--pall-font-reading,Georgia,serif);margin:0;color:#f3dfbd}
-  .heading p{margin:5px 0 0;color:#bda688;font-size:14px}
   .preview-label{border:1px solid #977348;padding:5px 9px;color:#d9ba87;font:11px var(--pall-font-label,Arial,sans-serif);letter-spacing:.06em}
   .filters{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:12px;background:#33261b;border:1px solid #80603e;border-radius:4px}
   .filters label{display:grid;gap:4px;flex:1 1 115px;min-width:0;font:11px var(--pall-font-label,Arial,sans-serif);color:#c9ad83}
@@ -60,9 +53,8 @@
   .reset:hover{filter:brightness(1.2)}
   .notice-count{align-self:center;font-size:13px;color:#d8b88a;white-space:nowrap}
   select:focus-visible,button:focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
-  .empty,.disclaimer{font-size:13px;color:#d1b58e;margin:12px 0 0}
+  .empty{font-size:13px;color:#d1b58e;margin:12px 0 0}
   .empty{grid-column:1/-1;min-height:130px}
-  .disclaimer{color:#bfa889}
   @container (max-width:850px){.notices{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @container (max-width:500px){.notices{grid-template-columns:minmax(0,1fr)}.board{padding:28px 13px}.filters label{flex-basis:95px}}
 </style>

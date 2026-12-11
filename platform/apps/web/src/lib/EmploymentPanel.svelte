@@ -8,6 +8,7 @@
  import {employmentAssets} from './city-map-assets';
  import {claimDepotAmbience} from './pall-audio';
  import type {PreviewJob} from './job-board-preview';
+ import {formatDuration} from './format-duration';
 
  type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'>;
  type Slot={position:number;status:'offered'|'reserved'|'unavailable'|'disabled';offer?:Offer};
@@ -30,9 +31,9 @@
   const from=city.pointsOfInterest.find(p=>p.id===city.currentLocationId),to=city.pointsOfInterest.find(p=>p.id==='depot');
   return from&&to?cityWalkingSeconds(from.position,to.position,city.config):0;
  });
- function card(offer:Offer):PreviewJob{
+ function card(offer:Offer):Omit<PreviewJob,'risk'>{
   return {id:offer.identity.contractId,title:offer.name,employer:offer.employerName,faction:offer.workplaceName,family:offer.major,skill:offer.specialization,
-   description:offer.notice.text,pay:offer.wageCoins,distance:Math.ceil(distance/60),minutes:Math.ceil(offer.baseDurationSeconds/60),risk:'Moderate'};
+   description:offer.notice.text,pay:offer.wageCoins,distance:Math.ceil(distance/60),minutes:Math.ceil(offer.baseDurationSeconds/60)};
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
@@ -48,7 +49,7 @@
   busy=true;
   try{
    const res=await fetch(base,{cache:'no-store'});
-   if(!res.ok)throw Error('Employment could not be loaded ('+res.status+').');
+   if(!res.ok)throw Error(res.status===503?errorLabels.employment_schema_missing:'Could not load work. Try again.');
    apply(await res.json());error='';return true;
   }catch(e){if(!disposed)error=(e as Error).message;return false;}
   finally{busy=false;}
@@ -62,7 +63,7 @@
    if(!res.ok){
     const body=await res.json().catch(()=>({}));
     if(res.status<500){uncertain=null;refreshAfter=true;}
-    throw Error(String(body.error??'Employment request failed.').replaceAll('_',' '));
+    throw Error(friendlyError(body.error));
    }
    apply(await res.json());uncertain=null;
   }catch(e){if(!disposed)error=(e as Error).message;}
@@ -78,23 +79,32 @@
  }
  function objective(offer:Offer){
   const o=offer.objectives;
-  return o.deadlineSeconds!==null?'Deliver within '+o.deadlineSeconds+'s':o.primary==='deliver-without-significant-loss'?'Deliver without significant loss':'Deliver the cargo';
+  return o.deadlineSeconds!==null?'Deliver within '+formatDuration(o.deadlineSeconds):o.primary==='deliver-without-significant-loss'?'Deliver without significant loss':'Deliver the cargo';
  }
  function bonus(offer:Offer){
   const o=offer.objectives;
-  return o.bonusWithinSeconds!==null?'Finish within '+o.bonusWithinSeconds+'s':'No additional coal loss';
+  return o.bonusWithinSeconds!==null?'Finish within '+formatDuration(o.bonusWithinSeconds):'No additional coal loss';
  }
+ function requirements(offer:Offer){return offer.requirements.minimumMajor===0?'No prior experience':offer.major+' '+offer.requirements.minimumMajor+'; no prior '+offer.specialization+' rank';}
  function jobDetails(offer:Offer){
   return [
    {label:'Difficulty',value:'Novice · '+offer.workload+' · '+offer.demand},
-   {label:'Requirements',value:offer.major+' '+offer.requirements.minimumMajor+'; no prior '+offer.specialization+' rank'},
+   {label:'Requirements',value:requirements(offer)},
    {label:'Primary objective',value:objective(offer)},
    {label:'Bonus objective',value:bonus(offer)}
   ];
  }
- function walkingLabel(seconds:number){
-  return seconds<60?seconds+' sec walk':Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' sec':'')+' walk';
- }
+ function settlementLabel(performance:Performance){return performance.charAt(0).toUpperCase()+performance.slice(1);}
+ const errorLabels:Record<string,string>={
+  employment_revision_conflict:'The job has changed. Review the latest details.',
+  employment_quote_changed:'The work estimate has changed. Review it before starting.',
+  employment_stale_contract:'This offer is no longer current.',
+  employment_offer_not_found:'This offer is no longer available.',
+  employment_wrong_location:'You need to be at the workplace.',
+  activity_in_progress:'Finish your current activity first.',
+  employment_schema_missing:'Employment is unavailable. The local database needs updating.'
+ };
+ function friendlyError(code:unknown){return typeof code==='string'&&errorLabels[code]?errorLabels[code]:'Could not complete the action. Try again.';}
  function numberXp(x:ExactXp){return Number(x.numerator)/Number(x.denominator);}
  onMount(()=>{
   const release=mode==='depot'?claimDepotAmbience():undefined;
@@ -103,23 +113,22 @@
  });
 </script>
 
-{#snippet terms(offer:Offer)}
+{#snippet terms(offer:Offer,acceptedTerms=false)}
  <dl class="terms">
-  {#each jobDetails(offer) as detail (detail.label)}
+  {#each jobDetails(offer).filter(d=>!acceptedTerms||d.label!=='Requirements') as detail (detail.label)}
    <dt>{detail.label}</dt><dd>{detail.value}</dd>
-   {#if detail.label==='Requirements'}<dt>Agreed wage</dt><dd>{offer.wageCoins} coins</dd>{/if}
   {/each}
+  <dt>{acceptedTerms?'Agreed wage':'Pay'}</dt><dd>{offer.wageCoins} coins</dd>
  </dl>
 {/snippet}
 
 {#snippet statusMessages()}
  {#if error}<p class="error" role="alert">{error}</p>{/if}
- {#if uncertain}<button class="scene-action" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry interrupted request</button>{/if}
+ {#if uncertain}<button class="scene-action" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button>{/if}
 {/snippet}
 
 {#snippet depotPanel()}
  <aside class="work-dialogue depot-dialogue" aria-label="Depot employment interaction">
-  <p class="eyebrow">DEPOT FOREMAN · COAL UNLOADING</p>
   {@render statusMessages()}
   {#if !snapshot}
    <p role="status">{busy?'Loading employment…':'Employment unavailable.'}</p>
@@ -127,44 +136,44 @@
   {:else}
    {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted}
     <section aria-label="Employment settlement" class="settlement">
-     <h2>{snapshot.lastResult.performance} — Coal Unloading</h2>
-     <p class="speech">{snapshot.lastResult.dialogue}</p>
+     <h2>{settlementLabel(snapshot.lastResult.performance)}</h2>
+     <blockquote class="npc-speech">“{snapshot.lastResult.dialogue}”</blockquote>
      <p>Wages: {snapshot.lastResult.coins} coins · Industry practice: {Math.floor(numberXp(snapshot.lastResult.xp))} XP</p>
      {#if snapshot.lastResult.rankGained}<p>Hauling I acquired.</p>{/if}
-     <p>Balance: {snapshot.coins} coins</p>
     </section>
    {/if}
    {#if accepted}
     {@const offer=accepted.contract}
     <section aria-label="Current employment">
-     <h2>Current task · {offer.name}</h2>
-     {@render terms(offer)}
-     {#if snapshot.playerLine&&accepted.phase!=='accepted'}<p class="speech">You: {snapshot.playerLine}</p>{/if}
-     {#if snapshot.employerLine}<p class="speech">Depot Foreman: {snapshot.employerLine}</p>{/if}
+     <h2>{offer.name}</h2>
+     {@render terms(offer,true)}
+     {#if snapshot.playerLine&&(accepted.phase==='reported'||accepted.phase==='inspected')}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
+     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||(accepted.phase==='started'&&run?.work.state.phase==='working'&&run.work.state.progressMs===0))}
+      <blockquote class="npc-speech">“{snapshot.employerLine}”</blockquote>
+     {/if}
      {#if accepted.phase==='accepted'}<button class="scene-action" disabled={busy||!!uncertain} onclick={()=>command('report',offer.identity.contractId)}>Report for work</button>
      {:else if accepted.phase==='reported'}<button class="scene-action" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>Inspect shipment</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
-      <p>Cargo condition: {offer.condition.replaceAll('-',' ')}. Employer provides equipment.</p>
+      <p>Cargo: {offer.condition.replaceAll('-',' ')}.</p>
       <div class="controls">
        <label>Equipment<select bind:value={equipment}>{#each offer.equipmentOptions as item}<option value={item.id}>{item.label}</option>{/each}</select></label>
        <label>Approach<select bind:value={approach}><option value="careful">Careful</option><option value="standard">Standard</option><option value="rushed">Rushed</option></select></label>
-       <button class="scene-action" disabled={busy||!!uncertain} onclick={()=>command('prepare',offer.identity.contractId,{equipment,approach})}>Review preparation</button>
+       <button class="scene-action" disabled={busy||!!uncertain} onclick={()=>command('prepare',offer.identity.contractId,{equipment,approach})}>Review</button>
       </div>
       {#if snapshot.quote&&accepted.preparation?.equipment===equipment&&accepted.preparation.approach===approach}
-       <p>Expected productive work: {snapshot.quote.durationMs/1000}s · Stamina: {(snapshot.quote.costs.stamina/U).toFixed(2)} points.</p>
-       <p>Incidents can require additional time and resources. Low Stamina may cause Fatigue. {approach==='careful'?'Careful work reduces avoidable risk.':approach==='rushed'?'Rushed work increases avoidable risk.':'Standard approach uses normal risk.'}</p>
-       <button class="scene-action" disabled={busy||!!uncertain} onclick={()=>{const q=snapshot?.quote;if(q&&confirm('Start the committed workload?'))command('start',offer.identity.contractId,{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true});}}>Start Work</button>
+       <p>Work: {formatDuration(snapshot.quote.durationMs/1000)} · Stamina: {Number((snapshot.quote.costs.stamina/U).toFixed(2))} points</p>
+       <p>Incidents may cost extra time and resources. Low Stamina can cause Fatigue.{approach==='careful'?' Careful work reduces risk.':approach==='rushed'?' Rushed work increases risk.':''}</p>
+       <button class="scene-action" disabled={busy||!!uncertain} onclick={()=>{const q=snapshot?.quote;if(q&&confirm('Start work?'))command('start',offer.identity.contractId,{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true});}}>Start Work</button>
       {/if}
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
-      {#if snapshot.actionOutcome&&run.work.state.phase!=='resolving_incident'}<p role="status">{snapshot.actionOutcome}</p>{/if}
+      {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p role="status">{snapshot.actionOutcome}</p>{/if}
       {#if snapshot.incident}
        <section aria-label="Required decision">
-        <h3>{run.work.state.correctionPending?'Mandatory correction':'Incident'}</h3>
         <p>{snapshot.incident.description}</p>
         {#each snapshot.incident.choices as choice}
          <button class="scene-action choice" disabled={busy||!!uncertain} onclick={()=>workCommand('choose',{choice:choice.id})}>
-          {choice.label} — {choice.durationSeconds}s · {choice.costPoints} {choice.resource} · {choice.successPercent.toFixed(1)}% success
+          {choice.label} — {formatDuration(choice.durationSeconds)} · {choice.costPoints} {choice.resource} · {Number(choice.successPercent.toFixed(1))}% success
           {#if choice.failure}<small>Failure: {choice.failure}</small>{/if}
          </button>
         {/each}
@@ -181,8 +190,8 @@
     </section>
    {:else if snapshot.direct}
     <section aria-label="Direct employment">
-     <h2>Request work</h2>
-     <p class="speech">{snapshot.direct.notice.text}</p>
+     <h2>{snapshot.direct.name}</h2>
+     <p>{snapshot.direct.notice.text}</p>
      {@render terms(snapshot.direct)}
      <button class="scene-action" disabled={busy||!!uncertain} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}>Accept Job</button>
     </section>
@@ -191,8 +200,7 @@
  </aside>
 {/snippet}
 
-<main class="employment second-job" class:depot={mode==='depot'} aria-labelledby="employment-title" style={`--job-button-art:url("${employmentAssets.board.button}")`}>
- <header><h1 id="employment-title">{mode==='board'?'Job Board':'Depot — Coal Unloading'}</h1></header>
+<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style={`--job-button-art:url("${employmentAssets.board.button}")`}>
  {#if mode==='depot'}
   <EmploymentLocationScene location="depot" panel={depotPanel}/>
  {:else}
@@ -204,9 +212,8 @@
    {#if accepted}
     {@const offer=accepted.contract}
     <section class="work-dialogue current-contract" aria-label="Current employment">
-     <div class="contract-heading"><img src={employmentAssets.board.contractEmblem} alt=""/><h2>Current task · {offer.name}</h2></div>
-     {@render terms(offer)}
-     <p class="contract-instruction">Travel to the Depot from the City Map to report for work.</p>
+     <div class="contract-heading"><img src={employmentAssets.board.contractEmblem} alt=""/><h2>{offer.name}</h2></div>
+     {@render terms(offer,true)}
      <div class="contract-controls">
       <a class="notice-action" href={mapHref+'?view=depot'}>Go to Depot</a>
       {#if accepted.phase!=='started'}<button class="notice-action" disabled={busy||!!uncertain} onclick={()=>command('cancel',offer.identity.contractId)}>Cancel before starting</button>{/if}
@@ -215,9 +222,11 @@
    {/if}
    <section class="board" aria-label="Employment notices" style={`--job-board-art:url("${employmentAssets.board.background}")`}>
     {#each snapshot.board as slot (slot.position)}
-     {#if slot.offer}
+     {#if slot.offer&&slot.status==='reserved'}
+      <div class="unavailable">Reserved</div>
+     {:else if slot.offer}
       <JobNoticeCard job={card(slot.offer)} selected={selected===slot.offer.identity.contractId} confirmed={false}
-       details={jobDetails(slot.offer)} distanceLabel={walkingLabel(distance)}
+       details={jobDetails(slot.offer)} distanceLabel={formatDuration(distance)+' walk'} workLabel={formatDuration(slot.offer.baseDurationSeconds)}
        live={true} canAccept={!accepted&&!busy&&!uncertain&&slot.status==='offered'} onInspect={()=>{selected=slot.offer!.identity.contractId;}}
        onAccept={()=>command('accept',slot.offer!.identity.contractId)}/>
      {:else}<div class="unavailable">{slot.position===2?'Steam Pump Maintenance':slot.position===3?'Checking Delivery Records':'Vacant notice'}<small>Unavailable</small></div>{/if}
@@ -228,29 +237,27 @@
 </main>
 <style>
  .employment{width:100%;box-sizing:border-box;min-width:0;padding:clamp(12px,2vw,24px);color:#ead5b5;background:#211a14;container-type:inline-size;font-family:var(--pall-font-reading,Georgia,serif)}
- header{display:flex;align-items:center;padding-bottom:10px}
- h1,h2,h3{font-family:var(--pall-font-reading,Georgia,serif)}
- h1{font-size:clamp(26px,3vw,39px);margin:0}
+ h2{font-family:var(--pall-font-reading,Georgia,serif)}
  h2{text-transform:none;font-size:21px;margin:0 0 12px}
  .current-contract,.depot-dialogue{box-sizing:border-box;width:100%;min-width:0;background:#e9d8b7;color:#2a1c13;border:2px solid #785637;padding:18px}
  .current-contract{margin:0 0 16px}
  .contract-heading{display:flex;align-items:center;gap:16px;border-bottom:1px solid #a98a62;padding-bottom:14px;margin-bottom:14px}
  .contract-heading img{width:clamp(42px,7cqw,86px);height:auto;object-fit:contain}
  .contract-heading h2{margin:0;font-size:clamp(22px,3cqw,34px)}
- .contract-instruction{font-style:italic;font-size:17px;margin:20px 0}
  .contract-controls{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid #a98a62;padding-top:16px}
  .notice-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 24px;color:#fff0ce;background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;border:0;border-radius:4px;font:700 17px/1.25 var(--pall-font-reading,Georgia,serif);text-decoration:none;cursor:pointer;text-align:center}
  .notice-action:hover:not(:disabled){filter:brightness(1.18)}
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
- .unavailable{display:grid;place-content:center;text-align:center;min-height:150px;background:#30261e;border:1px dashed #a68965;opacity:.85}
+ .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .unavailable small{display:block}
  .terms{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:0;font-size:16px;margin:12px 0}
  .terms dt,.terms dd{padding:7px 9px;border-bottom:1px solid #9e815944;overflow-wrap:anywhere}
  dd{margin:0}dt{color:#523820;background:#a98a621c}
  .depot-dialogue{margin:0}
- .eyebrow{font:700 15px/1.2 var(--pall-font-label,Arial,sans-serif);letter-spacing:.08em;color:#624328;margin:0 0 14px}
+ .npc-speech,.player-speech{margin:12px 0;font:600 17px/1.5 var(--pall-font-reading,Georgia,serif)}
+ .npc-speech{border-left:2px solid #9e8159;padding-left:12px;font-style:italic}
+ .player-speech span{display:block;color:#684528;font-size:13px}
  .settlement{border-bottom:1px solid #a98a62;margin:0 0 18px;padding-bottom:12px}
- .settlement h2{text-transform:capitalize}
  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
  label{display:grid;gap:5px;min-width:0;flex:1 1 100%}
  select{font:inherit;min-height:40px;max-width:100%;color:#2a1c13;background:#f0e1c5;border:1px solid #a98356;padding:8px 12px}

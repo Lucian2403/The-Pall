@@ -3,13 +3,16 @@
   import type {GameNotification,NotificationInbox,ActivityStatusSnapshot} from '@the-pall/game-core';
   import ShellServiceControl from './ShellServiceControl.svelte';
   import {playActivityCompletionSfx} from './pall-audio';
-  let {characterId,inbox}:{characterId:string;inbox:NotificationInbox}=$props();
+  let {characterId,inbox,employmentContext=null}:{characterId:string;inbox:NotificationInbox;employmentContext?:'board'|'depot'|null}=$props();
   let current=$state<NotificationInbox>({items:[],unread:0});
   let open=$state(false),pending=$state(false),error=$state('');
   let toast=$state<GameNotification|null>(null);
   let timer:ReturnType<typeof setTimeout>|undefined;
   let owner='';
   const seen=new Set<string>();
+  function shownInScene(item:GameNotification){
+    return employmentContext!==null&&(item.kind==='employment.accepted'||(employmentContext==='depot'&&(item.kind==='employment.incident'||item.kind==='employment.settlement')));
+  }
   function dismiss(){clearTimeout(timer);toast=null;}
   function apply(id:string,next:NotificationInbox){
     if(owner!==id){owner=id;seen.clear();open=false;dismiss();}
@@ -21,7 +24,7 @@
     if(!fresh.length)return;
     for(const item of fresh)seen.add(item.id);
     try{localStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
-    dismiss();toast=fresh[0];
+    dismiss();toast=fresh.find(item=>!shownInScene(item))??null;
     playActivityCompletionSfx();
     const incident=fresh.find(item=>item.kind==='employment.incident'&&!item.resolvedAt);
     if(incident&&document.hidden&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
@@ -65,7 +68,7 @@
     </aside>
   {/if}
 </div>
-{#if toast}
+{#if toast&&!shownInScene(toast)}
   <aside class="notification-toast" aria-label="Activity notification">
     <div role="status"><strong>{toast.title}</strong><p>{toast.message}</p>{#if toast.href}<a href={toast.href}>Open employment</a>{/if}</div>
     <button type="button" aria-label="Dismiss notification" onclick={dismiss}>×</button>

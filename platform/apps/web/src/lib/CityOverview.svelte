@@ -11,7 +11,7 @@
         type CityPointOfInterest,
     } from "@the-pall/game-core";
     import CityMapViewport from "./CityMapViewport.svelte";
-    import ActivityProgress from "./ActivityProgress.svelte";
+    import {formatDuration} from "./format-duration";
     import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from "./activity-clock";
     import {createActivitySync} from "./activity-sync";
     import { cityMapAssets as assets } from "./city-map-assets";
@@ -20,8 +20,8 @@
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,onCoins,requestedJobBoard=false,requestedDepot=false,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;requestedDepot?:boolean;onCoins?:(coins:number)=>void } = $props();
+        onReviewAnnouncement,onActivityStatus,onCoins,onViewChange,requestedJobBoard=false,requestedDepot=false,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;requestedDepot?:boolean;onCoins?:(coins:number)=>void;onViewChange?:(view:'board'|'depot'|'map')=>void } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -72,6 +72,7 @@
     const showBoard=$derived(requestedJobBoard&&city?.currentLocationId==="job-board"&&!city.journey);
     const showDepot=$derived(requestedDepot&&city?.employmentEnabled&&city.currentLocationId==="depot"&&!city.journey);
     $effect(()=>{if(requestedJobBoard)selectedId="job-board";else if(requestedDepot)selectedId="depot";});
+    $effect(()=>{onViewChange?.(showBoard?"board":showDepot?"depot":"map");});
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -301,11 +302,7 @@
 {:else if showBoard}
   <JobBoard/>
 {:else}
-<main class="city-workspace" aria-labelledby="city-overview-title">
-    <header class="heading">
-        <h1 id="city-overview-title">City Map</h1>
-        <p>Grand Cylinder City — Key locations within a short walk.</p>
-    </header>
+<main class="city-workspace" aria-label="City Map">
     {#if status === "loading"}<p role="status">Loading city destinations…</p>
     {:else if status === "error"}<p role="alert">{errorMessage}</p>
         <button
@@ -390,13 +387,8 @@
                 onSelect={select}
             />
             <aside class="details panel" aria-label="Selected location">
-                {#if city.activity&&activityBusy}
-                    <div class="journey" aria-label="Current activity">
-                        <small>CURRENT ACTIVITY</small>
-                        <h3>{city.activity.label}{city.activity.location?' · '+city.activity.location:''}</h3>
-                        {#if activityTimeSample}<ActivityProgress activity={city.activity} clock={activityTimeSample}/>{/if}
-                        {#if activityBlocks(city.activity,'travel')}<p>Travel is unavailable during this activity.</p>{/if}
-                    </div>
+                {#if activityBusy&&activityBlocks(city.activity,'travel')}
+                    <p>Finish your current activity before travelling.</p>
                 {/if}
                 {#if city.journey}
                     <div class="journey" role="status">
@@ -404,26 +396,23 @@
                             >Walking to {travelDestination?.name ??
                                 "destination"}</strong
                         >
-                        <p>{remaining} sec remaining</p>
+                        <p>{formatDuration(remaining)} remaining</p>
                         <progress
                             max="100"
                             value={progress}
                             aria-label="Journey progress"
                         ></progress>
                     </div>
-                {/if}
-                {#if selected}
+                {:else if selected}
                     <h2>{@render poiIcon(selected)}{selected.name}</h2>
                     <p><strong>{selected.description}</strong></p>
-                    <p class="walking-time">
-                        {selected.id === city.currentLocationId
-                            ? "Current location"
-                            : seconds + " sec walk"}
-                    </p>
+                    {#if selected.id !== city.currentLocationId}
+                        <p class="walking-time">{formatDuration(seconds)} walk</p>
+                    {/if}
                     {#if selected.availability === "unavailable"}<p
                             class="availability"
                         >
-                            Unavailable — scene not implemented.
+                            Unavailable
                         </p>{/if}
                     <button
                         type="button"
@@ -443,10 +432,6 @@
                               ? selected.destination==="jobs"?"Open Job Board":"Enter location"
                               : "Walk there"}
                     </button>
-                    <p class="hint">
-                        Selecting a location does not start travel. Use “Walk
-                        there” to move to it.
-                    </p>
                 {/if}
                 {#if errorMessage}<p role="alert">{errorMessage}</p>
                     <button

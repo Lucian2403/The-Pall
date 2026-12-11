@@ -24,6 +24,7 @@
   let reviewOpen=$state(false);
   let activityStatus=$state<TimedActivityStatus|null>(null);
   let cityView:ReturnType<typeof CityOverview>|undefined;
+  let visibleView=$state<'board'|'depot'|'map'>('map');
   async function refreshActivity(){
     if(cityView)return cityView.refreshActivity();
     const requestedId=id;
@@ -42,7 +43,7 @@
   async function refresh(requestedId:string){
     const generation=++requestGeneration;
     const current=()=>generation===requestGeneration&&requestedId===id;
-    character=null;access=null;status='loading';message='';reviewOpen=false;activityStatus=null;
+    character=null;access=null;status='loading';message='';reviewOpen=false;activityStatus=null;visibleView='map';
     try{
       const base='/api/characters/'+encodeURIComponent(requestedId);
       const [person,gate]=await Promise.all([
@@ -79,7 +80,7 @@
 <svelte:head><title>The Pall — {showJobs?'Job Board':showDepot?'Depot':'Grand Cylinder City'}</title></svelte:head>
 
 {#if status==='ready'&&character?.id===id&&access?.unlocked}
-  <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={showJobs?'jobs':'overview'} sceneLocation={showJobs?'Job Board':showDepot?'Depot':'Grand Cylinder City · City Map'} cityMap={{href:href+'/overview'}}>
+  <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={visibleView==='board'?'jobs':'overview'} sceneLocation={visibleView==='board'?'Job Board':visibleView==='depot'?'Depot':'City Map'} employmentContext={visibleView==='map'?null:visibleView} cityMap={{href:href+'/overview'}}>
     {#if access.announcementSeen===false}
       {#key character.id}
         {@const announcementId=character.id}
@@ -91,7 +92,7 @@
       {/key}
     {:else if access.announcementSeen===true}
       {#key character.id}
-        <CityOverview bind:this={cityView} characterId={character.id} requestedJobBoard={showJobs} requestedDepot={showDepot} onCoins={(coins)=>{if(character)character={...character,coins};}} onActivityStatus={(snapshot)=>{if(!snapshot||acceptsActivitySnapshot(activityStatus,snapshot))activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
+        <CityOverview bind:this={cityView} characterId={character.id} requestedJobBoard={showJobs} requestedDepot={showDepot} onViewChange={(view)=>{visibleView=view;}} onCoins={(coins)=>{if(character)character={...character,coins};}} onActivityStatus={(snapshot)=>{if(!snapshot||acceptsActivitySnapshot(activityStatus,snapshot))activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
         {#if reviewOpen}
           <FreePlayAnnouncement characterId={character.id} reviewOnly onAcknowledged={()=>{reviewOpen=false;}}/>
         {/if}

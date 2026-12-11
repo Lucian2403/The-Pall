@@ -1,8 +1,8 @@
 <script lang="ts">
   import {employmentAssets} from './city-map-assets';
-  import type {PreviewJob} from './job-board-preview';
-  let {job,selected,confirmed,onInspect,onAccept,live=false,canAccept=true,details=[],distanceLabel}:{
-    job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void;live?:boolean;canAccept?:boolean;details?:readonly {label:string;value:string}[];distanceLabel?:string
+  import type {PreviewJob,JobRisk} from './job-board-preview';
+  let {job,selected,confirmed,onInspect,onAccept,live=false,canAccept=true,details=[],distanceLabel,workLabel}:{
+    job:Omit<PreviewJob,'risk'>&{risk?:JobRisk};selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void;live?:boolean;canAccept?:boolean;details?:readonly {label:string;value:string}[];distanceLabel?:string;workLabel?:string
   }=$props();
   let artMissing=$state(false);
 </script>
@@ -14,13 +14,13 @@
   <button type="button" class="notice-select" aria-pressed={selected} onclick={onInspect}>
     <span class="family">{job.family} · {job.skill}</span>
     <strong class="title">{job.title}</strong>
-    <span class="employer">{job.employer} · {job.faction}</span>
+    <span class="employer">{job.employer}{job.employer.toLowerCase().includes(job.faction.toLowerCase())?'':' · '+job.faction}</span>
     <span class="description">{job.description}</span>
     <span class="terms">
       <span><small>PAY</small><strong>{job.pay} coins</strong></span>
       <span><small>DISTANCE</small><strong>{distanceLabel??job.distance+' min walk'}</strong></span>
-      <span><small>WORK</small><strong>{job.minutes} min</strong></span>
-      <span><small>RISK</small><strong class:moderate={job.risk==='Moderate'}>{job.risk}</strong></span>
+      <span><small>WORK</small><strong>{workLabel??job.minutes+' min'}</strong></span>
+      {#if job.risk}<span><small>RISK</small><strong class:moderate={job.risk==='Moderate'}>{job.risk}</strong></span>{/if}
     </span>
     {#if details.length}
       <span class="notice-details">
@@ -29,7 +29,7 @@
         {/each}
       </span>
     {/if}
-    <span class="inspect">{selected?'Selected':'Inspect notice'}</span>
+    {#if !live}<span class="inspect">{selected?'Selected':'Inspect notice'}</span>{:else}<span class="notice-footer" aria-hidden="true"></span>{/if}
   </button>
   {#if selected&&canAccept}
     <button type="button" class="accept" aria-label={'Accept Job: '+job.title} onclick={onAccept}>Accept Job</button>
@@ -75,6 +75,7 @@
   .notice-detail small{overflow-wrap:anywhere}
   .moderate{color:#793a1b}
   .inspect{display:flex;align-items:center;min-height:39px;margin-top:2px;padding:7px 0;border-top:1px solid #8b613c85;font-size:14px;font-weight:700;color:#51341c}
+  .notice-footer{display:block;min-height:38px;border-top:1px solid #8b613c85;margin-top:2px}
   .accept{
     grid-area:1/1;align-self:end;justify-self:end;z-index:1;margin:0 clamp(20px,2.15cqw,30px) 24px 0;
     min-height:36px;max-width:60%;padding:6px 16px;border:0;color:#fff0ce;

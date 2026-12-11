@@ -46,7 +46,7 @@
     industrialCourtyardBackdrop = false,clinicBackdrop = false,
     combatStamina,sceneStage,backToStageFive,backStageBusy = false,backStageError = '',
     cityMap,travelLocked = false,activityStatus,services = {},dock,journalController,journalContent,
-    onStorageClosed,onStorageOpened,onActivityRefresh
+    onStorageClosed,onStorageOpened,onActivityRefresh,employmentContext=null
   }:{
     character:SavedCharacter;
     children:Snippet;
@@ -77,6 +77,8 @@
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
     activityStatus?:TimedActivityStatus|null;
     onActivityRefresh?:()=>Promise<boolean>;
+    /** The visible employment scene owns its progress; the HUD owns it elsewhere. */
+    employmentContext?:'board'|'depot'|null;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -595,7 +597,7 @@
         </div>
         <div class="top-tools" role="group" aria-label="Notifications, chat, sound and account">
           {#if tutorialComplete&&currentStatus?.notifications}
-            <NotificationCenter characterId={rewindCharacterId} inbox={currentStatus.notifications}/>
+            <NotificationCenter characterId={rewindCharacterId} inbox={currentStatus.notifications} {employmentContext}/>
           {:else}
             <ShellServiceControl kind="notifications" service={services.notifications}/>
           {/if}
@@ -654,7 +656,7 @@
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && backStageError}
         <span class="back-stage-error" role="alert">{backStageError}</span>
       {/if}
-      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
+      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus&&!(employmentContext==='depot'&&currentActivity.key==='work.coal-unloading')}
         <div class="hud-activity" aria-label="Current activity">
           <div class="activity-readout">
             <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
