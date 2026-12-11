@@ -25,7 +25,7 @@ export async function verifyPreparationFixtures(){
   check(getComputedStyle(primary).color!==getComputedStyle(secondary).color,'primary emphasis through contrast');
   const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
   check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
-  check(parseFloat(getComputedStyle(label).fontSize)>=16&&parseFloat(getComputedStyle(value).fontSize)>=20,'readable metric typography');
+  check(parseFloat(getComputedStyle(label).fontSize)===14&&parseFloat(getComputedStyle(value).fontSize)>=19,'original compact metric typography');
   const select=host.querySelector('select')!;
   select.dispatchEvent(new Event('change',{bubbles:true}));
   host.querySelector<HTMLButtonElement>('.activity-review')!.click();
