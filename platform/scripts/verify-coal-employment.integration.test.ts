@@ -21,7 +21,14 @@ import {runCoalBrowser} from './verify-coal-browser.mjs';
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
 if(!connection||new URL(connection).pathname!=='/pall_stage6_test')throw Error('Use only pall_stage6_test');
 const root=resolve(import.meta.dirname,'../db/migrations');
-const sql=(name:string)=>readFileSync(resolve(root,name),'utf8');
+const sql=(name:string)=>{
+ const source=readFileSync(resolve(root,name),'utf8');
+ // The historical welcome migration explicitly targets public. Apply its
+ // unchanged DDL to this test's isolated schema, not the shared CI schema.
+ return name==='0009_character_welcome.sql'
+  ?source.replace("table_schema='public'","table_schema=current_schema()")
+  :source;
+};
 const owner='coal-qa-owner',stranger='coal-qa-stranger';
 const origin='http://127.0.0.1:5173';
 const schema='coal_'+randomUUID().replaceAll('-','');
@@ -38,8 +45,8 @@ async function tx<T>(fn:(db:pg.PoolClient)=>Promise<T>){
 async function seed(){
  const id=randomUUID();
  await tx(async db=>{
-  await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,free_play_intro_seen_at)
-    VALUES($1,$2,'Coal QA',$4,'Male','Millhand','{"Craftsmanship":3}','[]','Home',8,'COMPLETED',$3)`,[id,owner,new Date(now),id]);
+  await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,free_play_intro_seen_at,welcome_seen_at)
+    VALUES($1,$2,'Coal QA',$4,'Male','Millhand','{"Craftsmanship":3}','[]','Home',8,'COMPLETED',$3,$3)`,[id,owner,new Date(now),id]);
   await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',revision:0,condition:{stamina:100,composure:100,fatigue:0,stress:0}})]);
   await db.query('SELECT pall_initialize_character_condition($1,$2)',[id,new Date(now)]);
   await insertProgression(db,id,'Millhand',{Craftsmanship:3});
@@ -180,6 +187,14 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){
    const browserId=await seed();
+   // Verify the two actual entry requests before involving Chromium.
+   const detail=await app.inject({url:'/api/characters/'+browserId,headers:{'x-test-owner':owner}});
+   assert.equal(detail.statusCode,200,detail.body);
+   assert.equal(detail.json().character.welcomeSeen,true);
+   assert.equal(detail.json().character.tutorial.stage,8);
+   const gate=await req(browserId,'');
+   assert.equal(gate.unlocked,true);
+   assert.equal(gate.announcementSeen,true);
    drawMode='dark';
    await app.listen({host:'127.0.0.1',port:8788});
    await runCoalBrowser(browserId,advance);

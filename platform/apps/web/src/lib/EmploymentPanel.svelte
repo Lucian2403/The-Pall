@@ -39,7 +39,9 @@
   snapshot=next;clock=sampleActivityClock(next.serverNow);
   if(next.accepted?.preparation){equipment=next.accepted.preparation.equipment;approach=next.accepted.preparation.approach;}
   else if(next.accepted&&!next.accepted.contract.equipmentOptions.some(e=>e.id===equipment))equipment=next.accepted.contract.equipmentOptions[0].id;
-  onStatus({...next,clock},next.coins);
+  // Employment revision is a separate concurrency token, never a city revision.
+  const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask}=next;
+  onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock},next.coins);
  }
  export async function refresh():Promise<boolean>{
   if(busy||disposed)return false;

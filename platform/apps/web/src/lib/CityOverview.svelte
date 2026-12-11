@@ -40,7 +40,11 @@
     let employmentView:ReturnType<typeof EmploymentPanel>|undefined;
     function employmentStatus(snapshot:TimedActivityStatus,coins:number){
         if(!city||!acceptsActivitySnapshot({...city,activity:city.activity??null},snapshot))return;
-        city={...city,...snapshot};onActivityStatus?.(snapshot);onCoins?.(coins);
+        const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock}=snapshot;
+        city={...city,activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask};
+        activityTimeSample=clock;clockBase=Date.parse(serverNow);clockAt=clock.receivedAt;
+        time=clockBase+Math.max(0,performance.now()-clockAt);
+        onActivityStatus?.(snapshot);onCoins?.(coins);
         activitySync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),snapshot.clock.receivedAt);
     }
     // The owning shell requests one fresh city snapshot after Stop Rest.

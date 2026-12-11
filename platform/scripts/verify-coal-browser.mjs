@@ -76,12 +76,13 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   advance(15000+duration-10000);
-  await reload();await text('Wages:');
-  const result=await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText");
+  const settlement=()=>until(()=>evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText"),'settlement');
+  await reload();
+  const result=await settlement();
   assert.match(result,/Wages: \d+ coins/);
   assert.match(result,/Hauling I acquired/);
-  await reload();await text('Wages:');
-  assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText"),result);
+  await reload();
+  assert.equal(await settlement(),result);
   console.log('PASS real Coal browser: board → travel → Depot → preparation → break → reload → incident → settlement, 390px');
  }finally{
   try{ws?.close();}catch{}
