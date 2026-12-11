@@ -10,7 +10,7 @@
 </script>
 
 <div class="activity-progress" class:compact>
-  <p aria-live="off">{workPhase==='break'?'Taking a break':workPhase==='awaiting_decision'?'Decision needed':workPhase==='resolving_incident'?'Resolving incident':workPhase==='abandoned'?'Abandoned':workPhase==='completed'?'Completed':workPhase==='working'&&activity.accountingPolicy==='productive_work'&&activity.work.nextBoundaryAt&&now>=Date.parse(activity.work.nextBoundaryAt)?'Finishing…':remaining > 0 ? formatDuration(remaining) + ' remaining' : 'Finishing…'}</p>
+  {#if compact||workPhase!=='awaiting_decision'}<p aria-live="off">{workPhase==='break'?'Taking a break':workPhase==='awaiting_decision'?'Decision needed':workPhase==='resolving_incident'?'Resolving incident':workPhase==='abandoned'?'Abandoned':workPhase==='completed'?'Completed':workPhase==='working'&&activity.accountingPolicy==='productive_work'&&activity.work.nextBoundaryAt&&now>=Date.parse(activity.work.nextBoundaryAt)?'Checking…':remaining > 0 ? formatDuration(remaining) + ' remaining' : 'Finishing…'}</p>{/if}
   <progress max="100" value={progress} aria-label={activity.label + ' progress'}></progress>
 </div>
 

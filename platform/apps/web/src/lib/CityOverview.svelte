@@ -477,26 +477,6 @@
         font-family: var(--pall-font-reading, Georgia, serif);
         text-shadow: none;
     }
-    .heading {
-        display: flex;
-        align-items: baseline;
-        gap: clamp(12px, 1.4vw, 24px);
-        margin: 0 0 14px;
-        flex-wrap: wrap;
-    }
-    h1 {
-        font-size: clamp(30px, 3.2vw, 48px);
-        margin: 0;
-        line-height: 1.08;
-        font-weight: 700;
-        letter-spacing: -0.025em;
-    }
-    .heading p {
-        margin: 0;
-        font-style: italic;
-        font-size: clamp(14px, 1.15vw, 18px);
-        line-height: 1.35;
-    }
     .workspace {
         display: grid;
         grid-template-columns: minmax(190px, 20fr) minmax(0, 55fr) minmax(
@@ -788,14 +768,7 @@
         }
     }
     @container (max-width:620px) {
-        .heading {
-            gap: 5px;
-            margin-bottom: 10px;
-        }
-        .heading p {
-            font-size: 13px;
-        }
-        .workspace {
+                .workspace {
             display: flex;
             flex-direction: column;
             gap: 8px;

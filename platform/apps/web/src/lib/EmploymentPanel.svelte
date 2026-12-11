@@ -19,7 +19,7 @@
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;coins:number};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|'depot';city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
- let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false),selected=$state<string|null>(null);
+ let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId>('manual-carrying'),approach=$state<EmploymentApproach>('standard');
  let uncertain=$state<Record<string,unknown>|null>(null),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
@@ -86,10 +86,10 @@
   return o.bonusWithinSeconds!==null?'Finish within '+formatDuration(o.bonusWithinSeconds):'No additional coal loss';
  }
  function requirements(offer:Offer){return offer.requirements.minimumMajor===0?'No prior experience':offer.major+' '+offer.requirements.minimumMajor+'; no prior '+offer.specialization+' rank';}
- function jobDetails(offer:Offer){
+ function jobDetails(offer:Offer,acceptedTerms=false){
   return [
    {label:'Difficulty',value:'Novice · '+offer.workload+' · '+offer.demand},
-   {label:'Requirements',value:requirements(offer)},
+   ...(!acceptedTerms?[{label:'Requirements',value:requirements(offer)},{label:'Risk',value:'Incidents possible'}]:[]),
    {label:'Primary objective',value:objective(offer)},
    {label:'Bonus objective',value:bonus(offer)}
   ];
@@ -115,24 +115,25 @@
 
 {#snippet terms(offer:Offer,acceptedTerms=false)}
  <dl class="terms">
-  {#each jobDetails(offer).filter(d=>!acceptedTerms||d.label!=='Requirements') as detail (detail.label)}
+  {#each jobDetails(offer,acceptedTerms) as detail (detail.label)}
    <dt>{detail.label}</dt><dd>{detail.value}</dd>
   {/each}
   <dt>{acceptedTerms?'Agreed wage':'Pay'}</dt><dd>{offer.wageCoins} coins</dd>
+  {#if mode==='board'||!acceptedTerms}<dt>Work</dt><dd>{formatDuration(offer.baseDurationSeconds)}</dd>{/if}
  </dl>
 {/snippet}
 
 {#snippet statusMessages()}
  {#if error}<p class="error" role="alert">{error}</p>{/if}
- {#if uncertain}<button class="scene-action" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button>{/if}
+ {#if uncertain}<button class={mode==='board'?'notice-action':'scene-action'} disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button>{/if}
 {/snippet}
 
 {#snippet depotPanel()}
  <aside class="work-dialogue depot-dialogue" aria-label="Depot employment interaction">
   {@render statusMessages()}
   {#if !snapshot}
-   <p role="status">{busy?'Loading employment…':'Employment unavailable.'}</p>
-   <button class="scene-action" disabled={busy} onclick={()=>void refresh()}>Retry</button>
+   {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
+   {#if !busy&&!uncertain}<button class="scene-action" onclick={()=>void refresh()}>Retry</button>{/if}
   {:else}
    {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted}
     <section aria-label="Employment settlement" class="settlement">
@@ -170,6 +171,7 @@
       {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p role="status">{snapshot.actionOutcome}</p>{/if}
       {#if snapshot.incident}
        <section aria-label="Required decision">
+        {#if run.work.state.correctionPending}<strong>Correction required</strong>{/if}
         <p>{snapshot.incident.description}</p>
         {#each snapshot.incident.choices as choice}
          <button class="scene-action choice" disabled={busy||!!uncertain} onclick={()=>workCommand('choose',{choice:choice.id})}>
@@ -206,8 +208,8 @@
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
-   <p role="status">{busy?'Loading employment…':'Employment unavailable.'}</p>
-   <button class="notice-action" disabled={busy} onclick={()=>void refresh()}>Retry</button>
+   {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
+   {#if !busy&&!uncertain}<button class="notice-action" onclick={()=>void refresh()}>Retry</button>{/if}
   {:else}
    {#if accepted}
     {@const offer=accepted.contract}
@@ -225,9 +227,9 @@
      {#if slot.offer&&slot.status==='reserved'}
       <div class="unavailable">Reserved</div>
      {:else if slot.offer}
-      <JobNoticeCard job={card(slot.offer)} selected={selected===slot.offer.identity.contractId} confirmed={false}
+      <JobNoticeCard job={card(slot.offer)}
        details={jobDetails(slot.offer)} distanceLabel={formatDuration(distance)+' walk'} workLabel={formatDuration(slot.offer.baseDurationSeconds)}
-       live={true} canAccept={!accepted&&!busy&&!uncertain&&slot.status==='offered'} onInspect={()=>{selected=slot.offer!.identity.contractId;}}
+       live={true} canAccept={!accepted&&!busy&&!uncertain&&slot.status==='offered'}
        onAccept={()=>command('accept',slot.offer!.identity.contractId)}/>
      {:else}<div class="unavailable">{slot.position===2?'Steam Pump Maintenance':slot.position===3?'Checking Delivery Records':'Vacant notice'}<small>Unavailable</small></div>{/if}
     {/each}

@@ -52,7 +52,8 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
   await selectLocation('Job Board');await button('Walk there');
   await text('Coal Unloading');
-  await until(()=>evalJS(`(()=>{const e=document.querySelector('[data-job] .notice-select');if(!e)return false;e.click();return true;})()`),'inspect notice');
+  await until(()=>evalJS("!!document.querySelector('[data-job] .accept')"),'notice directly actionable');
+  assert.equal(await evalJS("document.querySelector('[data-job] .notice-select')===null"),true);
   assert.equal(await evalJS("document.querySelector('[data-job]').innerText.includes('Primary objective')"),true);
   assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
   await button('Accept Job');
@@ -66,7 +67,7 @@ export async function runCoalBrowser(characterId,advance){
   await selectLocation('Depot');await button('Walk there');
   await depotReady();
   await until(()=>evalJS("document.querySelector('.employment-location [aria-label=\"Depot Foreman\"]')!==null"),'foreman present');
-  assert.equal(await evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),true);
+  await until(()=>evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),'current contract in reading column');
   await button('Report for work');
   await button('Inspect shipment');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
@@ -77,7 +78,7 @@ export async function runCoalBrowser(characterId,advance){
   await button('Start Work');
   await button('Take a Break');
   await text('Taking a break');
-  assert.equal(await evalJS("document.querySelector('.hud-activity')===null&&document.querySelectorAll('.employment .activity-progress').length===1"),true);
+  await until(()=>evalJS("document.querySelector('.hud-activity')===null&&document.querySelectorAll('.employment .activity-progress').length===1"),'single progress display');
   assert.equal(await evalJS("document.querySelector('.employment').innerText.match(/Coal Unloading/g)?.length"),1);
   await reload();await button('Resume Work');
   await until(()=>evalJS("[...document.querySelectorAll('button')].some(b=>!b.disabled&&b.textContent.trim()==='Take a Break')"),'resume committed');
@@ -95,6 +96,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);
+  assert.equal(await evalJS("document.querySelector('.employment').innerText.match(/Coal Unloading/g)?.length"),1);
   await reload();
   assert.equal(await settlement(),result);
   await button('Accept Job');

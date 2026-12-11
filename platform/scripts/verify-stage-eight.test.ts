@@ -416,5 +416,9 @@ test('Activity progress uses the snapshot clock, not a new anchor on component m
  assert.ok(!progress.includes('performance.now()')&&!progress.includes('$effect('));
  assert.ok(home.includes('clock:homeClock')&&home.includes('clock={homeClock}'));
  assert.ok(shell.includes('clock={currentStatus.clock}'));
- assert.ok(city.includes('clock={activityTimeSample}')&&city.includes('serverNow:snapshot.serverNow,clock,'));
+ // City forwards its authoritative clock to the shell rather than rendering a second timer.
+ assert.ok(city.includes('serverNow:snapshot.serverNow,clock,')&&!city.includes('<ActivityProgress'));
+ const employment=source('apps/web/src/lib/EmploymentPanel.svelte');
+ assert.ok(employment.includes('<ActivityProgress activity={run} {clock}/>'));
+ assert.ok(employment.includes('clock=sampleActivityClock(next.serverNow)'));
 });
