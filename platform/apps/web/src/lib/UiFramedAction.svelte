@@ -18,7 +18,7 @@
   position:relative;isolation:isolate;box-sizing:border-box;display:inline-grid;place-items:center;
   width:min(100%,210px);min-height:44px;aspect-ratio:4.55;max-width:100%;overflow:hidden;
   padding:4px 12px;border:0;border-radius:4px;background:#4c3220;color:#fff0ce;
-  font:700 16px/1.2 var(--pall-font-reading,Georgia,serif);text-align:center;cursor:pointer;
+  font:400 16px/1.2 var(--pall-font-reading,Georgia,serif);text-align:center;text-shadow:none;cursor:pointer;
  }
  .frame-ready{background:transparent}
  .action-frame{position:absolute;left:50%;top:50%;width:111.5%;max-width:none;height:auto;transform:translate(-50%,-50%);visibility:hidden;pointer-events:none}

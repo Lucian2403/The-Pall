@@ -175,7 +175,7 @@
         <p>{snapshot.incident.description}</p>
         {#each snapshot.incident.choices as choice}
          <button class="activity-action activity-choice" disabled={busy||!!uncertain} onclick={()=>workCommand('choose',{choice:choice.id})}>
-          <strong>{choice.label}</strong>
+          <span>{choice.label}</span>
           <small>{[choice.durationSeconds>0?formatDuration(choice.durationSeconds):'',choice.costPoints>0?displayNumber(choice.costPoints)+' '+titleCase(choice.resource):'',displayChance(choice.successPercent)+' success'].filter(Boolean).join(' · ')}</small>
           {#if choice.failure}<small class="choice-consequence">Failure: {choice.failure}</small>{/if}
          </button>

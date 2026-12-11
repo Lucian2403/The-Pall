@@ -23,6 +23,10 @@ export async function verifyPreparationFixtures(){
   check(getComputedStyle(primary,'::before').borderImageSource.includes('accept-frame-dark.webp')&&getComputedStyle(secondary,'::before').borderImageSource.includes('accept-frame-light.webp'),'original primary and secondary frames');
   check(primary.offsetHeight===secondary.offsetHeight&&primary.offsetWidth===secondary.offsetWidth,'equal action dimensions');
   check(getComputedStyle(primary).color!==getComputedStyle(secondary).color,'primary emphasis through contrast');
+  for(const button of [primary,secondary]){
+   const style=getComputedStyle(button);
+   check(style.fontWeight==='400'&&style.webkitTextStrokeWidth==='0px'&&style.textShadow==='none','natural reading weight without text effects');
+  }
   const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
   check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
   check(parseFloat(getComputedStyle(label).fontSize)===14&&parseFloat(getComputedStyle(value).fontSize)>=19,'original compact metric typography');

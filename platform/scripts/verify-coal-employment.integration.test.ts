@@ -16,7 +16,7 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
-import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE} from '@the-pall/game-core';
+import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -88,6 +88,7 @@ async function request(id:string,s:any,kind='request-work'){
 }
 const control=(s:any)=>({runId:s.activity.id,workRevision:s.activity.work.revision});
 async function prepare(id:string,s:any,contractId:string){
+ const previousActivity=s.activity?.id??null;
  s=(await act(id,s,'accept',{},contractId)).s;
  const city=await req(id,'/city');
  if(city.currentLocationId!=='depot'){
@@ -111,7 +112,10 @@ async function prepare(id:string,s:any,contractId:string){
  assert.equal(s.accepted.phase,'reported');
  assert.equal(s.accepted.preparation,null);
  assert.equal(s.quote,null);
- assert.equal(s.activity?.key==='work.coal-unloading',false);
+ // A completed run remains visible in the activity slot. Reporting must
+ // neither start productive work nor replace a retained terminal run.
+ assert.equal(activityRunning(s.activity),false);
+ assert.equal(s.activity?.id??null,previousActivity);
  assert.ok(s.employerLine);
  assert.ok(PLAYER_DIALOGUE['Report for work'].includes(s.playerLine));
  const revision=s.revision,line=s.playerLine;

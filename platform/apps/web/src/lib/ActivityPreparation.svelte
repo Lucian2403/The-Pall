@@ -38,8 +38,8 @@
 <style>
  .activity-preparation,.activity-preview{margin:0 0 16px;min-width:0}
  .preparation-fields{display:grid;gap:8px}
- .preparation-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;font-weight:600;color:var(--activity-label-ink,#49301b)}
- select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#20140c;font:600 16px/1.3 var(--pall-font-reading,Georgia,serif)}
+ .preparation-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;color:var(--activity-label-ink,#49301b)}
+ select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid #86613d;border-radius:4px;background:#f4e4c4;color:#20140c;font:400 16px/1.3 var(--pall-font-reading,Georgia,serif)}
  select:focus-visible{outline:2px solid #795021;outline-offset:2px}
   .activity-warning-copy{margin:8px 0 0;color:#49301b;font:italic 400 15px/1.45 var(--pall-font-reading,Georgia,serif)}
  @container activity-panel (max-width:340px){.preparation-field{grid-template-columns:1fr;gap:4px}}
