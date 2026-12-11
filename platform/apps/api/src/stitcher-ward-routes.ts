@@ -1,3 +1,4 @@
+import {syncTutorialProgression} from './character-progression-store.js';
 /** Authenticated Stitcher Stages I–IV. One revisioned ward state, shared
  * idempotency receipts, and ONE awarded different Major Skill on the Stage
  * III -> IV route commitment. No tutorial wages/XP/items or extra healing. */
@@ -168,6 +169,7 @@ export function registerStitcherWardRoutes(app:FastifyInstance,options:{
    await client.query(
     'UPDATE player_characters SET tutorial_stage=$2,tutorial_status=$3,major_skill_bonuses=$4::jsonb WHERE id=$1',
     [req.params.id,next.stage,nextStatus,JSON.stringify(granted)]);
+   await syncTutorialProgression(client,req.params.id,ch.origin,ch.major_skill_bonuses,granted);
    // Archive only reducer-confirmed transitions, inside the same
    // character-locked transaction as progression and idempotency receipts.
    if(next.stage>saved.state.stage){
