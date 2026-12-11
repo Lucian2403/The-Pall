@@ -157,3 +157,7 @@ export function record(value:unknown):value is Record<string,unknown> {
 export function exactKeys(value:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[]):boolean{
  return required.every(k=>Object.hasOwn(value,k))&&Object.keys(value).every(k=>required.includes(k)||optional.includes(k));
 }
+
+export function nonblank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value === value.trim();
+}

@@ -1,5 +1,5 @@
 /** Pure validation of explicitly authored candidates. No enumeration, RNG or persistence. */
-import {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,contractWage,objectiveTerms,deepFreeze,record,exactKeys,
+import {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,contractWage,objectiveTerms,deepFreeze,record,exactKeys,nonblank,
  type CandidateInput,type ContractIdentity,type ContractSource,type Definition,
  type ImmutableContract,type JobFamily,type KnownFacts,type Notice,type ConditionId} from './definitions.js';
 import {REFERENCE_JOBS} from './reference-catalogue.js';
@@ -107,9 +107,6 @@ export function validateCandidate(value:unknown):CandidateInput {
 export function meetsNoviceSkillRequirements(rawMajor:unknown,rawRank:unknown):boolean {
  return typeof rawMajor==='number'&&Number.isInteger(rawMajor)&&rawMajor>=0&&rawMajor<=100&&
   typeof rawRank==='number'&&Number.isInteger(rawRank)&&rawRank>=0&&rawRank<=6;
-}
-function nonblank(value:unknown):value is string {
- return typeof value==='string'&&value.trim().length>0&&value===value.trim();
 }
 function readIdentity(value:unknown,def:Definition):ContractIdentity {
  if(!record(value)||!exactKeys(value,['contractId','characterId','source'])||
