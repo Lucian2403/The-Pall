@@ -1,0 +1,190 @@
+/** Coal uses the real HTTP route, shared work timeline and PostgreSQL.
+ * All test data lives in an isolated schema, not an owner database. */
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import pg from 'pg';
+import Fastify from 'fastify';
+import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
+import {registerCharacterRoutes} from '../apps/api/src/character-routes.ts';
+import {registerPersonalJournalRoutes} from '../apps/api/src/personal-journal-routes.ts';
+import {migrateEmployment} from '../apps/api/src/employment-migration.ts';
+import {migrateProgression} from '../apps/api/src/character-progression-migration.ts';
+import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
+import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
+import {insertProgression} from '../apps/api/src/character-progression-store.ts';
+import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp} from '@the-pall/game-core';
+import {runCoalBrowser} from './verify-coal-browser.mjs';
+
+const connection=process.env.STAGE6_TEST_DATABASE_URL;
+if(!connection||new URL(connection).pathname!=='/pall_stage6_test')throw Error('Use only pall_stage6_test');
+const root=resolve(import.meta.dirname,'../db/migrations');
+const sql=(name:string)=>readFileSync(resolve(root,name),'utf8');
+const owner='coal-qa-owner',stranger='coal-qa-stranger';
+const origin='http://127.0.0.1:5173';
+const schema='coal_'+randomUUID().replaceAll('-','');
+const admin=new pg.Pool({connectionString:connection,max:1});
+const pool=new pg.Pool({connectionString:connection,options:'-c search_path='+schema,max:8});
+const app=Fastify({logger:false});
+let now=Date.now()+600000,drawMode:'torn'|'none'|'dark'='torn';
+const advance=(ms:number)=>{now+=ms;};
+async function tx<T>(fn:(db:pg.PoolClient)=>Promise<T>){
+ const db=await pool.connect();
+ try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result;}
+ catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+}
+async function seed(){
+ const id=randomUUID();
+ await tx(async db=>{
+  await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,free_play_intro_seen_at)
+    VALUES($1,$2,'Coal QA',$1,'Male','Millhand','{"Craftsmanship":3}','[]','Home',8,'COMPLETED',$3)`,[id,owner,new Date(now)]);
+  await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',revision:0,condition:{stamina:100,composure:100,fatigue:0,stress:0}})]);
+  await db.query('SELECT pall_initialize_character_condition($1,$2)',[id,new Date(now)]);
+  await insertProgression(db,id,'Millhand',{Craftsmanship:3});
+ });
+ return id;
+}
+const base=(id:string)=>'/api/characters/'+id+'/free-play';
+async function req(id:string,suffix:string,payload?:unknown,account=owner,expected=200){
+ const r=await app.inject({method:payload===undefined?'GET':'POST',url:base(id)+suffix,headers:{'x-test-owner':account,origin,cookie:'pall_timed_actions=off',...(payload===undefined?{}:{'content-type':'application/json'})},payload:payload===undefined?undefined:JSON.stringify(payload)});
+ assert.equal(r.statusCode,expected,r.body);
+ return r.json();
+}
+async function travel(id:string,to:string){
+ const city=await req(id,'/city');
+ const result=await req(id,'/city/travel',{destinationId:to,expectedRevision:city.revision,requestId:randomUUID()});
+ assert.equal(result.currentLocationId,to);
+}
+async function act(id:string,s:any,kind:string,extra:Record<string,unknown>={},contractId=s.accepted?.contract.identity.contractId){
+ const command={kind,requestId:randomUUID(),revision:s.revision,contractId,...extra};
+ return {command,s:await req(id,'/employment',command)};
+}
+const control=(s:any)=>({runId:s.activity.id,workRevision:s.activity.work.revision});
+async function prepare(id:string,s:any,contractId:string){
+ s=(await act(id,s,'accept',{},contractId)).s;
+ await travel(id,'depot');
+ s=await req(id,'/employment');
+ s=(await act(id,s,'report')).s;
+ s=(await act(id,s,'inspect')).s;
+ s=(await act(id,s,'prepare',{equipment:'handcart',approach:'standard'})).s;
+ return s;
+}
+
+test('Coal migration, authenticated HTTP lifecycle, correction, offline settlement and browser',async()=>{
+ try{
+  await admin.query('CREATE SCHEMA '+schema);
+  await tx(async db=>{
+   await db.query('CREATE TABLE "user"(id TEXT PRIMARY KEY)');
+   await db.query('INSERT INTO "user"(id) VALUES($1),($2)',[owner,stranger]);
+   for(const name of ['0002_characters.sql','0006_character_portraits.sql','0009_character_welcome.sql','0010_tutorial_home.sql','0022_personal_journal.sql','0024_free_play_entry.sql','0025_city_travel.sql','0026_starter_rent.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])await db.query(sql(name));
+   await migrateConditionRuntime(db,sql('0029_character_condition.sql'),sql('0030_character_condition_runtime.sql'));
+   await migrateWorkPersistence(db,sql('0031_productive_work_persistence.sql'));
+   await migrateWorkAccounting(db,sql('0032_productive_work_accounting.sql'));
+   await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
+  });
+  const id=await seed();
+  const migration=sql('0034_coal_employment.sql');
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true)),{active:true,installed:true});
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true)),{active:true,installed:false});
+  const resolver=async(headers:any)=>headers['x-test-owner']==='unauthenticated'?null:{user:{id:String(headers['x-test-owner']??owner),emailVerified:true}};
+  registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now),testEmploymentEntropy:upper=>{
+   if(drawMode==='none')return 0n;
+   if(drawMode==='dark')return upper-1n;
+   // Full reserve, untrained, standard approach, handcart: none=165/300,
+   // torn sack follows at exact boundary. Action draws deliberately fail.
+   return upper===300n?165n:upper-1n;
+  }});
+  registerCharacterRoutes(app,{pool,resolveSession:resolver});
+  registerPersonalJournalRoutes(app,{pool,resolveSession:resolver});
+  await app.ready();
+  await req(id,'/employment',undefined,'unauthenticated',401);
+  await req(id,'/employment',undefined,stranger,404);
+  let s=await req(id,'/employment');
+  assert.equal(s.board.filter((x:any)=>x.offer).length,0);
+  await travel(id,'job-board');
+  s=await req(id,'/employment');
+  const offer=s.board[0].offer;
+  assert.equal(offer.family,'coal-unloading');
+  assert.equal(s.board.filter((x:any)=>x.offer).length,1);
+  assert.equal((await req(id,'/employment')).board[0].offer.identity.contractId,offer.identity.contractId);
+  assert.equal('incidentCatalogue' in offer,false);
+  s=(await act(id,s,'accept',{},offer.identity.contractId)).s;
+  assert.equal(s.board[0].status,'reserved');
+  s=(await act(id,s,'cancel')).s;
+  assert.equal(s.board[0].offer.identity.contractId,offer.identity.contractId);
+  s=await prepare(id,s,offer.identity.contractId);
+  const initial=s.coins,plan=s.quote;
+  const start=await act(id,s,'start',{durationMs:plan.durationMs,staminaUnits:plan.costs.stamina,confirmed:true});
+  s=start.s;const runId=s.activity.id;
+  assert.equal(s.activity.key,'work.coal-unloading');
+  assert.equal((await req(id,'/employment',start.command)).activity.id,runId);
+  await req(id,'/city/travel',{destinationId:'job-board',expectedRevision:(await req(id,'/city')).revision,requestId:randomUUID()},owner,409);
+  advance(4000);
+  s=await req(id,'/employment');
+  s=(await act(id,s,'break',control(s))).s;
+  assert.equal(s.activity.work.state.progressMs,4000);
+  advance(1000);s=await req(id,'/employment');
+  assert.equal(s.activity.work.state.progressMs,4000);
+  s=(await act(id,s,'resume',control(s))).s;
+  advance(6000);s=await req(id,'/employment');
+  assert.equal(s.activity.work.state.phase,'awaiting_decision');
+  assert.equal(s.activity.work.state.progressMs,10000);
+  assert.match(s.incident.description,/coal sack has split/);
+  assert.equal(s.notifications.items.filter((n:any)=>n.kind==='employment.incident').length,1);
+  const chosen=await act(id,s,'choose',{...control(s),choice:'skilled'});
+  s=chosen.s;assert.equal(s.activity.work.state.phase,'resolving_incident');
+  await req(id,'/employment',chosen.command);
+  await req(id,'/employment',{kind:'abandon',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,...control(s),confirmed:true},owner,409);
+  advance(25000);s=await req(id,'/employment');
+  assert.equal(s.activity.work.state.correctionPending,true);
+  assert.equal(s.incident.choices.length,1);
+  assert.equal(s.incident.choices[0].id,'correct');
+  const corrected=await act(id,s,'choose',{...control(s),choice:'correct'});
+  s=corrected.s;await req(id,'/employment',corrected.command);
+  advance(45000+plan.durationMs-10000);
+  // Ordinary shared status, NOT the employment endpoint, must settle.
+  await req(id,'/activity');
+  s=await req(id,'/employment');
+  assert.equal(s.accepted,null);assert.equal(s.activity.work.state.phase,'completed');
+  assert.equal(s.lastResult.runId,runId);
+  assert.equal(s.coins,initial+s.lastResult.coins);
+  assert.notEqual(s.board[0].offer.identity.contractId,offer.identity.contractId);
+  const xp=employmentWorkloadXp(offer,plan.durationMs,plan.durationMs,0);
+  const actionXp=employmentActionXp(REFERENCE_JOBS['coal-unloading'].incidents[0].actions[1],0,false);
+  assert.deepEqual(s.lastResult.xp,exactXp(BigInt(xp.numerator)*BigInt(actionXp.denominator)+BigInt(actionXp.numerator)*BigInt(xp.denominator),BigInt(xp.denominator)*BigInt(actionXp.denominator)));
+  const ledger=(await pool.query('SELECT state FROM player_character_progression WHERE character_id=$1',[id])).rows[0].state;
+  assert.deepEqual(ledger.xp.Industry,accumulateXp(exactXp(0n),s.lastResult.xp));
+  const balance=s.coins;
+  assert.equal((await req(id,'/employment')).coins,balance);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM player_character_work_effects WHERE character_id=$1 AND run_id=$2",[id,runId])).rows[0].n,3);
+  const journal=await app.inject({url:'/api/characters/'+id+'/journal',headers:{'x-test-owner':owner}});
+  assert.equal(journal.statusCode,200);assert.ok(journal.json().completed.some((j:any)=>j.taskInstanceId==='employment:settlement:'+runId));
+  // No-incident direct employment: verify qualification, no hidden reroll,
+  // one source replacement, and repeat settlement exactly once.
+  drawMode='none';const direct=s.direct;
+  s=await prepare(id,s,direct.identity.contractId);
+  const q=s.quote;
+  s=(await act(id,s,'start',{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true})).s;
+  advance(q.durationMs);s=await req(id,'/employment');
+  assert.equal(s.accepted,null);assert.equal(s.progression.rank.Hauling,1);
+  assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
+  assert.notEqual(s.direct.identity.contractId,direct.identity.contractId);
+  const result=s.lastResult;
+  assert.deepEqual((await req(id,'/employment')).lastResult,result);
+  console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
+  if(process.env.COAL_BROWSER==='1'){
+   const browserId=await seed();
+   drawMode='dark';
+   await app.listen({host:'127.0.0.1',port:8788});
+   await runCoalBrowser(browserId,advance);
+  }
+ }finally{
+  await app.close();await pool.end();
+  try{await admin.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');}finally{await admin.end();}
+ }
+});
