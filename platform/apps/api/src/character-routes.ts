@@ -98,10 +98,11 @@ export function registerCharacterRoutes(app:FastifyInstance,options:{
       await client.query('BEGIN');open=true;
       const result=await client.query<CharacterRow>(`SELECT ${columns} FROM player_characters WHERE id=$1 AND account_id=$2 FOR UPDATE`,[request.params.id,session.user.id]);
       if(!result.rowCount)return reply.code(404).send({error:'not_found'});
-      const row=result.rows[0];
-      const progression=await readProgression(client,row.id);
+      let row=result.rows[0];
       const status=row.tutorial_stage===8&&row.tutorial_status==='COMPLETED'&&await runtimeConditionActive(client,row.id)
         ?await activityStatus(client,row.id,await settleActivity(client,row.id)):undefined;
+      if(status)row=(await client.query<CharacterRow>(`SELECT ${columns} FROM player_characters WHERE id=$1`,[row.id])).rows[0];
+      const progression=await readProgression(client,row.id);
       await client.query('COMMIT');open=false;
       return {character:serialize(row,progression),...(status?{activityStatus:status}:{})};
     }catch(error){

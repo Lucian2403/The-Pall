@@ -80,6 +80,12 @@ on:
       - 'platform/db/migrations/0033_authoritative_progression.sql'
       - 'platform/scripts/progression-migrate.ts'
       - 'platform/scripts/verify-progression-migration.integration.test.ts'
+      - 'platform/apps/api/src/employment-*.ts'
+      - 'platform/apps/web/src/lib/Employment*.svelte'
+      - 'platform/db/migrations/0034_coal_employment.sql'
+      - 'platform/scripts/employment-migrate.ts'
+      - 'platform/scripts/verify-coal-*.mjs'
+      - 'platform/scripts/verify-coal-employment.integration.test.ts'
       - 'platform/package.json'
       - '.github/workflows/verify-free-play-entry.yml'
   workflow_dispatch:
@@ -164,3 +170,11 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           BETTER_AUTH_SECRET: free-play-entry-ci-not-for-production-96a3a108271e8534ae0a
         run: node --import tsx --test scripts/verify-stage6-postgres.integration.test.ts
+      - name: Coal live employment migration, PostgreSQL lifecycle and real Chromium browser
+        env:
+          STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          BETTER_AUTH_SECRET: free-play-entry-ci-not-for-production-96a3a108271e8534ae0a
+          AUTH_BASE_URL: http://127.0.0.1:5173
+          COAL_BROWSER: '1'
+        run: node --import tsx --test scripts/verify-coal-employment.integration.test.ts

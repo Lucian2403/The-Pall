@@ -3,7 +3,7 @@ import {readCharacterCondition} from './character-condition-store.js';
 import type {NotificationInbox,ActivitySnapshot,ActivityStatusSnapshot} from '@the-pall/game-core';
 
 type Notice = {id:string;kind:string;title:string;message:string};
-type Row = {event_id:string;kind:string;title:string;message:string;created_at:Date;read_at:Date|null};
+type Row = {event_id:string;kind:string;title:string;message:string;created_at:Date;read_at:Date|null;resolved_at:string|null};
 
 /** Call inside the transaction which commits the underlying game event. */
 export async function addNotification(db:pg.PoolClient,id:string,notice:Notice,now:Date){
@@ -15,11 +15,13 @@ export async function addNotification(db:pg.PoolClient,id:string,notice:Notice,n
 export async function notificationInbox(db:pg.PoolClient,id:string):Promise<NotificationInbox|null>{
   const exists=await db.query("SELECT to_regclass('player_character_notifications') AS name");
   if(!exists.rows[0]?.name)return null;
-  const rows=await db.query<Row>(`SELECT event_id,kind,title,message,created_at,read_at
-    FROM player_character_notifications WHERE character_id=$1 ORDER BY created_at DESC,event_id LIMIT 50`,[id]);
+  const rows=await db.query<Row>(`SELECT event_id,kind,title,message,created_at,read_at,to_jsonb(n)->>'resolved_at' AS resolved_at
+    FROM player_character_notifications n WHERE character_id=$1 ORDER BY created_at DESC,event_id LIMIT 50`,[id]);
   const count=await db.query<{unread:string}>('SELECT COUNT(*) AS unread FROM player_character_notifications WHERE character_id=$1 AND read_at IS NULL',[id]);
   return {items:rows.rows.map(r=>({id:r.event_id,kind:r.kind,title:r.title,message:r.message,
-    createdAt:r.created_at.toISOString(),readAt:r.read_at?.toISOString()??null})),unread:Number(count.rows[0].unread)};
+    createdAt:r.created_at.toISOString(),readAt:r.read_at?.toISOString()??null,
+    ...(r.kind.startsWith('employment.')?{href:'/characters/'+encodeURIComponent(id)+'/overview?view=depot'}:{}),
+    ...(r.kind==='employment.incident'?{resolvedAt:r.resolved_at?new Date(r.resolved_at).toISOString():null}:{})})),unread:Number(count.rows[0].unread)};
 }
 export async function readNotifications(db:pg.PoolClient,id:string){
   await db.query('UPDATE player_character_notifications SET read_at=NOW() WHERE character_id=$1 AND read_at IS NULL',[id]);
@@ -30,5 +32,13 @@ export async function readNotifications(db:pg.PoolClient,id:string){
 export async function activityStatus(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot):Promise<ActivityStatusSnapshot>{
   const notifications=await notificationInbox(db,id);
   const {stamina}=snapshot.conditionSample?.values??await readCharacterCondition(db,id);
-  return {...snapshot,notifications,stamina};
+  let employmentTask:ActivityStatusSnapshot['employmentTask'];
+  if((await db.query("SELECT to_regclass('player_character_employment') AS name")).rows[0]?.name){
+    const a=(await db.query<{phase:string|null;name:string|null;workplace:string|null}>(`SELECT state->'offers'->'accepted'->>'phase' AS phase,
+      state->'offers'->'accepted'->'contract'->>'name' AS name,
+      state->'offers'->'accepted'->'contract'->>'workplaceName' AS workplace
+      FROM player_character_employment WHERE character_id=$1`,[id])).rows[0];
+    employmentTask=a?.phase&&a.name?{title:a.name,entries:[a.phase==='accepted'?'I need to go to '+a.workplace+'.':a.phase==='started'?'I have started work.':a.phase==='reported'?'I need to inspect the task.':'I need to prepare before I start work.']}:null;
+  }
+  return {...snapshot,notifications,stamina,...(employmentTask!==undefined?{employmentTask}:{})};
 }

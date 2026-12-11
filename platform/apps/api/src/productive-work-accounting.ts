@@ -73,6 +73,8 @@ export async function executeWorkCommand(db:pg.PoolClient,id:string,account:stri
   if(replay)return replay; // never reconcile, advance or reapply a historical response
   const now=testNow??await serverTime(db);
   const runtime=await ConditionActivityRuntime.open(db,id,now,true);
+  if(runtime.persistedProductiveWork?.employment&&runtime.currentProductiveState?.phase!=='completed'&&runtime.currentProductiveState?.phase!=='abandoned')throw Error('employment_run_not_fixture');
+  if(command.kind!=='start'&&runtime.persistedProductiveWork?.employment)throw Error('employment_run_not_fixture');
   let outcome:WorkOutcome;
   if(command.kind==='start'){
     // Do not start over an active journey. Do not settle or change the travel
