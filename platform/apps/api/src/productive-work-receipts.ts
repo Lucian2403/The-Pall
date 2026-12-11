@@ -44,7 +44,7 @@ export async function validateCheckpointEffect(db:pg.PoolClient,id:string,runId:
 /** Optional schema during the coordinated rollout. Called under owner lock
  * by Stage VIII rewind; receipts must never survive that progression reset. */
 export async function clearWorkAccounting(db:pg.PoolClient,id:string){
-  for(const table of ['player_character_productive_work_receipts','player_character_work_effects']){
+  for(const table of ['player_character_productive_work_receipts','player_character_work_effects','player_character_employment_receipts','player_character_employment']){
     const exists=(await db.query('SELECT to_regclass($1) AS name',[table])).rows[0]?.name;
     if(exists)await db.query('DELETE FROM '+table+' WHERE character_id=$1',[id]);
   }
