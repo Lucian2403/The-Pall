@@ -2,7 +2,8 @@
  * a new store: J3.3/4 will load it and commit issuance under the owner lock.
  * No acceptance, settlement, receipt, route or migration implementation.
  */
-import {JOB_FAMILIES} from './definitions.js';
+import {JOB_FAMILIES, nonblank, type JobFamily} from './definitions.js';
+import {REFERENCE_JOBS} from './reference-catalogue.js';
 import {
   emptyBoardHistory, recordBoardIssuance, validateBoardHistory, validProfession,
   selectBoardCandidate, selectDirectCandidate,
@@ -34,13 +35,18 @@ export type BoardState<O extends GeneratedOffer> = Readonly<{
  * uses the existing snapshotContract; test fixtures use isolated terms. */
 export type IssueOffer<T, O extends GeneratedOffer> =
   (candidate: SelectionCandidate<T>, source: GenerationSource) => O;
-const nonblank = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.trim() === value;
-function initialFamily(position: BoardPosition): string | undefined {
+function initialFamily(position: BoardPosition): JobFamily | undefined {
   return JOB_FAMILIES[position - 1];
 }
 function isDisabled(mode: BoardMode, position: BoardPosition): boolean {
   return mode === 'initial' && initialFamily(position) === undefined;
+}
+function validateInitialOffer(offer: GeneratedOffer, position: BoardPosition): void {
+  const family = initialFamily(position);
+  const definition = family === undefined ? undefined : REFERENCE_JOBS[family];
+  if (!definition || offer.family !== definition.id || offer.major !== definition.major ||
+      offer.specialization !== definition.specialization || offer.employer !== definition.employer ||
+      offer.workplace !== definition.workplace) throw Error('invalid_initial_family');
 }
 function hasOffer<O extends GeneratedOffer>(slot: BoardSlot<O>): slot is Extract<BoardSlot<O>, {offer: O}> {
   return slot.status === 'offered' || slot.status === 'reserved';
@@ -78,8 +84,7 @@ function validateBoard<O extends GeneratedOffer>(board: BoardState<O>): void {
       throw Error('invalid_board_slot');
     if (hasOffer(slot)) {
       validateOffer(slot.offer, board.characterId, {channel: 'board', slot: position});
-      if (board.mode === 'initial' && slot.offer.family !== initialFamily(position))
-        throw Error('invalid_initial_family');
+      if (board.mode === 'initial') validateInitialOffer(slot.offer, position);
       const id = slot.offer.identity.contractId;
       const count = (majors.get(slot.offer.major) ?? 0) + 1;
       if (ids.has(id) || count > 2 ||
@@ -118,6 +123,7 @@ function fillSlots<T, O extends GeneratedOffer>(
       positions.length - index - 1, board.mode === 'initial' ? initialFamily(position) : undefined);
     if (!candidate) continue;
     const offer = buildOffer(board.characterId, {channel: 'board', slot: position}, candidate, issue, ids);
+    if (board.mode === 'initial') validateInitialOffer(offer, position);
     history = recordBoardIssuance(history, candidate);
     slots[position - 1] = Object.freeze({position, status: 'offered', offer});
     ids.add(offer.identity.contractId);
@@ -156,7 +162,12 @@ export function replaceBoardOffer<T, O extends GeneratedOffer>(
   return fillSlots(vacancy, [position], context, draw, issue, consumedId);
 }
 
+function validateDirectSource(owner: string, site: EmployerSite): void {
+  if (!nonblank(owner) || !site || !nonblank(site.employer) || !nonblank(site.workplace))
+    throw Error('invalid_direct_source');
+}
 function validateDirectOffer(offer: GeneratedOffer, owner: string, site: EmployerSite): void {
+  validateDirectSource(owner, site);
   validateOffer(offer, owner, {channel: 'direct', employer: site.employer});
   if (offer.employer !== site.employer || offer.workplace !== site.workplace) throw Error('invalid_direct_offer');
 }
@@ -167,8 +178,7 @@ export function generateDirectOffer<T, O extends GeneratedOffer>(
   owner: string, site: EmployerSite, existing: O | null,
   context: GenerationContext<T>, draw: DrawIndex, issue: IssueOffer<T, O>,
 ): O | null {
-  if (!nonblank(owner) || !site || !nonblank(site.employer) || !nonblank(site.workplace))
-    throw Error('invalid_direct_source');
+  validateDirectSource(owner, site);
   if (existing !== null) {
     validateDirectOffer(existing, owner, site);
     return existing;
