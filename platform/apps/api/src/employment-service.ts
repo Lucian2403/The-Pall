@@ -82,7 +82,7 @@ async function receipt(db:pg.PoolClient,id:string,c:EmploymentCommand){
  if(r&&r.request_hash!==hash)throw Error('idempotency_key_reuse');
  return {hash,replayed:Boolean(r)};
 }
-export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date){
+export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date,entropy=drawBelow){
  if(!await employmentReady(db))throw Error('employment_schema_missing');
  if(!await runtimeConditionActive(db,id))throw Error('condition_runtime_not_activated');
  await requireWorkAccounting(db);
@@ -98,7 +98,6 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   if(saved.revision!==command.revision)throw Error('employment_revision_conflict');
   const c=command;
   let state=saved.state;
-  const context=generationContext(progression);
   const accepted=state.offers.accepted;
   if(c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
   const work=runtime.persistedProductiveWork,current=runtime.currentProductiveState;
@@ -122,7 +121,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
    if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs.stamina)throw Error('employment_quote_changed');
    const distribution=employmentIncidentDistribution(contract,equipment,approach,rank,condition,state.history);
-   const selection=selectEmploymentIncident(distribution,drawBelow(distribution.total));
+   const selection=selectEmploymentIncident(distribution,entropy(distribution.total));
    const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
    const runId=randomUUID();
    state=say({...state,offers:markCoalStarted(state.offers,location,c.contractId,runId),
@@ -152,7 +151,9 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
      const chosen=incident?.actions.find(a=>a.profile===c.choice);
      if(!incident||!chosen)throw Error('employment_invalid_choice');
      const chance=employmentActionChance(chosen,progression.rank[contract.specialization],stats,runtime.employmentCondition);
-     const success=drawBelow(BigInt(chance.denominator))<BigInt(chance.numerator);
+     const draw=entropy(BigInt(chance.denominator));
+     if(draw<0n||draw>=BigInt(chance.denominator))throw Error('invalid_employment_entropy_range');
+     const success=draw<BigInt(chance.numerator);
      const result=resolveEmploymentOrdinary(incident,chosen,success);
      action={kind:'resolve',...employmentActionCost(chosen),...(result.correctionRequired?{after:'correction' as const}:{})};
      run={...run,actionXp:sumXp(run.actionXp,employmentActionXp(chosen,progression.rawMajor[contract.major],success)),loss:run.loss+result.lossPercentagePoints,correctionRequired:result.correctionRequired,outcome:result.description};
