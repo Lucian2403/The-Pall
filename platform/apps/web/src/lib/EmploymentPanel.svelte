@@ -168,7 +168,7 @@
        onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
-      {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p role="status">{snapshot.actionOutcome}</p>{/if}
+      {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p class="activity-explanation" role="status">{snapshot.actionOutcome}</p>{/if}
       {#if snapshot.incident}
        <section class="activity-decision" aria-label="Required decision">
         {#if run.work.state.correctionPending}<strong>Correction required</strong>{/if}
@@ -196,10 +196,10 @@
      {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
      {#if snapshot.direct}
       <h2 class="activity-title">{snapshot.direct.name}</h2>
-      <p>{snapshot.direct.notice.text}</p>
+      <p class="activity-explanation">{snapshot.direct.notice.text}</p>
       {@render terms(snapshot.direct)}
       <button class="activity-action activity-primary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}>Accept Job</button>
-     {:else}<p>No work available.</p>{/if}
+     {:else}<p class="activity-explanation">No work available.</p>{/if}
      <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
    {:else if snapshot.requestWork}

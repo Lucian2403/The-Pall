@@ -2,8 +2,8 @@
    The data adapter supplies content; these rules never encode a profession. */
 .activity-reading{--activity-ink:#20140c;--activity-label-ink:#49301b;--activity-rule:#9c754b;min-width:0;color:var(--activity-ink);font:400 16px/1.48 var(--pall-font-reading,Georgia,serif);text-shadow:none}
 .activity-reading p{overflow-wrap:anywhere}
-/* Regular reading face for spoken text. Contrast comes from ink and the
-   existing parchment, not synthetic thickening. */
+/* New Standard has only a regular face. Moderate reading emphasis below
+   keeps the regular glyphs rather than synthesizing a heavier font. */
 .activity-reading :is(.player-speech,.npc-speech){
  margin:12px 0;color:#1b0e06;font:400 17px/1.5 var(--pall-font-reading,Georgia,serif);
  overflow-wrap:anywhere;
@@ -57,3 +57,13 @@
 .activity-reading .activity-choice .choice-consequence{color:#722c19}
 .activity-reading .activity-progress p{font-weight:700;color:#28170d}
 .activity-reading .activity-progress progress{height:16px;accent-color:#8b5b27}
+
+/* Reading emphasis only: do not apply to facts, headings or key values.
+   Preserve synthetic italic where already used, but never synthetic weight.
+   This small, same-ink stroke does not change font metrics or layout. */
+.activity-reading :is(.player-speech,.npc-speech,.activity-action,.preparation-field>span,.preparation-field select,.activity-warning-copy,.activity-decision>p,.activity-explanation),
+.employment .notice :is(.description,.ui-framed-action){
+ font-weight:400;
+ font-synthesis:style;
+ -webkit-text-stroke:0.12px currentColor;
+}
