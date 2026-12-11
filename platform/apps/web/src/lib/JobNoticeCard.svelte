@@ -1,8 +1,8 @@
 <script lang="ts">
   import {employmentAssets} from './city-map-assets';
   import type {PreviewJob} from './job-board-preview';
-  let {job,selected,confirmed,onInspect,onAccept}:{
-    job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void
+  let {job,selected,confirmed,onInspect,onAccept,live=false,canAccept=true}:{
+    job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void;live?:boolean;canAccept?:boolean
   }=$props();
   let artMissing=$state(false);
 </script>
@@ -24,10 +24,10 @@
     </span>
     <span class="inspect">{selected?'Selected':'Inspect notice'}</span>
   </button>
-  {#if selected}
+  {#if selected&&canAccept}
     <button type="button" class="accept" aria-label={'Accept Job: '+job.title} onclick={onAccept}>Accept Job</button>
   {/if}
-  <span class="accept-result" role="status">{selected&&confirmed?'Preview only. No contract has been accepted.':''}</span>
+  <span class="accept-result" role="status">{!live&&selected&&confirmed?'Preview only. No contract has been accepted.':''}</span>
 </article>
 
 <style>
