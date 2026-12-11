@@ -1,5 +1,6 @@
 import {syncTutorialProgression} from './character-progression-store.js';
 import type {FastifyInstance} from 'fastify';
+import type {IncomingHttpHeaders} from 'node:http';
 import {archiveJournalTask} from './personal-journal-store.js';
 import {missingStampTask} from './personal-journal-tasks.js';
 import {fromNodeHeaders} from 'better-auth/node';
@@ -64,11 +65,12 @@ function snapshot(ch:CharacterRow,state:MissingStampState) {
   };
 }
 
-export function registerMissingStampRoutes(app:FastifyInstance, options:{pool?:pg.Pool}={}) {
+export function registerMissingStampRoutes(app:FastifyInstance, options:{pool?:pg.Pool;resolveSession?:(headers:IncomingHttpHeaders)=>Promise<{user:{id:string;emailVerified:boolean}}|null>}={}) {
   const db=getGameplayPool(app,options.pool);
+  const resolveSession=options.resolveSession??(headers=>auth.api.getSession({headers:fromNodeHeaders(headers)}));
 
   app.get<{Params:Params}>('/api/characters/:id/millhand/missing-stamp',async(req,reply)=>{
-    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
+    const session=await resolveSession(req.headers);
     if(!session?.user.emailVerified)return reply.code(401).send({error:'unauthorized'});
     if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
     const ch=await db.query<CharacterRow>(
@@ -92,7 +94,7 @@ export function registerMissingStampRoutes(app:FastifyInstance, options:{pool?:p
   });
 
   app.post<{Params:Params}>('/api/characters/:id/millhand/missing-stamp',async(req,reply)=>{
-    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
+    const session=await resolveSession(req.headers);
     if(!session?.user.emailVerified)return reply.code(401).send({error:'unauthorized'});
     if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
     const origin=req.headers.origin;
