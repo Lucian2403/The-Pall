@@ -4,7 +4,7 @@ import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,reportCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,
- exactXp,STRANGE_MARKINGS,CORRECTION_PROFILE,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
+ exactXp,STRANGE_MARKINGS,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 import {serverTime} from './activity-engine.js';
@@ -14,7 +14,7 @@ import {requireProgression} from './character-progression-store.js';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {addNotification,activityStatus} from './notification-store.js';
 import {archiveJournalTask} from './personal-journal-store.js';
-import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,
+import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,employmentDialogue as say,
  type EmploymentState,type SavedEmployment} from './employment-store.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,12 +42,6 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  return c as EmploymentCommand;
 }
 const dialogue=EMPLOYER_DIALOGUE['depot-foreman'];
-function say(state:EmploymentState,type:keyof typeof PLAYER_DIALOGUE,direct=false):EmploymentState{
- const lines:readonly string[]=PLAYER_DIALOGUE[type];
- const filtered=lines.filter(line=>line!==state.dialogue[type]&&(!direct||!line.includes('notice')));
- const line=filtered[drawIndex(filtered.length)];
- return {...state,dialogue:{...state.dialogue,[type]:line},lastPlayerLine:line};
-}
 function publicOffer(c:ImmutableContract){
  const {incidentCatalogue:_,darkDescription:__,...visible}=c;
  return visible;
@@ -174,7 +168,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   if(state!==saved.state&&['accept','cancel','report','inspect','prepare'].includes(c.kind))saved=await saveEmployment(db,id,saved,state);
   await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[id,c.requestId,token!.hash]);
  }
- const status=await activityStatus(db,id,await runtime.flush());
+ const activity=await runtime.flush();
  saved=(await loadEmployment(db,id))!;
  progression=await requireProgression(db,id);
  let state=saved.state;
@@ -193,5 +187,5 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
   direct:state.offers.direct?publicOffer(state.offers.direct):null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
   quote,incident,lastResult:state.lastResult,playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
-  coins,progression,...status};
+  coins,progression,...await activityStatus(db,id,activity)};
 }
