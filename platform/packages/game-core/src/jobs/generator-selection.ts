@@ -2,10 +2,10 @@
  * owner here. Only validated, explicitly authored candidate pools may enter.
  */
 import {PROGRESSION_IDENTITIES, type MajorSkill, type Specialization, type ProfessionIdentity} from '../character/progression-identities.js';
-import {exactKeys, record} from './definitions.js';
+import {exactKeys, record, nonblank} from './definitions.js';
 
 const MAJORS = Object.keys(PROGRESSION_IDENTITIES) as MajorSkill[];
-const SPECIALIZATIONS = MAJORS.flatMap(major => [...PROGRESSION_IDENTITIES[major]]);
+const SPECIALIZATIONS = MAJORS.flatMap<Specialization>(major => [...PROGRESSION_IDENTITIES[major]]);
 export const PROFESSION_CATEGORIES = Object.freeze(['established', 'developing', 'exploratory'] as const);
 export type ProfessionCategory = typeof PROFESSION_CATEGORIES[number];
 export type GenerationProgression = Readonly<{
@@ -42,8 +42,6 @@ export type BoardHistory = Readonly<{ordinal: number; entries: readonly HistoryE
 
 const inRange = (value: unknown, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
-const nonblank = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.trim() === value;
 const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
 export function validProfession(value: Profession): boolean {
@@ -72,8 +70,8 @@ export function classifyProfessions(progression: GenerationProgression): Readonl
   return Object.freeze(result);
 }
 
-export function eligibleCandidates<T>(context: GenerationContext<T>): readonly SelectionCandidate<T>[] {
-  classifyProfessions(context.progression);
+function prepareGeneration<T>(context: GenerationContext<T>) {
+  const classes = classifyProfessions(context.progression);
   const seen = new Set<string>();
   if (!Array.isArray(context.availableSites) || !context.availableSites.every(s =>
     s && nonblank(s.employer) && nonblank(s.workplace))) throw Error('invalid_generation_sites');
@@ -90,11 +88,15 @@ export function eligibleCandidates<T>(context: GenerationContext<T>): readonly S
     }
     seen.add(candidate.candidateId);
   }
-  return context.candidates.filter(c =>
+  const candidates = context.candidates.filter(c =>
     c.otherRequirementsMet &&
     context.progression.rawMajor[c.major] >= c.minimumMajor &&
     context.progression.rank[c.specialization] >= c.minimumRank &&
     context.availableSites.some(s => s.employer === c.employer && s.workplace === c.workplace));
+  return {classes, candidates};
+}
+export function eligibleCandidates<T>(context: GenerationContext<T>): readonly SelectionCandidate<T>[] {
+  return prepareGeneration(context).candidates;
 }
 
 export function emptyBoardHistory(): BoardHistory {
@@ -208,9 +210,8 @@ export function selectBoardCandidate<T>(
   context: GenerationContext<T>, retained: readonly Profession[], history: BoardHistory, draw: DrawIndex,
   remaining = 0, family?: string,
 ): SelectionCandidate<T> | null {
-  const pool = eligibleCandidates(context);
+  const {candidates: pool, classes} = prepareGeneration(context);
   const progression = context.progression;
-  const classes = classifyProfessions(progression);
   validateBoardHistory(history);
   if (!inRange(remaining, 5) || retained.length + remaining >= 6 ||
       retained.some(p => !validProfession(p)) || MAJORS.some(m => majorCount(retained, m) > 2))
