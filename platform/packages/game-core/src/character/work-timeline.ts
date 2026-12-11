@@ -10,6 +10,7 @@ export type WorkState=Readonly<{
   phase:ProductiveWorkPhase; progressMs:number; cursorMs:number; checkpointResolved:boolean;
   resolution:Readonly<{endsAtMs:number;context:ResolutionContext;after?:'correction'}>|null;
   terminalAtMs:number|null;
+  correctionPending?:true;
 }>;
 export type WorkAction=
   | Readonly<{kind:'break'|'resume'}>
@@ -41,6 +42,8 @@ export function validateWorkState(plan:WorkPlan,s:WorkState){
     (s.phase!=='completed'&&s.progressMs===plan.durationMs)||
     ((s.phase==='awaiting_decision'||s.phase==='resolving_incident')&&
       (plan.checkpointMs===null||s.progressMs!==plan.checkpointMs))||
+    (s.phase==='awaiting_decision'&&s.checkpointResolved!==Boolean(s.correctionPending))||
+    (s.correctionPending!==undefined&&(s.correctionPending!==true||s.phase!=='awaiting_decision'))||
     (s.phase==='resolving_incident'&&!s.checkpointResolved)||
     (s.phase==='resolving_incident')!==(s.resolution!==null)||
     terminal(s.phase)!==(s.terminalAtMs!==null))
@@ -82,7 +85,7 @@ export function advanceWork(plan:WorkPlan,initial:WorkState,condition:Condition,
     }else if(s.phase==='resolving_incident'){
       const end=Math.min(now,s.resolution!.endsAtMs);
       c=recoverCondition(c,end-s.cursorMs,s.resolution!.context);
-      s={...s,cursorMs:end,...(end===s.resolution!.endsAtMs?{phase:s.resolution!.after==='correction'?'awaiting_decision' as const:'working' as const,resolution:null}:{})};
+      s={...s,cursorMs:end,...(end===s.resolution!.endsAtMs?{phase:s.resolution!.after==='correction'?'awaiting_decision' as const:'working' as const,resolution:null,...(s.resolution!.after==='correction'?{correctionPending:true as const}:{})}:{})};
     }else{
       c=recoverCondition(c,now-s.cursorMs,'passive');
       s={...s,cursorMs:now};
@@ -101,7 +104,7 @@ export function transitionWork(plan:WorkPlan,state:WorkState,condition:Condition
   if(terminal(s.phase))throw Error('work_terminal');
   if(action.kind==='break'&&s.phase==='working')return {...current,state:{...s,phase:'break'}};
   if(action.kind==='resume'&&s.phase==='break')return {...current,state:{...s,phase:'working'}};
-  if(action.kind==='abandon'&&action.confirmed===true)return {...current,state:{...s,phase:'abandoned',resolution:null,terminalAtMs:s.cursorMs}};
+  if(action.kind==='abandon'&&action.confirmed===true){const {correctionPending:_,...rest}=s;return {...current,state:{...rest,phase:'abandoned',resolution:null,terminalAtMs:s.cursorMs}};}
   if(action.kind==='resolve'&&s.phase==='awaiting_decision'){
     integer(action.durationMs);
     if(action.after!==undefined&&(action.after!=='correction'||s.checkpointResolved||action.durationMs===0))throw Error('invalid_work_resolution');
@@ -109,7 +112,8 @@ export function transitionWork(plan:WorkPlan,state:WorkState,condition:Condition
     let c=current.condition;
     for(const reserve of ['stamina','composure'] as const)
       if(action.costs[reserve])c=applyImmediateCost(c,reserve,action.costs[reserve]);
-    const next:WorkState={...s,checkpointResolved:true,
+    const {correctionPending:_,...rest}=s;
+    const next:WorkState={...rest,checkpointResolved:true,
       phase:action.durationMs===0?'working':'resolving_incident',
       resolution:action.durationMs===0?null:{endsAtMs:add(s.cursorMs,action.durationMs),context:action.context,...(action.after?{after:action.after}:{})}};
     return {state:next,condition:c};
