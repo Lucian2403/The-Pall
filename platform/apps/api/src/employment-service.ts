@@ -1,0 +1,196 @@
+/** Authenticated route owns the character lock and transaction. Commands
+ * cannot supply contracts, work plans, random rolls, costs or rewards. */
+import type pg from 'pg';
+import {createHash,randomUUID} from 'node:crypto';
+import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,reportCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
+ quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,
+ exactXp,STRANGE_MARKINGS,CORRECTION_PROFILE,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
+ type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
+import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
+import {serverTime} from './activity-engine.js';
+import {citySnapshot} from './city-travel.js';
+import {CITY_OVERVIEW} from './city-poi-catalogue.js';
+import {requireProgression} from './character-progression-store.js';
+import {requireWorkAccounting} from './productive-work-receipts.js';
+import {addNotification,activityStatus} from './notification-store.js';
+import {archiveJournalTask} from './personal-journal-store.js';
+import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,
+ type EmploymentState,type SavedEmployment} from './employment-store.js';
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Base={requestId:string;revision:string;contractId:string};
+export type EmploymentCommand=Base&(
+ {kind:'accept'|'cancel'|'report'|'inspect'}|
+ {kind:'prepare';equipment:EquipmentId;approach:EmploymentApproach}|
+ {kind:'start';durationMs:number;staminaUnits:number;confirmed:true}|
+ {kind:'break'|'resume';runId:string;workRevision:string}|
+ {kind:'abandon';runId:string;workRevision:string;confirmed:true}|
+ {kind:'choose';runId:string;workRevision:string;choice:string});
+export function parseEmploymentCommand(input:unknown):EmploymentCommand{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_employment_command');
+ const c=input as Record<string,unknown>;
+ const base=['requestId','revision','contractId','kind'];
+ const fields:Record<string,string[]>={accept:[],cancel:[],report:[],inspect:[],prepare:['equipment','approach'],start:['durationMs','staminaUnits','confirmed'],break:['runId','workRevision'],resume:['runId','workRevision'],abandon:['runId','workRevision','confirmed'],choose:['runId','workRevision','choice']};
+ if(typeof c.kind!=='string'||!Object.hasOwn(fields,c.kind)||Object.keys(c).sort().join(',')!==[...base,...fields[c.kind]].sort().join(',')||
+   typeof c.requestId!=='string'||!uuid.test(c.requestId)||typeof c.contractId!=='string'||!uuid.test(c.contractId)||
+   typeof c.revision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.revision))throw Error('invalid_employment_command');
+ if('runId' in c&&(typeof c.runId!=='string'||!uuid.test(c.runId)||typeof c.workRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.workRevision)))throw Error('invalid_employment_command');
+ if('confirmed' in c&&c.confirmed!==true)throw Error('invalid_employment_command');
+ if(c.kind==='start'&&(!Number.isSafeInteger(c.durationMs)||Number(c.durationMs)<=0||!Number.isSafeInteger(c.staminaUnits)||Number(c.staminaUnits)<0))throw Error('invalid_employment_command');
+ if(c.kind==='prepare'&&(!['manual-carrying','wheelbarrow','handcart'].includes(String(c.equipment))||!['careful','standard','rushed'].includes(String(c.approach))))throw Error('invalid_employment_command');
+ if(c.kind==='choose'&&(typeof c.choice!=='string'||!['safe','skilled','risky','examine','ignore','correct'].includes(c.choice)))throw Error('invalid_employment_command');
+ return c as EmploymentCommand;
+}
+const dialogue=EMPLOYER_DIALOGUE['depot-foreman'];
+function say(state:EmploymentState,type:keyof typeof PLAYER_DIALOGUE,direct=false):EmploymentState{
+ const lines:readonly string[]=PLAYER_DIALOGUE[type];
+ const filtered=lines.filter(line=>line!==state.dialogue[type]&&(!direct||!line.includes('notice')));
+ const line=filtered[drawIndex(filtered.length)];
+ return {...state,dialogue:{...state.dialogue,[type]:line},lastPlayerLine:line};
+}
+function publicOffer(c:ImmutableContract){
+ const {incidentCatalogue:_,darkDescription:__,...visible}=c;
+ return visible;
+}
+async function attributes(db:pg.PoolClient,id:string):Promise<Record<JobAttribute,number>>{
+ const r=(await db.query<{str:number;dex:number;intel:number}>('SELECT str,dex,intel FROM player_characters WHERE id=$1',[id])).rows[0];
+ return {STR:r.str,DEX:r.dex,INT:r.intel};
+}
+function choiceProjection(state:EmploymentState,runtime:ConditionActivityRuntime,rank:number,stats:Record<JobAttribute,number>){
+ const a=state.offers.accepted,active=state.active,w=runtime.currentProductiveState;
+ if(!a||!active||w?.phase!=='awaiting_decision')return null;
+ if(w.correctionPending){
+  const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
+  if(!incident||!active.correctionRequired)throw Error('employment_correction_missing');
+  return {description:active.outcome,choices:[{id:'correct',label:incident.actions[0].label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
+ }
+ if(active.selection.kind==='dark')return {description:a.contract.darkDescription,choices:[
+  {id:'examine',label:'Examine markings',durationSeconds:STRANGE_MARKINGS.examine.durationSeconds,resource:'composure',costPoints:STRANGE_MARKINGS.examine.costPoints,successPercent:100},
+  {id:'ignore',label:'Ignore',durationSeconds:0,resource:'composure',costPoints:0,successPercent:100}]};
+ const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
+ if(!incident)throw Error('employment_incident_missing');
+ return {description:incident.description,choices:incident.actions.map(action=>{
+  const chance=employmentActionChance(action,rank,stats,runtime.employmentCondition);
+  return {id:action.profile,label:action.label,durationSeconds:action.durationSeconds,resource:action.resource,costPoints:action.costPoints,
+   successPercent:100*Number(chance.numerator)/Number(chance.denominator),
+   failure:action.profile==='skilled'?incident.skilledFailure.description:action.profile==='risky'?incident.riskyFailure.description:null};
+ })};
+}
+async function receipt(db:pg.PoolClient,id:string,c:EmploymentCommand){
+ const hash=createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.entries(c).sort(([a],[b])=>a.localeCompare(b))))).digest('hex');
+ const r=(await db.query<{request_hash:string}>('SELECT request_hash FROM player_character_employment_receipts WHERE character_id=$1 AND request_id=$2',[id,c.requestId])).rows[0];
+ if(r&&r.request_hash!==hash)throw Error('idempotency_key_reuse');
+ return {hash,replayed:Boolean(r)};
+}
+export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date){
+ if(!await employmentReady(db))throw Error('employment_schema_missing');
+ if(!await runtimeConditionActive(db,id))throw Error('condition_runtime_not_activated');
+ await requireWorkAccounting(db);
+ let progression=await requireProgression(db,id);
+ const now=testNow??await serverTime(db);
+ let runtime=await ConditionActivityRuntime.open(db,id,now,true);
+ let saved=await ensureEmployment(db,id);
+ const city=await citySnapshot(db,id,CITY_OVERVIEW,undefined,false,new Date(runtime.employmentNowMs));
+ const location:EmploymentLocation={id:city.currentLocationId,travelling:Boolean(city.journey)};
+ const stats=await attributes(db,id);
+ const token=command?await receipt(db,id,command):null;
+ if(command&&!token!.replayed){
+  if(saved.revision!==command.revision)throw Error('employment_revision_conflict');
+  const c=command;
+  let state=saved.state;
+  const context=generationContext(progression);
+  const accepted=state.offers.accepted;
+  if(c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
+  const work=runtime.persistedProductiveWork,current=runtime.currentProductiveState;
+  if(c.kind==='accept'){
+   if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
+   const offers=acceptCoalOffer(state.offers,location,c.contractId);
+   state={...state,offers};
+   if(offers.accepted!.contract.identity.source.channel==='direct')state=say(state,'Request work',true);
+   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:'Coal Unloading accepted',message:'Report to the Depot Foreman.'},now);
+   await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
+    stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a coal unloading job. I need to report to the Depot Foreman.']});
+  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId)},'Cancel before starting');
+  else if(c.kind==='report')state=say({...state,offers:reportCoalOffer(state.offers,location,c.contractId)},'Report for work',accepted!.contract.identity.source.channel==='direct');
+  else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId)},'Inspect');
+  else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
+  else if(c.kind==='start'){
+   if(activityRunning(runtime.snapshot.activity)||!accepted?.preparation)throw Error('activity_in_progress');
+   const {equipment,approach}=accepted.preparation;
+   const contract=accepted.contract,condition=runtime.employmentCondition;
+   const rank=progression.rank[contract.specialization],raw=progression.rawMajor[contract.major];
+   const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
+   if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs.stamina)throw Error('employment_quote_changed');
+   const distribution=employmentIncidentDistribution(contract,equipment,approach,rank,condition,state.history);
+   const selection=selectEmploymentIncident(distribution,drawBelow(distribution.total));
+   const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
+   const runId=randomUUID();
+   state=say({...state,offers:markCoalStarted(state.offers,location,c.contractId,runId),
+    active:{runId,selection,rawAtStart:raw,triggered:false,actionXp:exactXp(0n),loss:0,correctionRequired:false,outcome:null},lastResult:null},'Start work');
+   // Commit metadata before creating the slot; both writes are in this transaction.
+   saved=await saveEmployment(db,id,saved,state);
+   await runtime.startProductiveWork(runId,plan,plan.checkpointMs===null?null:randomUUID(),c.durationMs,true,true);
+   runtime=await ConditionActivityRuntime.open(db,id,now,true);
+  }else if('runId' in c){
+   if(location.travelling||location.id!=='depot'||!accepted||accepted.phase!=='started'||!work?.employment||work.runId!==c.runId||
+     accepted.runId!==c.runId||!state.active||work.revision!==c.workRevision||!current)throw Error('employment_stale_run');
+   if(c.kind==='choose'){
+    if(work.state.phase!=='awaiting_decision'||current.phase!=='awaiting_decision')throw Error('employment_decision_not_ready');
+    let action:Extract<WorkAction,{kind:'resolve'}>;
+    let run=state.active;
+    const contract=accepted.contract;
+    if(current.correctionPending){
+     if(c.choice!=='correct'||!run.correctionRequired)throw Error('employment_invalid_choice');
+     action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:'physical',costs:{stamina:CORRECTION_PROFILE.costPoints*U,composure:0}};
+     run={...run,correctionRequired:false};
+    }else if(run.selection.kind==='dark'){
+     if(c.choice!=='examine'&&c.choice!=='ignore')throw Error('employment_invalid_choice');
+     action=c.choice==='examine'?{kind:'resolve',durationMs:STRANGE_MARKINGS.examine.durationSeconds*1000,context:'mental',costs:{stamina:0,composure:STRANGE_MARKINGS.examine.costPoints*U}}:
+      {kind:'resolve',durationMs:0,context:'passive',costs:{stamina:0,composure:0}};
+    }else{
+     const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
+     const chosen=incident?.actions.find(a=>a.profile===c.choice);
+     if(!incident||!chosen)throw Error('employment_invalid_choice');
+     const chance=employmentActionChance(chosen,progression.rank[contract.specialization],stats,runtime.employmentCondition);
+     const success=drawBelow(BigInt(chance.denominator))<BigInt(chance.numerator);
+     const result=resolveEmploymentOrdinary(incident,chosen,success);
+     action={kind:'resolve',...employmentActionCost(chosen),...(result.correctionRequired?{after:'correction' as const}:{})};
+     run={...run,actionXp:sumXp(run.actionXp,employmentActionXp(chosen,progression.rawMajor[contract.major],success)),loss:run.loss+result.lossPercentagePoints,correctionRequired:result.correctionRequired,outcome:result.description};
+    }
+    saved=await saveEmployment(db,id,saved,{...state,active:run});
+    if(current.correctionPending)await runtime.resolveEmploymentCorrection(c.runId,c.workRevision,c.requestId,action);
+    else await runtime.resolveProductiveWork(c.runId,c.workRevision,work.checkpointId!,action);
+    runtime=await ConditionActivityRuntime.open(db,id,now,true);
+   }else{
+    if(c.kind==='break')state=say(state,'Take a break');
+    if(c.kind==='resume')state=say(state,'Resume work');
+    if(c.kind==='abandon')state=say(state,'Abandon work');
+    saved=await saveEmployment(db,id,saved,state);
+    await runtime.controlProductiveWork(c.runId,c.workRevision,c.kind==='abandon'?{kind:'abandon',confirmed:true}:{kind:c.kind});
+    runtime=await ConditionActivityRuntime.open(db,id,now,true);
+   }
+  }
+  if(state!==saved.state&&['accept','cancel','report','inspect','prepare'].includes(c.kind))saved=await saveEmployment(db,id,saved,state);
+  await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[id,c.requestId,token!.hash]);
+ }
+ const status=await activityStatus(db,id,await runtime.flush());
+ saved=(await loadEmployment(db,id))!;
+ progression=await requireProgression(db,id);
+ let state=saved.state;
+ const context=generationContext(progression);
+ let offers=state.offers;
+ if(!location.travelling&&location.id==='job-board')offers=issueCoalBoard(offers,location,context,drawIndex,issueId);
+ if(!location.travelling&&location.id==='depot')offers=issueCoalDirect(offers,location,context,drawIndex,issueId);
+ if(offers!==state.offers){saved=await saveEmployment(db,id,saved,{...state,offers});state=saved.state;}
+ const a=state.offers.accepted;
+ const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
+ const incident=choiceProjection(state,runtime,progression.rank.Hauling,stats);
+ const employerLine=a?.phase==='reported'?dialogue.Report:a?.phase==='inspected'||a?.phase==='prepared'?
+  a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?dialogue['Inspect / prepare']:EMPLOYER_CONTEXT_VARIANTS.manualOnly:
+  a?.phase==='started'?dialogue.Start:null;
+ const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
+ return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
+  direct:state.offers.direct?publicOffer(state.offers.direct):null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
+  quote,incident,lastResult:state.lastResult,playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
+  coins,progression,...status};
+}
