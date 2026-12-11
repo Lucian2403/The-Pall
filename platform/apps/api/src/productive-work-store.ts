@@ -7,14 +7,14 @@ import {startWorkState,validateWorkState,nextWorkBoundary,type WorkPlan,
   type WorkState,type WorkContext,type ResolutionContext,type ProductiveWorkPhase} from '@the-pall/game-core';
 
 type Row={
-  run_id:string;started_at:Date;ends_at:Date|null;completed_at:Date|null;work_abandoned_at:Date|null;
+  run_id:string;activity_key:string;started_at:Date;ends_at:Date|null;completed_at:Date|null;work_abandoned_at:Date|null;
   plan_version:number;duration_ms:string;stamina_cost_units:string;composure_cost_units:string;
   work_context:WorkContext;checkpoint_ms:string|null;checkpoint_id:string|null;phase:ProductiveWorkPhase;
   progress_ms:string;cursor_ms:string;checkpoint_resolved:boolean;resolution_end_ms:string|null;
   resolution_context:ResolutionContext|null;resolution_after:'correction'|null;work_revision:string;
 };
 export type PersistedWork=Readonly<{
-  runId:string;startedAtMs:number;plan:WorkPlan;checkpointId:string|null;
+  runId:string;startedAtMs:number;plan:WorkPlan;checkpointId:string|null;employment?:true;
   state:WorkState;revision:string;
 }>;
 function integer(value:string|number){
@@ -69,7 +69,7 @@ function decode(row:Row):PersistedWork{
     (state.phase==='abandoned')!==(row.work_abandoned_at!==null)||
     (forecast(plan,state)?.getTime()??null)!==(row.ends_at?.getTime()??null))
     throw Error('invalid_persisted_work_slot');
-  return {runId:row.run_id,startedAtMs,plan,checkpointId:row.checkpoint_id,state,revision:row.work_revision};
+  return {runId:row.run_id,startedAtMs,plan,checkpointId:row.checkpoint_id,state,revision:row.work_revision,...(row.activity_key==='work.coal-unloading'?{employment:true as const}:{})};
 }
 /** Read only the current slot. Missing detail is corruption, never passive rest. */
 export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<PersistedWork|null>{
@@ -77,7 +77,7 @@ export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<Pers
   const slot=(await db.query<{accounting_policy:string}>(`SELECT accounting_policy
     FROM player_character_activity WHERE character_id=$1 FOR UPDATE`,[id])).rows[0];
   if(!slot||slot.accounting_policy!=='productive_work')return null;
-  const row=(await db.query<Row>(`SELECT a.run_id,a.started_at,a.ends_at,a.completed_at,a.work_abandoned_at,
+  const row=(await db.query<Row>(`SELECT a.run_id,a.activity_key,a.started_at,a.ends_at,a.completed_at,a.work_abandoned_at,
     d.plan_version,d.duration_ms,d.stamina_cost_units,d.composure_cost_units,d.work_context,d.checkpoint_ms,
     d.checkpoint_id,d.phase,d.progress_ms,d.cursor_ms,d.checkpoint_resolved,d.resolution_end_ms,d.resolution_context,
     to_jsonb(d)->>'resolution_after' AS resolution_after,d.work_revision::text AS work_revision
@@ -89,7 +89,7 @@ export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<Pers
 }
 /** Storage-only creation for isolated tests. No route or public fixture start.
  * Initial cursor must already be reconciled in the shared condition row. */
-export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:string,plan:WorkPlan,checkpointId:string|null,nowMs:number){
+export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:string,plan:WorkPlan,checkpointId:string|null,nowMs:number,employment=false){
   await requireSchema(db);
   const state=startWorkState(plan,nowMs);
   validateChronology(plan,state,nowMs);
@@ -104,12 +104,12 @@ export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:strin
   if(slot)await db.query('DELETE FROM player_character_work_detail WHERE character_id=$1 AND run_id=$2',[id,slot.run_id]);
   const changed=await db.query(`INSERT INTO player_character_activity
     (character_id,run_id,activity_key,started_at,ends_at,accounting_policy,completed_at,stopped_at,work_abandoned_at)
-    VALUES($1,$2,'work.fixture',$3,$4,'productive_work',NULL,NULL,NULL)
+    VALUES($1,$2,$5,$3,$4,'productive_work',NULL,NULL,NULL)
     ON CONFLICT(character_id) DO UPDATE SET run_id=EXCLUDED.run_id,activity_key=EXCLUDED.activity_key,
       started_at=EXCLUDED.started_at,ends_at=EXCLUDED.ends_at,accounting_policy=EXCLUDED.accounting_policy,
       completed_at=NULL,stopped_at=NULL,work_abandoned_at=NULL
     WHERE player_character_activity.completed_at IS NOT NULL OR player_character_activity.stopped_at IS NOT NULL
-      OR player_character_activity.work_abandoned_at IS NOT NULL`,[id,runId,date(nowMs),forecast(plan,state)]);
+      OR player_character_activity.work_abandoned_at IS NOT NULL`,[id,runId,date(nowMs),forecast(plan,state),employment?'work.coal-unloading':'work.fixture']);
   if(changed.rowCount!==1)throw Error('activity_slot_unavailable');
   await db.query(`INSERT INTO player_character_work_detail
     (character_id,run_id,plan_version,duration_ms,stamina_cost_units,composure_cost_units,work_context,
@@ -138,16 +138,14 @@ export async function savePersistedWork(db:pg.PoolClient,id:string,current:Persi
   if(JSON.stringify(old)===JSON.stringify(next))return current;
   const boundary=old.phase!==next.phase||old.checkpointResolved!==next.checkpointResolved||
     JSON.stringify(old.resolution)!==JSON.stringify(next.resolution);
+  const hasCorrection=Boolean(old.resolution?.after||next.resolution?.after||old.correctionPending||next.correctionPending);
+  const correction=next.correctionPending?'correction':next.resolution?.after??null;
   const changed=await db.query(`UPDATE player_character_work_detail SET phase=$3,progress_ms=$4,cursor_ms=$5,
-    checkpoint_resolved=$6,resolution_end_ms=$7,resolution_context=$8,work_revision=work_revision+$9
+    checkpoint_resolved=$6,resolution_end_ms=$7,resolution_context=$8,work_revision=work_revision+$9${hasCorrection?',resolution_after=$12':''}
     WHERE character_id=$1 AND run_id=$2 AND work_revision=$10 AND cursor_ms=$11`,
     [id,current.runId,next.phase,next.progressMs,next.cursorMs,next.checkpointResolved,
-      next.resolution?.endsAtMs??null,next.resolution?.context??null,boundary?1:0,current.revision,old.cursorMs]);
+      next.resolution?.endsAtMs??null,next.resolution?.context??null,boundary?1:0,current.revision,old.cursorMs,...(hasCorrection?[correction]:[])]);
   if(changed.rowCount!==1)throw Error('work_revision_conflict');
-  if(old.resolution?.after||next.resolution?.after||old.correctionPending||next.correctionPending){
-    await db.query('UPDATE player_character_work_detail SET resolution_after=$3 WHERE character_id=$1 AND run_id=$2',
-      [id,current.runId,next.correctionPending?'correction':next.resolution?.after??null]);
-  }
   const slot=await db.query(`UPDATE player_character_activity SET ends_at=$3,completed_at=$4,work_abandoned_at=$5
     WHERE character_id=$1 AND run_id=$2 AND accounting_policy='productive_work'
       AND completed_at IS NULL AND work_abandoned_at IS NULL`,
