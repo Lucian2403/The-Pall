@@ -54,6 +54,7 @@ async function req(id:string,suffix:string,payload?:unknown,account=owner,expect
 }
 async function travel(id:string,to:string){
  const city=await req(id,'/city');
+ if(city.currentLocationId===to&&!city.journey)return;
  const result=await req(id,'/city/travel',{destinationId:to,expectedRevision:city.revision,requestId:randomUUID()});
  assert.equal(result.currentLocationId,to);
 }
