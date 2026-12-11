@@ -36,3 +36,5 @@ ALTER TABLE player_character_activity ADD CONSTRAINT activity_work_terminal_vali
  AND NOT (completed_at IS NOT NULL AND work_abandoned_at IS NOT NULL)
  AND (completed_at IS NULL OR (completed_at>=started_at AND ends_at IS NULL))
  AND (work_abandoned_at IS NULL OR (work_abandoned_at>=started_at AND ends_at IS NULL))));
+
+ALTER TABLE player_character_notifications ADD COLUMN resolved_at TIMESTAMPTZ;
