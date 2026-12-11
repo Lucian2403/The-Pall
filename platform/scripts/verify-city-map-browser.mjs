@@ -179,7 +179,7 @@ try{
     window.fetch=(input,options)=>{
       const route=new URL(typeof input==='string'?input:input.url,location.href).pathname;
       if(route.startsWith(homeRoot)){
-        if(route===homeRoot)return Promise.resolve(json({character:{id:'qa-home',name:'QA Home',origin:'Millhand',sex:'Male',coins:10,avatarId:null,welcomeSeen:true,startingLocation:'Home',health:{current:43,maximum:50},tutorial:{stage:8,status:'COMPLETED'},attributes:{STR:5,DEX:5,INT:5,RES:5},majorSkillBonuses:{Craftsmanship:3},starterItemRequirements:[]},...(j14?{activityStatus:runtimeStatus()}:{})}));
+        if(route===homeRoot)return Promise.resolve(json({character:{id:'qa-home',name:'QA Home',origin:'Millhand',sex:'Male',coins:10,avatarId:null,welcomeSeen:true,startingLocation:'Home',health:{current:43,maximum:50},tutorial:{stage:8,status:'COMPLETED'},attributes:{STR:5,DEX:5,INT:5,RES:5},majorSkillBonuses:{Craftsmanship:3},starterItemRequirements:[],...(j14?{progression:{"revision":"7","rawMajor":{"Arms":0,"Fieldcraft":0,"Industry":1,"Mechanics":0,"Craftsmanship":3,"Medicine":0,"Scholarship":0,"Commerce":0},"wholeXp":{"Arms":0,"Fieldcraft":0,"Industry":200,"Mechanics":0,"Craftsmanship":1000,"Medicine":0,"Scholarship":0,"Commerce":0},"rank":{"Melee":0,"Pistols":0,"Rifles":0,"Defense":0,"Scavenging":0,"Navigation":0,"Foraging":0,"Hauling":0,"Mining":0,"Construction":0,"Refining":0,"Pressure Systems":0,"Precision Mechanisms":0,"Weapon Maintenance":0,"Industrial Machinery":0,"Smithing":1,"Carpentry":0,"Tailoring":0,"Cooking":0,"First Aid":0,"Surgery":0,"Herbalism":0,"Pall Research":0,"Investigation":0,"Engineering Theory":0,"Trading":0,"Logistics":0,"Contracts":0}}}:{})},...(j14?{activityStatus:runtimeStatus()}:{})}));
         if(j14&&route===homeRoot+'/tutorial/home'){
           if(options?.method==='POST'){
             const request=JSON.parse(options.body),offer=runtimeStatus().restOffer;
@@ -361,6 +361,21 @@ try{
   await until(()=>evalJS("!!document.querySelector('.stop-rest')&&document.querySelector('.resource-grid')?.textContent.includes('Stress')"),5000,'Character sheet active condition');
   const agreement=await evalJS("(()=>{const hud=document.querySelector('.resource-cluster');const cards=[...document.querySelectorAll('.resource-item')];return ['Stamina','Composure','Fatigue','Stress'].every(label=>{const node=cards.find(c=>c.querySelector('.resource-label')?.textContent===label);return !!node&&hud.textContent.includes(node.querySelector('.resource-value').textContent);});})()");
   assert.equal(agreement,true,'HUD and sheet share one displayed sample');
+  await until(()=>evalJS("document.querySelectorAll('.skill-category').length===8"),5000,'Authoritative skill groups');
+  const levels=await evalJS("Object.fromEntries([...document.querySelectorAll('.skill-category')].map(x=>[x.querySelector('.skill-name').textContent,x.querySelector('.level').textContent.trim()]))");
+  assert.equal(levels.Arms,'0 / 100');
+  assert.equal(levels.Industry,'1 / 100');
+  assert.equal(levels.Craftsmanship,'3 / 100');
+  await evalJS("document.querySelector('.view-all').click()");
+  await until(()=>evalJS("!!document.querySelector('.skills-window[open]')"),5000,'Authoritative skill window');
+  assert.equal(await evalJS("document.querySelectorAll('.skills-window .window-skill li').length"),28);
+  assert.ok(await evalJS("document.querySelector('.skills-window').textContent.includes('First Aid')"));
+  assert.ok(await evalJS("!document.querySelector('.skills-window').textContent.includes('Trauma')"));
+  assert.ok(await evalJS("[...document.querySelectorAll('.skills-window li')].find(x=>x.firstElementChild.textContent==='Smithing').lastElementChild.textContent==='I'"));
+  assert.ok(await evalJS("[...document.querySelectorAll('.skills-window li')].find(x=>x.firstElementChild.textContent==='Hauling').lastElementChild.textContent==='—'"));
+  assert.ok(await evalJS("document.querySelector('.skills-window').textContent.includes('200 / 537 cumulative XP')"));
+  await evalJS("document.querySelector('.skills-window .window-close').click()");
+  console.log('PASS: active P3 Character Sheet displays actual levels, whole XP and all 28 saved ranks at phone width');
   assert.equal(await evalJS("window.j14Run().id"),runId);
   assert.equal(await evalJS("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),true,'Character condition at phone width');
   await evalJS("document.querySelector('.stop-rest').click()");
