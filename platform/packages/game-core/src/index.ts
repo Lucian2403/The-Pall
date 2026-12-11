@@ -52,3 +52,11 @@ export {JOB_FAMILIES,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT
 export type {JobFamily,Workload,Demand,Definition,JobResource,JobAttribute,Employer,Workplace,EquipmentId,ConditionId,NoticeId,NoticeGuard,Objective,Requirements,Equipment,WorkloadTerms,Notice,ActionProfile,ActionMetadata,Incident,ApproachTerms,ObjectiveTerms,KnownFacts,CandidateInput,ContractSource,ContractIdentity,ImmutableContract} from './jobs/definitions.js';
 export {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS} from './jobs/reference-catalogue.js';
 export {validateDefinition,compatibleNotices,validateCandidate,meetsNoviceSkillRequirements,snapshotContract} from './jobs/contract-validation.js';
+
+// J3.2 pure generation and source-specific replacement proposals; no store or routes.
+export {PROFESSION_CATEGORIES, classifyProfessions, eligibleCandidates, professionKey, emptyBoardHistory, recordBoardIssuance, selectBoardCandidate, selectDirectCandidate} from './jobs/generator-selection.js';
+export type {ProfessionCategory, GenerationProgression, EmployerSite, SelectionCandidate, GenerationContext, DrawIndex, Profession, HistoryEntry, BoardHistory} from './jobs/generator-selection.js';
+export {BOARD_POSITIONS, emptyBoard, generateBoard, replaceBoardOffer, generateDirectOffer, replaceDirectOffer} from './jobs/generator.js';
+export type {BoardPosition, BoardMode, GenerationSource, GeneratedOffer, BoardSlot, BoardState, IssueOffer} from './jobs/generator.js';
+export {enumerateReferenceCandidates, referenceOfferIssuer} from './jobs/reference-generator.js';
+export type {ReferenceCircumstance} from './jobs/reference-generator.js';
