@@ -10,6 +10,7 @@
  import type {PreviewJob} from './job-board-preview';
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
+ import UiFramedAction from './UiFramedAction.svelte';
  import ActivityPreparation from './ActivityPreparation.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
@@ -121,8 +122,8 @@
 
 {#snippet terms(offer:Offer,acceptedTerms=false)}
  <ActivityFacts items={[...contractFacts(offer,acceptedTerms),
-  {label:acceptedTerms?'Agreed wage':'Pay',value:offer.wageCoins+' coins',emphasis:true},
-  ...(mode==='board'||!acceptedTerms?[{label:'Work',value:formatDuration(offer.baseDurationSeconds)}]:[])]}/>
+  {label:acceptedTerms?'Agreed wage':'Pay',value:offer.wageCoins+' coins',emphasis:true,icon:'pay'},
+  ...(mode==='board'||!acceptedTerms?[{label:'Work',value:formatDuration(offer.baseDurationSeconds),icon:'work' as const}]:[])]}/>
 {/snippet}
 
 {#snippet statusMessages()}
@@ -190,7 +191,7 @@
      <h2 class="activity-title">{snapshot.direct.name}</h2>
      <p>{snapshot.direct.notice.text}</p>
      {@render terms(snapshot.direct)}
-     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}>Accept Job</button>
+     <UiFramedAction class="direct-accept" label="Accept Job" ariaLabel={'Accept Job: '+snapshot.direct.name} disabled={busy||!!uncertain} onclick={()=>command('accept',snapshot!.direct!.identity.contractId)}/>
     </section>
    {/if}
   {/if}
@@ -243,6 +244,7 @@
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
+ .depot-dialogue :global(.direct-accept){display:grid;width:min(100%,240px);margin:8px 0 0 auto;font-size:18px}
  .npc-speech,.player-speech{margin:12px 0;font:400 17px/1.5 var(--pall-font-reading,Georgia,serif)}
  .npc-speech{border-left:2px solid #9e8159;padding-left:12px;font-style:italic}
  .player-speech span{display:block;color:#684528;font-size:13px}

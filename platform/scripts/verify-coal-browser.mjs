@@ -54,6 +54,13 @@ export async function runCoalBrowser(characterId,advance){
   await text('Coal Unloading');
   await until(()=>evalJS("!!document.querySelector('[data-job] .accept')"),'notice directly actionable');
   assert.equal(await evalJS("document.querySelector('[data-job] .notice-select')===null"),true);
+  await until(()=>evalJS("(()=>{const card=document.querySelector('[data-job]'),icons=[...card.querySelectorAll('.terms [data-ui-icon]')],frame=card.querySelector('.accept .action-frame');return icons.length===3&&icons.every(i=>i.querySelector('img').naturalWidth===1254)&&frame?.naturalWidth===2048&&frame.naturalHeight===682})()"),'supplied notice icons and action frame decoded');
+  assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job] .terms [data-ui-icon]')].map(i=>i.dataset.uiIcon)"),['pay','work','distance']);
+  assert.equal(await evalJS("(()=>{const icons=[...document.querySelectorAll('[data-job] .terms [data-ui-icon]')];return icons.every(i=>i.offsetWidth===28&&i.offsetHeight===28&&getComputedStyle(i.querySelector('img')).objectFit==='contain')})()"),true);
+  assert.equal(await evalJS("(()=>{const r=document.querySelector('[data-job] .accept .action-frame').getBoundingClientRect();return Math.abs(r.width/r.height-2048/682)<.01})()"),true);
+  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
+  await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.equal(await evalJS("document.querySelector('[data-job]').innerText.includes('Primary objective')"),true);
   assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
   await button('Accept Job');
@@ -75,6 +82,8 @@ export async function runCoalBrowser(characterId,advance){
   await until(()=>evalJS("!!document.querySelector('.activity-preview')&&!!document.querySelector('.activity-primary')"),'reviewed preparation');
   const duration=await evalJS("fetch('/api'+location.pathname.replace('/overview','/free-play/employment')).then(r=>r.json()).then(s=>s.quote.durationMs)");
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Stamina cost')"),true);
+  await until(()=>evalJS("(()=>{const icons=[...document.querySelectorAll('.activity-preview [data-ui-icon]')];return icons.length===2&&icons.every(i=>i.querySelector('img').naturalWidth===1254)})()"),'supplied preparation icons decoded');
+  assert.deepEqual(await evalJS("[...document.querySelectorAll('.activity-preview [data-ui-icon]')].map(i=>i.dataset.uiIcon)"),['time','stamina']);
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
   assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
@@ -107,6 +116,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('.employment').innerText.match(/Coal Unloading/g)?.length"),1);
   await reload();
   assert.equal(await settlement(),result);
+  await until(()=>evalJS("document.querySelector('.direct-accept .action-frame')?.naturalWidth===2048"),'shared frame in direct employment');
   await button('Accept Job');
   await until(()=>evalJS("document.querySelector('[aria-label=\"Current employment\"] h2')?.textContent.trim()==='Coal Unloading'"),'next contract');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);

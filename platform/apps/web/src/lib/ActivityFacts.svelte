@@ -1,5 +1,6 @@
 <script lang="ts">
  import type {ActivityFact} from './activity-presentation';
+ import UiAssetIcon from './UiAssetIcon.svelte';
  let {items,layout='terms'}:{items:readonly ActivityFact[];layout?:'terms'|'metrics'}=$props();
 </script>
 {#if items.length}
@@ -7,7 +8,7 @@
   {#each items as item (item.label)}
    <div class="activity-fact" class:emphasized={item.emphasis}>
     <dt>{item.label}</dt>
-    <dd>{item.value}</dd>
+    <dd class:with-icon={Boolean(item.icon)}>{#if item.icon}<UiAssetIcon name={item.icon}/>{/if}<span>{item.value}</span></dd>
    </div>
   {/each}
  </dl>
@@ -18,6 +19,8 @@
  .activity-fact:last-child{border-bottom:0}
  dt{color:#58391e;font-weight:400;overflow-wrap:anywhere}
  dd{margin:0;color:#25160c;font-weight:400;min-width:0;overflow-wrap:anywhere}
+ dd.with-icon{display:flex;align-items:center;gap:6px;--ui-icon-size:28px}
+ dd.with-icon>span{min-width:0;overflow-wrap:anywhere}
  .emphasized dd{font-size:18px;font-weight:700;line-height:1.25}
  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px;padding:10px 12px;margin-bottom:10px}
  .metrics .activity-fact{display:flex;flex-direction:column;gap:3px;align-items:start;border:0;padding:3px 4px}

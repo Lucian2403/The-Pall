@@ -45,11 +45,11 @@ export function employmentWarnings(plan:WorkPlan,rules:IncidentRules,riskPercent
  * plans share the same display; zero-cost resources are omitted. */
 export function workPreview(plan:WorkPlan,warnings:readonly string[]=[]):ActivityPreview{
  const costs=Object.entries(plan.costs).filter(([,units])=>units>0);
- return {metrics:[{label:'Work time',value:formatDuration(Math.ceil(plan.durationMs/1000)),emphasis:true},
-  ...costs.map(([resource,units])=>({label:titleCase(resource)+' cost',value:displayNumber(units/U)+' points',emphasis:true}))],
+ return {metrics:[{label:'Work time',value:formatDuration(Math.ceil(plan.durationMs/1000)),emphasis:true,icon:'time'},
+  ...costs.map(([resource,units])=>({label:titleCase(resource)+' cost',value:displayNumber(units/U)+' points',emphasis:true,...(resource==='stamina'?{icon:'stamina' as const}:{})}))],
   ...(warnings.length?{warnings}: {})};
 }
 export function rewardFacts(result:{coins:number;xp:ExactXp;major:string}):ActivityFact[]{
- return [{label:'Wages',value:result.coins+' coins',emphasis:true},{label:result.major+' practice',value:Math.floor(Number(result.xp.numerator)/Number(result.xp.denominator))+' XP'}];
+ return [{label:'Wages',value:result.coins+' coins',emphasis:true,icon:'pay'},{label:result.major+' practice',value:Math.floor(Number(result.xp.numerator)/Number(result.xp.denominator))+' XP'}];
 }
 

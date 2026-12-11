@@ -1,5 +1,7 @@
+import type {UiIconName} from './ui-assets';
+
 /** Shared display-only activity data. Exact quotes and command payloads remain server-owned. */
-export type ActivityFact=Readonly<{label:string;value:string;emphasis?:boolean}>;
+export type ActivityFact=Readonly<{label:string;value:string;emphasis?:boolean;icon?:UiIconName}>;
 export type PreparationField=Readonly<{id:string;label:string;value:string;options:readonly {value:string;label:string}[]}>;
 export type ActivityPreview=Readonly<{metrics:readonly ActivityFact[];warnings?:readonly string[]}>;
 export function titleCase(value:string){return value.replaceAll('-',' ').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());}
