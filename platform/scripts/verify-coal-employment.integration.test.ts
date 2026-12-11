@@ -101,6 +101,11 @@ async function prepare(id:string,s:any,contractId:string){
   assert.equal((await req(id,'/employment')).accepted.phase,'accepted');
   advance(Date.parse(travel.journey.arrivesAt)-now+1);
   await req(id,'/city');
+  // Prove the city arrival itself persists reporting, before another employment GET.
+  const arrived=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
+  assert.equal(arrived.offers.accepted.phase,'reported');
+  assert.equal(arrived.offers.accepted.preparation,null);
+  assert.equal(arrived.active,null);
  }
  s=await req(id,'/employment');
  assert.equal(s.accepted.phase,'reported');

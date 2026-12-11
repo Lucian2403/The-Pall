@@ -121,9 +121,11 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     throw Error('employment_request_required');
    const offers=acceptCoalOffer(state.offers,location,c.contractId);
    state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null};
-   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:offers.accepted!.contract.name+' accepted',message:'Go to '+offers.accepted!.contract.workplaceName+'.'},now);
-   await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
-    stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a job. I need to go to '+offers.accepted!.contract.workplaceName+'.']});
+   const contract=offers.accepted!.contract;
+   const atWorkplace=!location.travelling&&location.id===contract.workplace;
+   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:contract.name+' accepted',message:atWorkplace?'Ready to inspect.':'Go to '+contract.workplaceName+'.'},now);
+   await archiveJournalTask(db,{characterId:id,taskId:'employment.'+contract.family+'.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
+    stage:8,title:contract.name+' — Accepted',paragraphs:[atWorkplace?'I accepted the job.':'I accepted the job. I need to go to '+contract.workplaceName+'.']});
   }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null},'Cancel before starting');
   else if(c.kind==='report'){
    // Legacy clients may retry a report already reconciled by arrival.
