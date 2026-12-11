@@ -173,7 +173,7 @@ test('P3 committed migration and physical restore; actual creation, nine branch 
   }
   // Actual creation still honours existing released-origin and slot gates.
   const roster=await request('GET','/api/characters',undefined,stranger);
-  const command={name:'P3 New Bellrunner',origin:'Bellrunner',sex:'Female',avatarId:'female-01',expectedRevision:roster.body.revision,requestId:randomUUID()};
+  const command={name:'New Bellrunner',origin:'Bellrunner',sex:'Female',avatarId:'female-01',expectedRevision:roster.body.revision,requestId:randomUUID()};
   const [a,b]=await Promise.all([request('POST','/api/characters',command,stranger),request('POST','/api/characters',command,stranger)]);
   assert.ok([200,201].includes(a.status),JSON.stringify(a.body));assert.ok([200,201].includes(b.status));assert.deepEqual(a.body,b.body);
   const id=a.body.character.id;
