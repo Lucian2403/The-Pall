@@ -3,7 +3,7 @@
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,
-  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,
+  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
@@ -66,6 +66,12 @@ export async function saveEmployment(db:pg.PoolClient,id:string,saved:SavedEmplo
  if(r.rowCount!==1)throw Error('employment_revision_conflict');
  return {revision:r.rows[0].revision,state};
 }
+export function employmentDialogue(state:EmploymentState,type:keyof typeof PLAYER_DIALOGUE,direct=false):EmploymentState{
+ const lines:readonly string[]=PLAYER_DIALOGUE[type];
+ const filtered=lines.filter(line=>line!==state.dialogue[type]&&(!direct||!line.includes('notice')));
+ const line=filtered[drawIndex(filtered.length)];
+ return {...state,dialogue:{...state.dialogue,[type]:line},lastPlayerLine:line};
+}
 export function sumXp(a:ExactXp,b:ExactXp):ExactXp{
  return exactXp(BigInt(a.numerator)*BigInt(b.denominator)+BigInt(b.numerator)*BigInt(a.denominator),BigInt(a.denominator)*BigInt(b.denominator));
 }
@@ -84,6 +90,10 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    const triggerMs=previous.state.cursorMs+Math.max(0,previous.plan.checkpointMs-previous.state.progressMs);
    run={...run,triggered:true};state={...state,active:run};
    await addNotification(db,id,{id:'employment.incident:'+run.runId,kind:'employment.incident',title:'Coal Unloading — decision required',message:'Return to the Depot to resolve an incident.'},new Date(triggerMs));
+ }
+ if(run.triggered&&((next.phase==='working'&&next.checkpointResolved&&!run.correctionRequired)||next.phase==='completed'||next.phase==='abandoned')){
+  await db.query('UPDATE player_character_notifications SET resolved_at=COALESCE(resolved_at,$3) WHERE character_id=$1 AND event_id=$2',
+    [id,'employment.incident:'+run.runId,new Date(next.terminalAtMs??next.cursorMs)]);
  }
  if(next.phase!=='completed'&&next.phase!=='abandoned'){
   if(state!==saved.state)await saveEmployment(db,id,saved,state);
@@ -109,9 +119,10 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
  const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue};
+ if(next.phase==='completed')state=employmentDialogue(state,'Completion');
  await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult});
  await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading',taskInstanceId:'employment:settlement:'+run.runId,
    stage:8,title:'Coal Unloading',paragraphs:[`I ${result.performance==='abandoned'?'left':'finished'} the coal unloading job at the Depot. My work was recorded as ${result.performance}. I received ${result.coins} coins.`],outcome:result.performance});
- await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'activity.completed',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
+ await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
  return true;
 }
