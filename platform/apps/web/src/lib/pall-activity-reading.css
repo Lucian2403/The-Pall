@@ -14,7 +14,7 @@
  margin:0 0 16px;padding:8px 10px;border:1px solid #a47a43;border-radius:5px;background:#e1b86b44;color:#402409;font-weight:700;
 }
 .activity-reading .activity-action{
- position:relative;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
  gap:3px;width:100%;min-height:46px;max-width:100%;margin:9px 0 0;padding:10px 20px;
  color:#3d2817;background:#e4cfaa;border:1px solid #80603f;border-radius:8px;
  font:600 16px/1.3 var(--pall-font-reading,Georgia,serif);text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere;
