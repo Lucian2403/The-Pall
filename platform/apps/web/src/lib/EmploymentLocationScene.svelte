@@ -20,7 +20,7 @@
     <figure class="npc" aria-label={site.npc.name}>
      {#if portrait}<img class="portrait" src={portrait} alt={site.npc.name} onerror={()=>markFailed(portrait)}/>
      {:else}
-      <!-- Neutral, labelled silhouette: not another character's portrait. -->
+      <!-- The fallback is shown only if the configured NPC portrait cannot load. -->
       <svg class="portrait placeholder" viewBox="0 0 140 220" role="img" aria-label={site.npc.name+' — temporary portrait'} xmlns="http://www.w3.org/2000/svg">
        <path d="M36 63V43q0-28 34-28t34 28v20H36Z" fill="#392f27" stroke="#ac8960" stroke-width="2"/>
        <path d="M27 65h86v8H27z" fill="#271f19" stroke="#ac8960" stroke-width="2"/>
@@ -42,7 +42,7 @@
  .stage{background:#271e18;min-width:0;position:relative}
  .environment{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
  .fallback{display:grid;place-items:center;color:#ead6b7}
- .npc{position:absolute;left:10%;bottom:3%;height:83%;width:36%;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+ .npc{position:absolute;left:10%;bottom:3%;height:94%;width:36%;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
  .portrait{min-height:0;max-height:100%;width:100%;flex:1 1 auto;object-fit:contain;object-position:bottom;filter:drop-shadow(0 5px 6px #100b08a8)}
  .placeholder{width:70%;opacity:.92}
  figcaption{flex:0 0 auto;max-width:100%;padding:5px 10px;border:1px solid #997449;background:#2c2119e8;color:#f1dbb9;font:700 clamp(12px,1.5cqw,16px)/1.25 var(--pall-font-reading,Georgia,serif);text-align:center;overflow-wrap:anywhere}

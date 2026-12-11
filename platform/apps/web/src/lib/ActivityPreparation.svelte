@@ -1,5 +1,6 @@
 <script lang="ts">
  import ActivityFacts from './ActivityFacts.svelte';
+ import {activityFrameArt} from './ui-assets';
  import type {PreparationField,ActivityPreview} from './activity-presentation';
  import './pall-activity-reading.css';
  let {fields,preview,busy=false,onChange,onReview,onStart,
@@ -23,7 +24,7 @@
     {/each}
    </div>
   {/if}
-  {#if onReview}<button type="button" class="activity-action activity-review" disabled={busy} onclick={onReview}>{reviewLabel}</button>{/if}
+  {#if onReview}<button type="button" class="activity-action activity-review" style:--activity-frame-art={activityFrameArt} disabled={busy} onclick={onReview}>{reviewLabel}</button>{/if}
  </section>
 {/if}
 {#if preview&&(preview.metrics.length||preview.warnings?.length)}
@@ -33,7 +34,7 @@
   {#if preview.warnings?.length}<p class="activity-warning-copy">{preview.warnings.join(' ')}</p>{/if}
  </section>
 {/if}
-{#if onStart}<button type="button" class="activity-action activity-primary" disabled={busy} onclick={onStart}>{startLabel}</button>{/if}
+{#if onStart}<button type="button" class="activity-action activity-primary" style:--activity-frame-art={activityFrameArt} disabled={busy} onclick={onStart}>{startLabel}</button>{/if}
 <style>
  .activity-preparation,.activity-preview{margin:0 0 16px;min-width:0}
  .preparation-fields{display:grid;gap:8px}

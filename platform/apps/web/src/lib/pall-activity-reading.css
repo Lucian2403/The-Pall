@@ -14,24 +14,36 @@
  margin:0 0 16px;padding:8px 10px;border:1px solid #a47a43;border-radius:5px;background:#e1b86b44;color:#402409;font-weight:700;
 }
 .activity-reading .activity-action{
- box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:44px;max-width:100%;
- margin:8px 0 0;padding:5px 12px;color:#29190d;background:#e8d4af;border:solid transparent;border-width:9px 17px;
- border-image:url('/ui-kit/buttons/button-normal-trim.png') 50 180 45 180 fill stretch;border-image-width:9px 17px;border-radius:0;
+ position:relative;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;width:100%;min-height:46px;max-width:100%;margin:9px 0 0;padding:10px 20px;
+ color:#3d2817;background:#e4cfaa;border:1px solid #80603f;border-radius:8px;
  font:600 16px/1.3 var(--pall-font-reading,Georgia,serif);text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere;
 }
-.activity-reading .activity-action:hover:not(:disabled){border-image-source:url('/ui-kit/buttons/button-hover-trim.png')}
-.activity-reading .activity-action:active:not(:disabled){border-image-source:url('/ui-kit/buttons/button-pressed-trim.png')}
+/* Source: 2048×682, visible bounds approximately x226–1822, y115–567.
+   Nine-slice the original owner frame, maintaining the corners and avoiding
+   the stretched entire-image effect. Offset only the transparent margins.
+   Filter the artwork, never the reading text. */
+.activity-reading .activity-action::before{
+ content:'';position:absolute;z-index:-1;pointer-events:none;inset:-18px -36px;
+ border:0 solid transparent;
+ border-image:var(--activity-frame-art,none) 180 320 180 320 fill;
+ border-image-width:29px 51px;
+ filter:saturate(.72) brightness(.97);
+}
+.activity-reading .activity-action:hover:not(:disabled)::before{filter:saturate(1.05) brightness(1.06)}
+.activity-reading .activity-action:active:not(:disabled)::before{filter:saturate(.85) brightness(.89)}
 .activity-reading .activity-action:focus-visible{outline:2px solid #795021;outline-offset:3px}
 .activity-reading .activity-action:disabled{opacity:.55;cursor:default}
 .activity-reading .activity-action.activity-primary{
- min-height:64px;border-image-source:url('/ui-kit/buttons/button-hover-trim.png');background:#d7af6b;
- font-size:22px;font-weight:700;box-shadow:0 2px 5px #4d301d40;
+ min-height:68px;margin-top:14px;background:#e5bd73;color:#281509;
+ font-size:clamp(21px,4.7cqw,27px);font-weight:700;
 }
-.activity-reading .activity-action.activity-primary:hover:not(:disabled){filter:brightness(1.08)}
-.activity-reading .activity-action.activity-primary:active:not(:disabled){border-image-source:url('/ui-kit/buttons/button-pressed-trim.png')}
-.activity-reading .activity-action.activity-secondary{font-size:15px;min-height:44px;font-weight:400}
- .activity-reading .activity-action.activity-review{width:auto;min-width:116px;margin:10px 0 0 auto}
- @container activity-panel (max-width:340px){.activity-reading .activity-action.activity-review{width:100%}}
+.activity-reading .activity-action.activity-primary::before{filter:saturate(1.65) brightness(1.10) contrast(1.04)}
+.activity-reading .activity-action.activity-primary:hover:not(:disabled)::before{filter:saturate(1.75) brightness(1.17)}
+.activity-reading .activity-action.activity-primary:active:not(:disabled)::before{filter:saturate(1.4) brightness(.96)}
+.activity-reading .activity-action.activity-secondary{font-size:15px;min-height:46px;font-weight:400}
+.activity-reading .activity-action.activity-review{width:auto;min-width:116px;margin:10px 0 0 auto}
+@container activity-panel (max-width:340px){.activity-reading .activity-action.activity-review{width:100%}}
 .activity-reading .activity-action.activity-choice{align-items:start;text-align:left;gap:5px}
 .activity-reading .activity-choice small{font:400 14px/1.35 var(--pall-font-reading,Georgia,serif);color:#4c301b}
 .activity-reading .activity-choice .choice-consequence{color:#722c19}

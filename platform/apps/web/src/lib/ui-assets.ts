@@ -16,3 +16,7 @@ export const uiAssets={
  }
 } as const;
 export type UiIconName=keyof typeof uiAssets.icons;
+
+/** The original light frame is shared by activity actions; its transparent
+ * margins are handled in the reading stylesheet, not by altering the image. */
+export const activityFrameArt=`url("${uiAssets.frames.light}")`;

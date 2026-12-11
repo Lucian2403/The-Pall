@@ -19,6 +19,9 @@ export async function verifyPreparationFixtures(){
   check(host.querySelector('[aria-label="Research method"] h3')?.textContent==='Research method'&&host.querySelector('[aria-label="Expected effort"] h3')?.textContent==='Expected effort','configurable headings and accessible labels');
   check(host.querySelector('.activity-review')?.textContent?.trim()==='Check references'&&host.querySelector('.activity-primary')?.textContent?.trim()==='Begin research','configurable action labels');
   check(host.querySelector('.activity-warning-copy')===null,'no assumed warnings');
+  const primary=host.querySelector<HTMLButtonElement>('.activity-primary')!,secondary=host.querySelector<HTMLButtonElement>('.activity-review')!;
+  check(getComputedStyle(primary,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(secondary,'::before').borderImageSource.includes('accept-frame-light.webp'),'shared original frame');
+  check(getComputedStyle(primary,'::before').filter!==getComputedStyle(secondary,'::before').filter&&primary.offsetHeight>secondary.offsetHeight,'primary emphasis');
   const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
   check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
   const select=host.querySelector('select')!;

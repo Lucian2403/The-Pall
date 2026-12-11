@@ -25,7 +25,6 @@ export const employmentAssets={
  coal:{
   environment:'/locations/employment/coal/coal-unloading-yard.webp',
   fallbackEnvironment:'/locations/depot/depot-background-cold.webp',
-  foreman:'/locations/employment/coal/depot-foreman.png',
   incidents:{
    'torn-sack':'/locations/employment/coal/torn-sack.webp',
    'damaged-handcart':'/locations/employment/coal/damaged-handcart.webp',
@@ -39,10 +38,11 @@ export const employmentAssets={
 } as const;
 
 /** Each enabled employment destination has one visible, location-owned NPC.
- * Dedicated portrait paths are optional; never borrow another named NPC. */
+ * The Depot uses Hector's existing portrait per the owner's scene direction.
+ * Visual NPC placement is independent of the immutable employment employer role. */
 export const employmentLocations={
  depot:{name:'Depot',environment:employmentAssets.coal.environment,
   fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,
-  npc:{name:'Depot Foreman',portrait:employmentAssets.coal.foreman}}
+  npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;

@@ -11,6 +11,7 @@
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
  import UiFramedAction from './UiFramedAction.svelte';
+ import {activityFrameArt} from './ui-assets';
  import ActivityPreparation from './ActivityPreparation.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
@@ -128,7 +129,7 @@
 
 {#snippet statusMessages()}
  {#if error}<p class="error" role="alert">{error}</p>{/if}
- {#if uncertain}<button class={mode==='board'?'notice-action':'activity-action activity-secondary'} disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button>{/if}
+ {#if uncertain}<div class="activity-reading"><button class="activity-action activity-secondary" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button></div>{/if}
 {/snippet}
 
 {#snippet depotPanel()}
@@ -198,14 +199,14 @@
  </aside>
 {/snippet}
 
-<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style={`--job-button-art:url("${employmentAssets.board.button}")`}>
+<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style:--activity-frame-art={activityFrameArt}>
  {#if mode==='depot'}
   <EmploymentLocationScene location="depot" panel={depotPanel}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
    {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
-   {#if !busy&&!uncertain}<button class="notice-action" onclick={()=>void refresh()}>Retry</button>{/if}
+   {#if !busy&&!uncertain}<div class="activity-reading"><button class="activity-action activity-secondary" onclick={()=>void refresh()}>Retry</button></div>{/if}
   {:else}
    {#if accepted}
     {@const offer=accepted.contract}
@@ -213,8 +214,8 @@
      <h2 class="activity-title">{offer.name}</h2>
      {@render terms(offer,true)}
      <div class="contract-controls">
-      <a class="notice-action" href={mapHref+'?view='+encodeURIComponent(offer.workplace)}>Go to {offer.workplaceName}</a>
-      {#if accepted.phase!=='started'}<button class="notice-action notice-secondary" disabled={busy||!!uncertain} onclick={()=>command('cancel',offer.identity.contractId)}>Cancel before starting</button>{/if}
+      <a class="activity-action activity-primary" href={mapHref+'?view='+encodeURIComponent(offer.workplace)}>Go to {offer.workplaceName}</a>
+      {#if accepted.phase!=='started'}<button class="activity-action activity-secondary" disabled={busy||!!uncertain} onclick={()=>command('cancel',offer.identity.contractId)}>Cancel before starting</button>{/if}
      </div>
     </section>
    {/if}
@@ -238,9 +239,8 @@
  .current-contract,.depot-dialogue{box-sizing:border-box;width:100%;min-width:0;background:#e9d8b7;color:#2a1c13;border:2px solid #785637;padding:18px}
  .current-contract{margin:0 0 16px}
  .contract-controls{display:flex;flex-wrap:wrap;gap:10px}
-  .notice-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 24px;color:#fff0ce;background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;border:0;border-radius:4px;font:700 17px/1.25 var(--pall-font-reading,Georgia,serif);text-decoration:none;cursor:pointer;text-align:center}
- .notice-action.notice-secondary{font-size:15px;font-weight:400}
- .notice-action:hover:not(:disabled){filter:brightness(1.18)}
+ .contract-controls :global(.activity-action){width:auto;flex:1 1 180px;margin-top:0}
+ .contract-controls :global(.activity-secondary){align-self:center}
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}

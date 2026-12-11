@@ -73,9 +73,11 @@ export async function runCoalBrowser(characterId,advance){
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
   await selectLocation('Depot');await button('Walk there');
   await depotReady();
-  await until(()=>evalJS("document.querySelector('.employment-location [aria-label=\"Depot Foreman\"]')!==null"),'foreman present');
+  await until(()=>evalJS("(()=>{const portrait=document.querySelector('.employment-location [aria-label=\"Hector D. Smoke\"] img.portrait');return portrait?.naturalWidth>0&&portrait.src.endsWith('/characters/hector/hector-d-smoke.webp')})()"),'existing Hector portrait decoded');
+  assert.equal(await evalJS("document.querySelector('.employment-location .npc .placeholder')===null"),true);
   await until(()=>evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),'current contract in reading column');
   await button('Report for work');
+  await until(()=>evalJS("(()=>{const p=document.querySelector('.activity-primary'),s=document.querySelector('.activity-secondary');return p?.textContent.trim()==='Inspect'&&s?.textContent.trim()==='Cancel before starting'&&p.offsetHeight>s.offsetHeight&&getComputedStyle(p,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(s,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(p,'::before').filter!==getComputedStyle(s,'::before').filter})()"),'inspection primary and secondary frame hierarchy');
   await button('Inspect');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
   await button('Review');
@@ -87,7 +89,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
   assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
-  assert.equal(await evalJS("(()=>{const start=document.querySelector('.activity-primary'),review=document.querySelector('.activity-review'),cancel=document.querySelector('.activity-secondary');return start.offsetHeight>review.offsetHeight&&start.offsetHeight>cancel.offsetHeight&&parseFloat(getComputedStyle(start).fontSize)>parseFloat(getComputedStyle(review).fontSize)&&getComputedStyle(start).borderImageSource.includes('button-hover-trim.png')&&getComputedStyle(review).borderImageSource.includes('button-normal-trim.png')})()"),true);
+  assert.equal(await evalJS("(()=>{const start=document.querySelector('.activity-primary'),review=document.querySelector('.activity-review'),cancel=document.querySelector('.activity-secondary');return start.offsetHeight>review.offsetHeight&&start.offsetHeight>cancel.offsetHeight&&parseFloat(getComputedStyle(start).fontSize)>parseFloat(getComputedStyle(review).fontSize)&&getComputedStyle(start,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(review,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(cancel,'::before').borderImageSource.includes('accept-frame-light.webp')&&getComputedStyle(start,'::before').filter!==getComputedStyle(cancel,'::before').filter})()"),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});

@@ -1,13 +1,12 @@
 # Coal Unloading — missing asset register (development only)
 
-Status: requested scope is complete Coal employment, but the artwork and sound files below are optional during development. The missing scene/audio artwork below is still optional; owner-supplied shared job UI icons and button frames are installed separately. The current repository's Job Board background, parchment and frame are reused through `apps/web/src/lib/city-map-assets.ts`. The existing Depot background is the environment fallback; use the existing Depot ambience owner in `pall-audio.ts` (which handles load/play errors). Missing additional SFX are intentionally null in the config and must remain silent. The new EmploymentArtwork component provides existing-art then labelled CSS/text fallback; the shared EmploymentLocationScene now renders the Depot and its mandatory NPC slot. The dedicated foreman portrait falls back to a labelled neutral silhouette; Hector D. Smoke remains the Dispatch Master.
+Status: requested scope is complete Coal employment, but the artwork and sound files below are optional during development. The missing scene/audio artwork below is still optional; owner-supplied shared job UI icons and button frames are installed separately. The current repository's Job Board background, parchment and frame are reused through `apps/web/src/lib/city-map-assets.ts`. The existing Depot background is the environment fallback; use the existing Depot ambience owner in `pall-audio.ts` (which handles load/play errors). Missing additional SFX are intentionally null in the config and must remain silent. The new EmploymentArtwork component provides existing-art then labelled CSS/text fallback; the shared EmploymentLocationScene now renders the Depot and its mandatory NPC slot. The owner requested Hector D. Smoke as the visible Depot NPC; the scene now reuses his existing Dispatch Master portrait at `characters/hector/hector-d-smoke.webp`. The contract employer role and saved gameplay data remain unchanged. A labelled fallback is used only on asset load failure.
 
 Paths are relative to `platform/apps/web/static/`. Dimensions are proposed export targets based on the Asset Production Bible, not new canon or final scene geometry. Incident cards can use text-only controls; optional artwork should never communicate an otherwise hidden mechanic.
 
 | Missing optional asset | Intended purpose | Proposed specification | Destination |
 | --- | --- | --- | --- |
 | Coal yard environment | Depot work area, empty of interactive UI and NPC | 2560×1440 WebP, opaque, mobile-safe crop | locations/employment/coal/coal-unloading-yard.webp |
-| Depot Foreman cutout | Report, prepare and settlement dialogue | 1024×1536 RGBA PNG; same anchor/pivot across any variants | locations/employment/coal/depot-foreman.png |
 | Torn sack | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/torn-sack.webp |
 | Damaged handcart | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/damaged-handcart.webp |
 | Unstable cargo | Visible incident after trigger | 768×432 WebP, no baked text | locations/employment/coal/unstable-cargo.webp |
@@ -30,8 +29,8 @@ All nine transparent WebP files are stored unchanged in `apps/web/static/ui-kit/
 | Time_Icon.webp | icons/work-time.webp | Work time |
 | StaminaUsage_Icon.webp | icons/stamina-cost.webp | Stamina cost when present |
 | ButtonFrame.webp | buttons/accept-frame-dark.webp | Accept Job, board and direct offers |
-| Accept_Frame.webp | buttons/accept-frame-light.webp | Reserved for future use |
+| Accept_Frame.webp | buttons/accept-frame-light.webp | Shared job activity controls: gold-emphasized primary, muted secondary |
 | Location_Icon.webp | icons/location-pin.webp | Reserved for future use |
 | Pay_Icon.webp | icons/pay-pouch.webp | Reserved for future use |
 
-The dark frame and coin stack match the supplied notice reference. Existing shared scene controls retain their established assets. The source-image reference mockup is not a production asset. Automated checks verify original blob hashes, alpha flags, loaded dimensions and the existing employment lifecycle.
+The dark frame and coin stack match the supplied notice reference. Job activity controls reuse the supplied light frame with CSS-only nine-slice scaling and selective gold emphasis. The original dark Accept Job frame and unrelated scene controls remain unchanged. The source-image reference mockup is not a production asset. Automated checks verify original blob hashes, alpha flags, loaded dimensions and the existing employment lifecycle.
