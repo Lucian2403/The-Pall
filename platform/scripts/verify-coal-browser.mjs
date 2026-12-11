@@ -1,0 +1,89 @@
+/** Real browser against the isolated Fastify/PostgreSQL integration server.
+ * No fetch mock or client-generated reward. Test clock moves only in Node. */
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {resolve,join} from 'node:path';
+import {mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+export async function runCoalBrowser(characterId,advance){
+ const root=resolve(import.meta.dirname,'..');
+ const chrome=[process.env.CHROME_PATH,'google-chrome','chromium','chromium-browser'].filter(Boolean).find(x=>/[\\/]/.test(x)?existsSync(x):spawnSync('which',[x],{stdio:'ignore'}).status===0);
+ if(!chrome)throw Error('Chromium required for Coal browser integration');
+ const profile=mkdtempSync(join(tmpdir(),'pall-coal-browser-'));
+ const server=spawn('npm',['run','dev','-w','@the-pall/web','--','--host','127.0.0.1','--port','5173','--strictPort'],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true});
+ let output='',browser,ws;
+ for(const stream of [server.stdout,server.stderr])stream.on('data',b=>{output=(output+String(b)).slice(-6000);});
+ async function until(fn,label,ms=25000){
+  const deadline=Date.now()+ms;let last;
+  while(Date.now()<deadline){try{const result=await fn();if(result)return result;}catch(e){last=e;}await delay(150);}
+  throw Error('Coal browser timeout: '+label+' '+(last?.message??'')+' '+output);
+ }
+ try{
+  const origin='http://127.0.0.1:5173',rootHref=origin+'/characters/'+characterId+'/overview';
+  await until(async()=>(await fetch(origin)).ok,'Vite',60000);
+  browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--remote-allow-origins=*','--remote-debugging-port=9253','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+  const tab=await until(async()=>{const tabs=await (await fetch('http://127.0.0.1:9253/json')).json();return tabs.find(t=>t.type==='page'&&t.webSocketDebuggerUrl);},'Chromium tab');
+  ws=new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((ok,bad)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',bad,{once:true});});
+  let serial=0;const pending=new Map();
+  ws.addEventListener('message',event=>{
+   const msg=JSON.parse(event.data),call=pending.get(msg.id);
+   if(!call)return;pending.delete(msg.id);clearTimeout(call.timer);
+   if(msg.error)call.reject(Error(JSON.stringify(msg.error)));else call.resolve(msg.result??{});
+  });
+  const cmd=(method,params={})=>new Promise((resolve,reject)=>{
+   const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},15000);
+   pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));
+  });
+  const evalJS=async expression=>{
+   const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+   if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result?.value;
+  };
+  const button=(label)=>until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return false;b.click();return true;})()`),'button '+label);
+  const text=(phrase)=>until(()=>evalJS(`document.body.innerText.includes(${JSON.stringify(phrase)})`),'text '+phrase);
+  const reload=async()=>{await cmd('Page.reload');await text('Depot — Coal Unloading');};
+  await cmd('Page.enable');await cmd('Runtime.enable');
+  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.confirm=()=>true;document.cookie='pall_timed_actions=off; path=/';"});
+  await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
+  await button('Walk there');
+  await text('Coal Unloading');
+  await until(()=>evalJS(`(()=>{const e=document.querySelector('[data-job] .notice-select');if(!e)return false;e.click();return true;})()`),'inspect notice');
+  await button('Accept Job');
+  await text('Accepted — report to the Depot Foreman');
+  await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
+  await button('Walk there');
+  await text('Depot — Coal Unloading');
+  await button('Report for work');
+  await button('Inspect shipment');
+  await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
+  await button('Review preparation');
+  await text('Expected productive work:');
+  const duration=await evalJS("Number(document.body.innerText.match(/Expected productive work: ([\\d.]+)s/)[1])*1000");
+  assert.ok(duration>10000);
+  await button('Start Work');
+  await button('Take a Break');
+  await text('Taking a break');
+  await reload();await button('Resume Work');
+  advance(10000);
+  await reload();await text('unfamiliar marks');
+  await until(()=>evalJS("(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim().startsWith('Examine markings'));if(!b)return false;b.click();return true;})()"),'dark incident choice');
+  await text('Resolving incident');
+  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
+  advance(15000+duration-10000);
+  await reload();await text('Wages:');
+  const result=await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText");
+  assert.match(result,/Wages: \d+ coins/);
+  assert.match(result,/Hauling I acquired/);
+  await reload();await text('Wages:');
+  assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')?.innerText"),result);
+  console.log('PASS real Coal browser: board → travel → Depot → preparation → break → reload → incident → settlement, 390px');
+ }finally{
+  try{ws?.close();}catch{}
+  try{browser?.kill('SIGKILL');}catch{}
+  try{if(server.pid)process.kill(-server.pid,'SIGTERM');}catch{server.kill('SIGTERM');}
+  try{rmSync(profile,{recursive:true,force:true});}catch{}
+ }
+}
