@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {employmentAssets} from './city-map-assets';
   import type {PreviewJob} from './job-board-preview';
   let {job,selected,confirmed,onInspect,onAccept}:{
     job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void
@@ -6,9 +7,9 @@
   let artMissing=$state(false);
 </script>
 
-<article class="notice" class:selected class:art-missing={artMissing} data-job={job.id}>
+<article class="notice" class:selected class:art-missing={artMissing} data-job={job.id} style={`--job-button-art:url("${employmentAssets.board.button}")`}>
   {#if !artMissing}
-    <img class="parchment" src="/locations/job-board/JobItemBackground.webp" alt="" onerror={()=>{artMissing=true;}}/>
+    <img class="parchment" src={employmentAssets.board.notice} alt="" onerror={()=>{artMissing=true;}}/>
   {/if}
   <button type="button" class="notice-select" aria-pressed={selected} onclick={onInspect}>
     <span class="family">{job.family} · {job.skill}</span>
@@ -66,7 +67,7 @@
   .accept{
     grid-area:1/1;align-self:end;justify-self:end;z-index:1;margin:0 clamp(20px,2.15cqw,30px) 24px 0;
     min-height:36px;max-width:60%;padding:6px 16px;border:0;color:#fff0ce;
-    background:#4c3220 url('/locations/job-board/ButtonFrame.webp') center/100% 100% no-repeat;
+    background:#4c3220 var(--job-button-art) center/100% 100% no-repeat;
     font:700 15px/1.2 Georgia,serif;cursor:pointer;border-radius:4px;
   }
   .accept:hover{filter:brightness(1.18)}
