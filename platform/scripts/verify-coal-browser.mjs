@@ -12,12 +12,12 @@ export async function runCoalBrowser(characterId,advance){
  if(!chrome)throw Error('Chromium required for Coal browser integration');
  const profile=mkdtempSync(join(tmpdir(),'pall-coal-browser-'));
  const server=spawn('npm',['run','dev','-w','@the-pall/web','--','--host','127.0.0.1','--port','5173','--strictPort'],{cwd:root,stdio:['ignore','pipe','pipe'],detached:true});
- let output='',browser,ws;
+ let output='',browser,ws,diagnostic=async()=>'';
  for(const stream of [server.stdout,server.stderr])stream.on('data',b=>{output=(output+String(b)).slice(-6000);});
  async function until(fn,label,ms=25000){
   const deadline=Date.now()+ms;let last;
   while(Date.now()<deadline){try{const result=await fn();if(result)return result;}catch(e){last=e;}await delay(150);}
-  throw Error('Coal browser timeout: '+label+' '+(last?.message??'')+' '+output);
+  throw Error('Coal browser timeout: '+label+' '+(last?.message??'')+' '+await diagnostic()+' '+output);
  }
  try{
   const origin='http://127.0.0.1:5173',rootHref=origin+'/characters/'+characterId+'/overview';
@@ -40,6 +40,8 @@ export async function runCoalBrowser(characterId,advance){
    const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
    if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result?.value;
   };
+  diagnostic=async()=>{try{return JSON.stringify(await evalJS('({url:location.href,body:document.body?.innerText.slice(0,2500),buttons:[...document.querySelectorAll("button")].map(b=>[b.textContent.trim().slice(0,100),b.disabled])})'));}catch{return '';}};
+  const selectLocation=(name)=>until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.directory-item')].find(b=>b.querySelector('.location-name')?.textContent.trim()===${JSON.stringify(name)});if(!b)return false;b.click();return true;})()`),'select '+name);
   const button=(label)=>until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return false;b.click();return true;})()`),'button '+label);
   const text=(phrase)=>until(()=>evalJS(`document.body.innerText.includes(${JSON.stringify(phrase)})`),'text '+phrase);
   const reload=async()=>{await cmd('Page.reload');await text('Depot — Coal Unloading');};
@@ -47,13 +49,13 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.confirm=()=>true;document.cookie='pall_timed_actions=off; path=/';"});
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
-  await button('Walk there');
+  await selectLocation('Job Board');await button('Walk there');
   await text('Coal Unloading');
   await until(()=>evalJS(`(()=>{const e=document.querySelector('[data-job] .notice-select');if(!e)return false;e.click();return true;})()`),'inspect notice');
   await button('Accept Job');
   await text('Accepted — report to the Depot Foreman');
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
-  await button('Walk there');
+  await selectLocation('Depot');await button('Walk there');
   await text('Depot — Coal Unloading');
   await button('Report for work');
   await button('Inspect shipment');
