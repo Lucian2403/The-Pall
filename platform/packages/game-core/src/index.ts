@@ -68,3 +68,6 @@ export type {ExactXp,ProgressionState,ProgressionLevels,ProgressionView} from '.
 // Shared novice employment rules; live service must commit through the existing engine.
 export {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentActionCost,employmentLearningPercent,employmentWorkloadXp,employmentActionXp,evaluateCoalSettlement} from './jobs/employment-rules.js';
 export type {EmploymentApproach,Performance,IncidentSelection,IncidentHistory,WeightedIncident,IncidentDistribution} from './jobs/employment-rules.js';
+
+export {COAL_SITE,coalGenerationContext,initialEmploymentOffers,issueCoalBoard,issueCoalDirect,acceptCoalOffer,reportCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,replaceSettledCoalOffer} from './jobs/employment-offers.js';
+export type {EmploymentLocation,AcceptedEmployment,EmploymentOffers} from './jobs/employment-offers.js';
