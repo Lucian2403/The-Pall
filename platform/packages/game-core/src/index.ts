@@ -44,7 +44,7 @@ export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.j
 export {startWorkState,validateWorkState,nextWorkBoundary,advanceWork,transitionWork,projectWork} from './character/work-timeline.js';
 export type {ResolutionContext,ProductiveWorkPhase,WorkState,WorkAction,WorkResult} from './character/work-timeline.js';
 
-// Approved identity data only; P3 remains the future authoritative progression owner.
+// Shared canonical progression identities and authoritative XP model.
 export {PROGRESSION_IDENTITIES} from './character/progression-identities.js';
 export type {MajorSkill, Specialization, ProfessionIdentity} from './character/progression-identities.js';
 // J3.1 pure authored content only; no employment route or progression owner.
@@ -60,3 +60,7 @@ export {BOARD_POSITIONS, emptyBoard, generateBoard, replaceBoardOffer, generateD
 export type {BoardPosition, BoardMode, GenerationSource, GeneratedOffer, BoardSlot, BoardState, IssueOffer} from './jobs/generator.js';
 export {enumerateReferenceCandidates, referenceOfferIssuer} from './jobs/reference-generator.js';
 export type {ReferenceCircumstance} from './jobs/reference-generator.js';
+
+export {MAJOR_XP_THRESHOLDS, MAX_MAJOR_XP} from './character/progression-thresholds.js';
+export {MAJOR_SKILLS,SPECIALIZATIONS,RANK_MAJOR_THRESHOLDS,ORIGIN_SPECIALIZATION,exactXp,rawMajorLevel,accumulateXp,validateLegacyGrants,progressionFromLegacy,validateProgression,progressionView,applyTutorialGrantChange} from './character/progression.js';
+export type {ExactXp,ProgressionState,ProgressionLevels,ProgressionView} from './character/progression.js';
