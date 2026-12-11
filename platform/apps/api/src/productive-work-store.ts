@@ -60,7 +60,8 @@ function decode(row:Row):PersistedWork{
   const state:WorkState={phase:row.phase,progressMs:integer(row.progress_ms),cursorMs:integer(row.cursor_ms),
     checkpointResolved:row.checkpoint_resolved,
     resolution:row.resolution_end_ms===null?null:{endsAtMs:integer(row.resolution_end_ms),context:row.resolution_context!,...(row.resolution_after?{after:row.resolution_after}:{})},
-    terminalAtMs:(row.completed_at??row.work_abandoned_at)?.getTime()??null};
+    terminalAtMs:(row.completed_at??row.work_abandoned_at)?.getTime()??null,
+    ...(row.phase==='awaiting_decision'&&row.resolution_after==='correction'?{correctionPending:true as const}:{})};
   const startedAtMs=row.started_at.getTime();
   validateChronology(plan,state,startedAtMs);
   if((plan.checkpointMs===null)!==(row.checkpoint_id===null)||
@@ -143,9 +144,9 @@ export async function savePersistedWork(db:pg.PoolClient,id:string,current:Persi
     [id,current.runId,next.phase,next.progressMs,next.cursorMs,next.checkpointResolved,
       next.resolution?.endsAtMs??null,next.resolution?.context??null,boundary?1:0,current.revision,old.cursorMs]);
   if(changed.rowCount!==1)throw Error('work_revision_conflict');
-  if(old.resolution?.after||next.resolution?.after){
+  if(old.resolution?.after||next.resolution?.after||old.correctionPending||next.correctionPending){
     await db.query('UPDATE player_character_work_detail SET resolution_after=$3 WHERE character_id=$1 AND run_id=$2',
-      [id,current.runId,next.resolution?.after??null]);
+      [id,current.runId,next.correctionPending?'correction':next.resolution?.after??null]);
   }
   const slot=await db.query(`UPDATE player_character_activity SET ends_at=$3,completed_at=$4,work_abandoned_at=$5
     WHERE character_id=$1 AND run_id=$2 AND accounting_policy='productive_work'
