@@ -27,16 +27,19 @@ export function coalGenerationContext(circumstances:readonly ReferenceCircumstan
  if(circumstances.some(c=>c.family!=='coal-unloading'))throw Error('employment_family_gated');
  return {candidates:enumerateReferenceCandidates(circumstances),progression,availableSites:availableSites.filter(s=>s.employer===COAL_SITE.employer&&s.workplace===COAL_SITE.workplace)};
 }
+function coalOnly(context:GenerationContext<CandidateInput>){
+ if(context.candidates.some(c=>c.family!=='coal-unloading'||c.terms.family!=='coal-unloading'))throw Error('employment_family_gated');
+}
 function at(location:EmploymentLocation,id:string){
  if(location.travelling||location.id!==id)throw Error('employment_wrong_location');
 }
 export function issueCoalBoard(state:EmploymentOffers,location:EmploymentLocation,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
- at(location,'job-board');
+ coalOnly(context);at(location,'job-board');
  const board=generateBoard(state.board,context,draw,referenceOfferIssuer(state.board.characterId,allocate));
  return board===state.board?state:Object.freeze({...state,board});
 }
 export function issueCoalDirect(state:EmploymentOffers,location:EmploymentLocation,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
- at(location,COAL_SITE.workplace);
+ coalOnly(context);at(location,COAL_SITE.workplace);
  const direct=generateDirectOffer(state.board.characterId,COAL_SITE,state.direct,context,draw,referenceOfferIssuer(state.board.characterId,allocate));
  return direct===state.direct?state:Object.freeze({...state,direct});
 }
@@ -88,7 +91,7 @@ export function cancelCoalOffer(state:EmploymentOffers,id:string):EmploymentOffe
 /** Call exactly once in the transaction that verifies terminal engine state
  * and pays wages/XP. Replacement only targets the consumed source. */
 export function replaceSettledCoalOffer(state:EmploymentOffers,id:string,runId:string,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
- const accepted=requireAccepted(state,id,'started');
+ coalOnly(context);const accepted=requireAccepted(state,id,'started');
  if(accepted.runId!==runId)throw Error('employment_stale_run');
  const source=accepted.contract.identity.source,issue=referenceOfferIssuer(state.board.characterId,allocate);
  if(source.channel==='board'){
