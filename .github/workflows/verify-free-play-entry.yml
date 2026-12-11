@@ -73,6 +73,13 @@ on:
       - 'platform/scripts/verify-stage6-postgres.integration.test.ts'
       - 'platform/scripts/free-play-migrate.mjs'
       - 'platform/db/migrations/0024_free_play_entry.sql'
+      - 'platform/packages/game-core/src/character/progression*.ts'
+      - 'platform/packages/game-core/test/progression.test.mjs'
+      - 'platform/apps/api/src/character-progression-*.ts'
+      - 'platform/apps/web/src/lib/CharacterSkills.svelte'
+      - 'platform/db/migrations/0033_authoritative_progression.sql'
+      - 'platform/scripts/progression-migrate.ts'
+      - 'platform/scripts/verify-progression-migration.integration.test.ts'
       - 'platform/package.json'
       - '.github/workflows/verify-free-play-entry.yml'
   workflow_dispatch:
@@ -144,6 +151,13 @@ jobs:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           J15_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: node --import tsx --test scripts/verify-j1-5-migration-rehearsal.integration.test.ts
+      - name: P3 committed progression cutover, real routes and physical backup restore
+        env:
+          STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          BETTER_AUTH_SECRET: free-play-entry-ci-not-for-production-96a3a108271e8534ae0a
+          J15_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node --import tsx --test scripts/verify-progression-migration.integration.test.ts
       - name: Real PostgreSQL owner, stage, rewind, character and local workload lifecycle
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
