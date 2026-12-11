@@ -98,12 +98,12 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   if(c.kind==='accept'){
    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
    const offers=acceptCoalOffer(state.offers,location,c.contractId);
-   state={...state,offers};
+   state={...state,offers,settlementDismissed:true,lastPlayerLine:null};
    if(offers.accepted!.contract.identity.source.channel==='direct')state=say(state,'Request work',true);
    await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:'Coal Unloading accepted',message:'Report to the Depot Foreman.'},now);
    await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
     stage:8,title:'Coal Unloading — Accepted',paragraphs:['I accepted a coal unloading job. I need to report to the Depot Foreman.']});
-  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId)},'Cancel before starting');
+  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true},'Cancel before starting');
   else if(c.kind==='report')state=say({...state,offers:reportCoalOffer(state.offers,location,c.contractId)},'Report for work',accepted!.contract.identity.source.channel==='direct');
   else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId)},'Inspect');
   else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
@@ -186,6 +186,6 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
   direct:state.offers.direct?publicOffer(state.offers.direct):null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
-  quote,incident,lastResult:state.lastResult,playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
+  quote,incident,lastResult:state.lastResult,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
   coins,progression,...await activityStatus(db,id,activity)};
 }

@@ -185,7 +185,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await req(id,'/activity');
   s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.activity.work.state.phase,'completed');
-  assert.equal(s.lastResult.runId,runId);
+  assert.equal(s.lastResult.runId,runId);assert.equal(s.showSettlement,true);
   assert.equal(s.coins,initial+s.lastResult.coins);
   assert.notEqual(s.board[0].offer.identity.contractId,offer.identity.contractId);
   const xp=employmentWorkloadXp(offer,plan.durationMs,plan.durationMs,0);
@@ -202,6 +202,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // one source replacement, and repeat settlement exactly once.
   drawMode='none';const direct=s.direct;
   s=await prepare(id,s,direct.identity.contractId);
+  assert.equal(s.showSettlement,false);assert.equal(s.lastResult.runId,runId);
   const q=s.quote;
   s=(await act(id,s,'start',{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true})).s;
   advance(q.durationMs);s=await req(id,'/employment');
@@ -210,6 +211,9 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(s.direct.identity.contractId,direct.identity.contractId);
   const result=s.lastResult;
   assert.deepEqual((await req(id,'/employment')).lastResult,result);
+  assert.equal(s.showSettlement,true);
+  await travel(id,'job-board');await travel(id,'depot');
+  const returned=await req(id,'/employment');assert.equal(returned.showSettlement,false);assert.deepEqual(returned.lastResult,result);
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){
    const browserId=await seed();

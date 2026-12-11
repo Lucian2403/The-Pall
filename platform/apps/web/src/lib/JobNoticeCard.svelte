@@ -1,8 +1,8 @@
 <script lang="ts">
   import {employmentAssets} from './city-map-assets';
   import type {PreviewJob} from './job-board-preview';
-  let {job,selected,confirmed,onInspect,onAccept,live=false,canAccept=true}:{
-    job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void;live?:boolean;canAccept?:boolean
+  let {job,selected,confirmed,onInspect,onAccept,live=false,canAccept=true,details=[],distanceLabel}:{
+    job:PreviewJob;selected:boolean;confirmed:boolean;onInspect:()=>void;onAccept:()=>void;live?:boolean;canAccept?:boolean;details?:readonly {label:string;value:string}[];distanceLabel?:string
   }=$props();
   let artMissing=$state(false);
 </script>
@@ -18,10 +18,17 @@
     <span class="description">{job.description}</span>
     <span class="terms">
       <span><small>PAY</small><strong>{job.pay} coins</strong></span>
-      <span><small>DISTANCE</small><strong>{job.distance} min walk</strong></span>
+      <span><small>DISTANCE</small><strong>{distanceLabel??job.distance+' min walk'}</strong></span>
       <span><small>WORK</small><strong>{job.minutes} min</strong></span>
       <span><small>RISK</small><strong class:moderate={job.risk==='Moderate'}>{job.risk}</strong></span>
     </span>
+    {#if details.length}
+      <span class="notice-details">
+        {#each details as detail (detail.label)}
+          <span class="notice-detail"><small>{detail.label}</small><strong>{detail.value}</strong></span>
+        {/each}
+      </span>
+    {/if}
     <span class="inspect">{selected?'Selected':'Inspect notice'}</span>
   </button>
   {#if selected&&canAccept}
@@ -62,6 +69,10 @@
   .terms>span{display:grid;gap:2px;min-width:0}
   small{font:700 11px/1.3 var(--pall-font-reading,Georgia,serif);letter-spacing:.06em;color:#583a21}
   .terms strong{font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+  .notice-details{display:grid;gap:6px;width:100%;border-top:1px solid #8b613c85;padding-top:9px}
+  .notice-detail{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:baseline;gap:8px}
+  .notice-detail strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere;font-weight:600}
+  .notice-detail small{overflow-wrap:anywhere}
   .moderate{color:#793a1b}
   .inspect{display:flex;align-items:center;min-height:39px;margin-top:2px;padding:7px 0;border-top:1px solid #8b613c85;font-size:14px;font-weight:700;color:#51341c}
   .accept{

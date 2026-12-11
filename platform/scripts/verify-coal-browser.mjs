@@ -52,11 +52,17 @@ export async function runCoalBrowser(characterId,advance){
   await selectLocation('Job Board');await button('Walk there');
   await text('Coal Unloading');
   await until(()=>evalJS(`(()=>{const e=document.querySelector('[data-job] .notice-select');if(!e)return false;e.click();return true;})()`),'inspect notice');
+  assert.equal(await evalJS("document.querySelector('[data-job]').innerText.includes('Primary objective')"),true);
+  assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
   await button('Accept Job');
-  await text('Accepted — report to the Depot Foreman');
+  await text('Current task · Coal Unloading');
+  assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('Accepted — report to the Depot Foreman')"),false);
+  assert.equal(await evalJS("[...document.querySelectorAll('.employment header a')].some(a=>a.textContent.trim()==='City Map')"),false);
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
   await selectLocation('Depot');await button('Walk there');
   await text('Depot — Coal Unloading');
+  await until(()=>evalJS("document.querySelector('.employment-location [aria-label=\"Depot Foreman\"]')!==null"),'foreman present');
+  assert.equal(await evalJS("document.querySelector('.employment-location[data-activity-mode=\"scene\"] .activity-panel [aria-label=\"Current employment\"]')!==null"),true);
   await button('Report for work');
   await button('Inspect shipment');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
@@ -83,6 +89,12 @@ export async function runCoalBrowser(characterId,advance){
   assert.match(result,/Hauling I acquired/);
   await reload();
   assert.equal(await settlement(),result);
+  await button('Accept Job');
+  await text('Current task · Coal Unloading');
+  assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
+  await reload();await until(()=>evalJS("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Report for work')"),'second contract after reload');
+  assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
+  assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('I’ve finished the job')"),false);
   console.log('PASS real Coal browser: board → travel → Depot → preparation → break → reload → incident → settlement, 390px');
  }finally{
   try{ws?.close();}catch{}

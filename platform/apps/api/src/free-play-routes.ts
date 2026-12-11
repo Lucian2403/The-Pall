@@ -17,7 +17,7 @@ import {createHash} from 'node:crypto';
 import {developerToolsEnabled,instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {executeWorkCommand,quoteWorkFixtures,type WorkCommand} from './productive-work-accounting.js';
-import {employmentReady} from './employment-store.js';
+import {employmentReady,dismissEmploymentSettlement} from './employment-store.js';
 import {progressionActive} from './character-progression-store.js';
 import {employmentSnapshot,parseEmploymentCommand,type EmploymentCommand} from './employment-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
@@ -114,6 +114,9 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    const catalogue=options.cityCatalogue??CITY_OVERVIEW;
    const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p)}:catalogue;
    const snapshot=await citySnapshot(db,req.params.id,liveCatalogue,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
+   if(employmentEnabled&&command&&command.destinationId!=='depot'&&
+      (snapshot.currentLocationId!=='depot'||snapshot.journey?.destinationId===command.destinationId))
+    await dismissEmploymentSettlement(db,req.params.id);
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
    return {...snapshot,...status,...(employmentEnabled?{employmentEnabled:true}:{})};

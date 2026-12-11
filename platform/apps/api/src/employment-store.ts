@@ -17,7 +17,7 @@ export type ActiveEmployment={
 };
 export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string};
 export type EmploymentState={
- offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;
+ offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;settlementDismissed?:boolean;
  dialogue:Record<string,string>;lastPlayerLine:string|null;
 };
 export type SavedEmployment={revision:string;state:EmploymentState};
@@ -65,6 +65,12 @@ export async function saveEmployment(db:pg.PoolClient,id:string,saved:SavedEmplo
  const r=await db.query<{revision:string}>('UPDATE player_character_employment SET state=$2::jsonb,revision=revision+1 WHERE character_id=$1 AND revision=$3 RETURNING revision::text',[id,JSON.stringify(state),saved.revision]);
  if(r.rowCount!==1)throw Error('employment_revision_conflict');
  return {revision:r.rows[0].revision,state};
+}
+/** Dismiss presentation only; never remove a settled receipt, journal or reward. */
+export async function dismissEmploymentSettlement(db:pg.PoolClient,id:string){
+ const saved=await loadEmployment(db,id);
+ if(saved?.state.lastResult&&!saved.state.settlementDismissed)
+  await saveEmployment(db,id,saved,{...saved.state,settlementDismissed:true});
 }
 export function employmentDialogue(state:EmploymentState,type:keyof typeof PLAYER_DIALOGUE,direct=false):EmploymentState{
  const lines:readonly string[]=PLAYER_DIALOGUE[type];
@@ -120,7 +126,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
  const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue};
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
- await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult});
+ await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false});
  await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading',taskInstanceId:'employment:settlement:'+run.runId,
    stage:8,title:'Coal Unloading',paragraphs:[`I ${result.performance==='abandoned'?'left':'finished'} the coal unloading job at the Depot. My work was recorded as ${result.performance}. I received ${result.coins} coins.`],outcome:result.performance});
  await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));

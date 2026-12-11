@@ -19,7 +19,8 @@ export const employmentAssets={
  board:{
   background:'/locations/job-board/JobBoardBackground.webp',
   notice:'/locations/job-board/JobItemBackground.webp',
-  button:'/locations/job-board/ButtonFrame.webp'
+  button:'/locations/job-board/ButtonFrame.webp',
+  contractEmblem:'/locations/city/poi/depot.webp'
  },
  coal:{
   environment:'/locations/employment/coal/coal-unloading-yard.webp',
@@ -36,3 +37,12 @@ export const employmentAssets={
   optionalSfx:{workLoop:null,incident:null,settlement:null}
  }
 } as const;
+
+/** Each enabled employment destination has one visible, location-owned NPC.
+ * Dedicated portrait paths are optional; never borrow another named NPC. */
+export const employmentLocations={
+ depot:{name:'Depot',environment:employmentAssets.coal.environment,
+  fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,
+  npc:{name:'Depot Foreman',portrait:employmentAssets.coal.foreman}}
+} as const;
+export type EmploymentLocationId=keyof typeof employmentLocations;
