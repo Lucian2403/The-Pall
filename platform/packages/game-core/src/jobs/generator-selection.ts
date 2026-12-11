@@ -4,14 +4,10 @@
 import {PROGRESSION_IDENTITIES, type MajorSkill, type Specialization, type ProfessionIdentity} from '../character/progression-identities.js';
 import {exactKeys, record, nonblank} from './definitions.js';
 
-const MAJORS = Object.keys(PROGRESSION_IDENTITIES) as MajorSkill[];
-const SPECIALIZATIONS = MAJORS.flatMap<Specialization>(major => [...PROGRESSION_IDENTITIES[major]]);
+import {MAJOR_SKILLS as MAJORS, SPECIALIZATIONS, type ProgressionLevels} from '../character/progression.js';
 export const PROFESSION_CATEGORIES = Object.freeze(['established', 'developing', 'exploratory'] as const);
 export type ProfessionCategory = typeof PROFESSION_CATEGORIES[number];
-export type GenerationProgression = Readonly<{
-  rawMajor: Readonly<Record<MajorSkill, number>>;
-  rank: Readonly<Record<Specialization, number>>;
-}>;
+export type GenerationProgression = ProgressionLevels;
 export type EmployerSite = Readonly<{employer: string; workplace: string}>;
 export type SelectionCandidate<T> = ProfessionIdentity & Readonly<{
   candidateId: string;
