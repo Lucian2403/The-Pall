@@ -228,8 +228,8 @@ test('GEN-07.03 pure source replacement changes exactly one slot and never reiss
 
 test('GEN-06.01/.02/.03 direct offer retains source, bypasses board preferences and uses difficulty',()=>{
   const p=progression({Industry:42,Arms:100});
-  const near={...c,candidateId:'near',minimumMajor:35,recommendedMajor:40};
-  const far={...c,candidateId:'far',minimumMajor:0,recommendedMajor:5};
+  const near={...c,candidateId:'near',minimumMajor:35,recommendedMajor:40,terms:{fixture:'near'}};
+  const far={...c,candidateId:'far',minimumMajor:0,recommendedMajor:5,terms:{fixture:'far'}};
   const wrong={...near,candidateId:'wrong',employer:'other'};
   const unavailable={...near,candidateId:'wrong-site',workplace:'other'};
   const pool=[a,near,far,wrong,unavailable];
@@ -369,4 +369,48 @@ test('GEN-03 exhaustive small-pool oracle: fill capacity, best distribution and 
       assert.deepEqual(score(occupied(result),p.rawMajor),expected,'mask '+mask+' raw '+JSON.stringify(p.rawMajor));
     }
   }
+});
+
+test('GEN-06.03 direct equal-distance candidates use sorted draw, no board history or category input',()=>{
+  const p=progression({Industry:42,Arms:100});
+  const left={...c,candidateId:'alpha',minimumMajor:35,recommendedMajor:40};
+  const right={...c,candidateId:'omega',minimumMajor:39,recommendedMajor:44};
+  let draws=0;
+  const draw=n=>{draws++;assert.equal(n,2);return n-1;};
+  assert.equal(selectDirectCandidate(context([right,left],p),site,draw),right);
+  assert.equal(selectDirectCandidate(context([left,right],p),site,draw),right);
+  assert.equal(draws,2);
+  assert.throws(()=>selectDirectCandidate(context([left,right],p),site,()=>2),expectedError('invalid_generation_random_index'));
+  const firstOwner=generateDirectOffer('first',site,null,context([left],p),noDraw,issueFixture('first'));
+  const secondOwner=generateDirectOffer('second',site,null,context([left],p),noDraw,issueFixture('second'));
+  assert.equal(firstOwner.identity.characterId,'first');
+  assert.equal(secondOwner.identity.characterId,'second');
+  assert.throws(()=>generateDirectOffer('first',site,secondOwner,context([left],p),noDraw,issueFixture('first')),
+    expectedError('invalid_generated_offer'));
+});
+
+test('GEN-04 initial mode never promotes generic fixture families or wrong canonical profession',()=>{
+  const board=emptyBoard('character','initial');
+  const generic=generateBoard(board,context([a,b,c,d,e,f,g,h,i]),noDraw,issueFixture());
+  assert.equal(generic,board);
+  const forged={...a,family:'coal-unloading',employer:'depot-foreman',workplace:'depot'};
+  assert.throws(()=>generateBoard(board,context([forged],progression(),referenceSites),noDraw,issueFixture()),
+    expectedError('invalid_initial_family'));
+  const valid=generateBoard(board,referenceContext(),noDraw,referenceIssuer());
+  const bad=structuredClone(valid);
+  bad.slots[0].offer.major='Arms';bad.slots[0].offer.specialization='Melee';
+  assert.throws(()=>generateBoard(bad,referenceContext(),noDraw,referenceIssuer()),expectedError('invalid_initial_family'));
+  const badPlaceholder=structuredClone(valid);badPlaceholder.slots[3].offer=badPlaceholder.slots[0].offer;
+  assert.throws(()=>generateBoard(badPlaceholder,referenceContext(),noDraw,referenceIssuer()),expectedError('invalid_board_slot'));
+});
+
+test('GEN-03.04 rejected issuance leaves input unchanged; no history advance on empty pool',()=>{
+  const board=emptyBoard('character','general');
+  const before=structuredClone(board);
+  assert.throws(()=>generateBoard(board,context([a]),noDraw,()=>{throw Error('issuer failed');}),/issuer failed/);
+  assert.deepEqual(board,before);
+  assert.equal(generateBoard(board,context([]),noDraw,issueFixture()),board);
+  const filled=generateBoard(board,context([a]),noDraw,issueFixture());
+  assert.equal(filled.history.ordinal,2);
+  assert.deepEqual(board,before);
 });
