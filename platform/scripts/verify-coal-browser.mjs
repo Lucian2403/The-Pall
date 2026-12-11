@@ -89,9 +89,15 @@ export async function runCoalBrowser(characterId,advance){
   await equalActions(['Report for work','Cancel before starting'],'report action geometry and frames');
   await button('Report for work');
   await equalActions(['Inspect','Cancel before starting'],'inspection action geometry and frames');
+  const readableTerms=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),rows=[...scope.querySelectorAll('.activity-fact')],difficulty=rows.find(r=>r.querySelector('dt')?.textContent==='Difficulty'),objective=rows.find(r=>r.querySelector('dt')?.textContent==='Primary objective'),wage=rows.find(r=>r.querySelector('dt')?.textContent==='Agreed wage');if(!difficulty||!objective||!wage)return false;const label=getComputedStyle(difficulty.querySelector('dt')),value=getComputedStyle(difficulty.querySelector('dd')),important=getComputedStyle(objective.querySelector('dd'));return parseFloat(label.fontSize)>=18&&parseFloat(value.fontSize)>=18&&Number(label.fontWeight)>=600&&Number(important.fontWeight)>Number(value.fontWeight)&&parseFloat(important.fontSize)>=19&&parseFloat(getComputedStyle(wage).borderBottomWidth)===0})()");
+  assert.equal(await readableTerms(),true);
+  const readableDialogue=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),player=scope.querySelector('.player-speech'),npc=scope.querySelector('.npc-speech'),facts=scope.querySelector('.activity-facts');if(!player||!npc||!facts)return false;const p=getComputedStyle(player),n=getComputedStyle(npc),label=getComputedStyle(player.querySelector('span'));return parseFloat(p.fontSize)>=18&&parseFloat(n.fontSize)>=18&&Number(p.fontWeight)>=600&&Number(n.fontWeight)>=600&&parseFloat(label.fontSize)>=16&&n.fontStyle==='normal'&&parseFloat(n.borderLeftWidth)>=2&&player.getBoundingClientRect().top>facts.getBoundingClientRect().bottom&&npc.getBoundingClientRect().top>player.getBoundingClientRect().bottom})()");
+  assert.equal(await readableDialogue(),true);
+
   await button('Inspect');
   await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
   await equalActions(['Review','Cancel before starting'],'preparation action geometry and frames');
+  assert.equal(await readableTerms(),true);
   await button('Review');
   await until(()=>evalJS("!!document.querySelector('.activity-preview')&&!!document.querySelector('.activity-primary')"),'reviewed preparation');
   const duration=await evalJS("fetch('/api'+location.pathname.replace('/overview','/free-play/employment')).then(r=>r.json()).then(s=>s.quote.durationMs)");
@@ -104,6 +110,7 @@ export async function runCoalBrowser(characterId,advance){
   await equalActions(['Review','Start Work','Cancel before starting'],'reviewed preparation action geometry and frames');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await equalActions(['Review','Start Work','Cancel before starting'],'mobile preparation action geometry and frames');
+  assert.equal(await readableTerms(),true);
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.ok(duration>10000);
@@ -130,6 +137,7 @@ export async function runCoalBrowser(characterId,advance){
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);
+  assert.equal(await evalJS("(()=>{const n=document.querySelector('[aria-label=\"Employment settlement\"] .npc-speech');return parseFloat(getComputedStyle(n).fontSize)>=18&&getComputedStyle(n).fontStyle==='normal'})()"),true);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Direct employment\"]')===null"),true);
   await reload();
   assert.equal(await settlement(),result);

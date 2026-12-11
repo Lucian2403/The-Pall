@@ -94,6 +94,13 @@
   .notice-detail .detail-value{font-size:15px;line-height:1.35;overflow-wrap:anywhere;font-weight:400;color:#2a190d}
   .notice-detail.emphasized .detail-value{font-weight:700}
   .notice-detail small{overflow-wrap:anywhere}
+  .notice.live .description{font-size:17px;line-height:1.45;color:#28170d}
+  .notice.live .notice-details{gap:0}
+  .notice.live .notice-detail{padding:6px 0;border-bottom:1px solid #94704444;align-items:start;gap:10px}
+  .notice.live .notice-detail:last-child{border-bottom:0}
+  .notice.live .notice-detail small{font-size:15px;font-weight:600;line-height:1.36;letter-spacing:0;color:#4d311c}
+  .notice.live .notice-detail .detail-value{font-size:17px;line-height:1.36;color:#28170d;font-weight:500}
+  .notice.live .notice-detail.emphasized .detail-value{font-size:18px;font-weight:700}
   .moderate{color:#793a1b}
   .inspect{display:flex;align-items:center;min-height:39px;margin-top:2px;padding:7px 0;border-top:1px solid #8b613c85;font-size:14px;font-weight:700;color:#51341c}
   .notice-content{cursor:default}
