@@ -45,7 +45,9 @@ const schemaMissing=(error:unknown)=>['42P01','42703'].includes(
  (error as {code?:string})?.code??'');
 
 export function registerFreePlayRoutes(app:FastifyInstance,options:{
- pool?:pg.Pool;resolveSession?:Resolver;cityCatalogue?:CityCatalogue
+ pool?:pg.Pool;resolveSession?:Resolver;cityCatalogue?:CityCatalogue;
+ /** In-process isolated test dependencies; production registration supplies none. */
+ testClock?:()=>Date;testEmploymentEntropy?:(upper:bigint)=>bigint
 }={}){
  const pool=getGameplayPool(app,options.pool);
  const resolveSession=options.resolveSession??(async (headers:IncomingHttpHeaders)=>
@@ -104,7 +106,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(found.rows[0].free_play_intro_seen_at===null){
     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'free_play_announcement_required'});
    }
-   const activity=await settleActivity(db,req.params.id);
+   const activity=await settleActivity(db,req.params.id,options.testClock?.());
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
@@ -144,7 +146,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
     const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
     if(!found.rowCount)return reply.code(404).send({error:'not_found'});
     if(!unlocked(found.rows[0])||found.rows[0].free_play_intro_seen_at===null)return reply.code(409).send({error:'free_play_not_unlocked'});
-    const result=await employmentSnapshot(db,req.params.id,command);
+    const result=await employmentSnapshot(db,req.params.id,command,options.testClock?.(),options.testEmploymentEntropy);
     await db.query('COMMIT');open=false;return result;
    }catch(error){
     const message=(error as Error).message;
@@ -176,7 +178,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
    // Mark existing notifications first, so an activity finishing in this transaction remains unread.
    if(method==='POST')await readNotifications(db,req.params.id);
-   const result=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id));
+   const result=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id,options.testClock?.()));
    await db.query('COMMIT');open=false;
    return result;
   }catch(error){
