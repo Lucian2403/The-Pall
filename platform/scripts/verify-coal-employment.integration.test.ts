@@ -39,7 +39,7 @@ async function seed(){
  const id=randomUUID();
  await tx(async db=>{
   await db.query(`INSERT INTO player_characters(id,account_id,name,name_key,sex,origin,major_skill_bonuses,starter_item_requirements,starting_location,tutorial_stage,tutorial_status,free_play_intro_seen_at)
-    VALUES($1,$2,'Coal QA',$1,'Male','Millhand','{"Craftsmanship":3}','[]','Home',8,'COMPLETED',$3)`,[id,owner,new Date(now)]);
+    VALUES($1,$2,'Coal QA',$4,'Male','Millhand','{"Craftsmanship":3}','[]','Home',8,'COMPLETED',$3)`,[id,owner,new Date(now),id]);
   await db.query('INSERT INTO player_character_tutorial_home(character_id,revision,state) VALUES($1,0,$2::jsonb)',[id,JSON.stringify({phase:'COMPLETE',homeId:'starter-rented-room',origin:'Millhand',revision:0,condition:{stamina:100,composure:100,fatigue:0,stress:0}})]);
   await db.query('SELECT pall_initialize_character_condition($1,$2)',[id,new Date(now)]);
   await insertProgression(db,id,'Millhand',{Craftsmanship:3});
