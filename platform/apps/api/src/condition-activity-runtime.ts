@@ -3,12 +3,13 @@
  * publishing a snapshot or committing the command receipt. */
 import type pg from 'pg';
 import {activityRunning,requiresActivityConfirmation,requiresActivityNotification,
-  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type RestActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
+  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,validateWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type RestActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
 import {requireWorkAccounting,requireContinuousEffect,registerWorkEffect,validateCheckpointEffect} from './productive-work-receipts.js';
 import {ConditionSession} from './character-condition-service.js';
+import {reconcileEmploymentBoundary} from './employment-store.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
 type RestPolicy='legacy'|'gradual_rest';
@@ -94,7 +95,7 @@ export class ConditionActivityRuntime {
       state.phase==='resolving_incident'?state.resolution!.endsAtMs:null;
     const changed=saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved||
       JSON.stringify(saved.state.resolution)!==JSON.stringify(state.resolution);
-    return {id:saved.runId,key:'work.fixture',label:'Synthetic work',accountingPolicy:'productive_work',
+    return {id:saved.runId,key:saved.employment?'work.coal-unloading':'work.fixture',label:saved.employment?'Coal Unloading':'Synthetic work',accountingPolicy:'productive_work',
       blockedActions:PHYSICAL_ACTIONS,startedAt:iso(saved.startedAtMs),endsAt:forecast===null?null:iso(forecast),
       completedAt:state.phase==='completed'?iso(state.terminalAtMs!):null,
       abandonedAt:state.phase==='abandoned'?iso(state.terminalAtMs!):null,
@@ -228,29 +229,36 @@ export class ConditionActivityRuntime {
     return updated;
   }
   private async notifyWorkCompletion(saved:PersistedWork,next:WorkState){
+    if(saved.employment){
+      if(!await reconcileEmploymentBoundary(this.db,this.id,saved,next))throw Error('employment_active_run_missing');
+      return;
+    }
     if(next.phase==='completed'&&requiresActivityNotification(saved.plan.durationMs/1000)){
       await addNotification(this.db,this.id,{id:'activity.completed:'+saved.runId,kind:'activity.completed',
         title:'Synthetic work complete',message:'The developer workload has finished.'},at(next.terminalAtMs!));
     }
   }
+  get employmentCondition(){return this.condition.condition;}
+  get employmentNowMs(){return this.condition.nowMs;}
   quoteProductiveWork(base:WorkPlan){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))return null;
     return commitWorkPlan(base,this.condition.condition);
   }
-  async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean){
+  async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean,employment=false){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw Error('activity_in_progress');
-    const plan=commitWorkPlan(base,this.condition.condition);
+    const plan=employment?base:commitWorkPlan(base,this.condition.condition);
+    validateWorkPlan(plan);
     if(!Number.isSafeInteger(offeredDurationMs)||offeredDurationMs<plan.durationMs||
       (requiresActivityConfirmation(plan.durationMs/1000)&&!confirmed))throw Error('work_confirmation_required');
     await registerWorkEffect(this.db,this.id,runId,runId,'continuous');
     this.condition.markWorkTransition();
     this.flushed=true;
     const condition=await this.condition.flush();
-    if(this.savedWork)await this.saveProductiveState();
-    const work=await insertPersistedWork(this.db,this.id,runId,plan,checkpointId,this.condition.nowMs);
+    if(this.savedWork&&!workTerminal(this.savedWork.state))await this.saveProductiveState();
+    const work=await insertPersistedWork(this.db,this.id,runId,plan,checkpointId,this.condition.nowMs,employment);
     return {work,condition};
   }
   async resolveProductiveWork(runId:string,revision:string,checkpointId:string,action:Extract<WorkAction,{kind:'resolve'}>){
@@ -258,9 +266,19 @@ export class ConditionActivityRuntime {
     if(this.flushed)throw Error('activity_runtime_flushed');
     const saved=this.savedWork,state=this.workState;
     if(!saved||!state||saved.runId!==runId||saved.revision!==revision||
-      saved.checkpointId!==checkpointId||saved.state.phase!=='awaiting_decision'||state.phase!=='awaiting_decision')
+      saved.checkpointId!==checkpointId||saved.state.phase!=='awaiting_decision'||state.phase!=='awaiting_decision'||state.checkpointResolved)
       throw Error('stale_work_checkpoint');
     await registerWorkEffect(this.db,this.id,runId,checkpointId,'immediate');
+    this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
+    return this.flushProductiveWork();
+  }
+  async resolveEmploymentCorrection(runId:string,revision:string,effectId:string,action:Extract<WorkAction,{kind:'resolve'}>){
+    if(!this.internalWork||this.flushed)throw Error('productive_work_runtime_inactive');
+    const saved=this.savedWork,state=this.workState;
+    if(!saved?.employment||!state||saved.runId!==runId||saved.revision!==revision||
+       saved.state.phase!=='awaiting_decision'||!saved.state.correctionPending||!state.correctionPending||action.after)
+      throw Error('stale_work_checkpoint');
+    await registerWorkEffect(this.db,this.id,runId,effectId,'immediate');
     this.workState=this.condition.transitionProductiveWork(saved.plan,state,action);
     return this.flushProductiveWork();
   }
@@ -274,6 +292,7 @@ export class ConditionActivityRuntime {
     if(action.kind==='abandon'&&action.confirmed===true&&state.phase==='completed'&&
       (saved.revision===revision||saved.state.phase==='completed'&&BigInt(revision)+1n===BigInt(saved.revision)))
       return this.flushProductiveWork();
+    if(saved.employment&&action.kind==='abandon'&&state.phase==='resolving_incident')throw Error('employment_action_in_progress');
     if(saved.revision!==revision||workTerminal(saved.state))throw Error('stale_work_run');
     // Explicit confirmed abandonment is valid from any nonterminal phase.
     // A break/resume cannot bypass a newly reached mandatory checkpoint.
