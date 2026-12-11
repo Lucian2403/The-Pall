@@ -200,15 +200,16 @@ function bestCompletion<T>(
   return best;
 }
 
-/** Select from a previously validated eligible pool, applying board criteria
+/** Select from a validated eligible pool, applying board criteria
  * in order. Family-restricted initial slots use no general-board lookahead.
  * remaining counts only later vacancies that this generation may fill.
  */
 export function selectBoardCandidate<T>(
-  pool: readonly SelectionCandidate<T>[], progression: GenerationProgression,
-  retained: readonly Profession[], history: BoardHistory, draw: DrawIndex,
+  context: GenerationContext<T>, retained: readonly Profession[], history: BoardHistory, draw: DrawIndex,
   remaining = 0, family?: string,
 ): SelectionCandidate<T> | null {
+  const pool = eligibleCandidates(context);
+  const progression = context.progression;
   const classes = classifyProfessions(progression);
   validateBoardHistory(history);
   if (!inRange(remaining, 5) || retained.length + remaining >= 6 ||
