@@ -127,7 +127,7 @@
         const deadline=snapshot.journey?.arrivesAt??activityDeadline(snapshot.activity);
         activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt);
         city = snapshot;
-        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer});
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer,employmentTask:snapshot.employmentTask});
         status = "ready";
         errorMessage = "";
         if (
