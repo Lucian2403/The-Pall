@@ -16,7 +16,7 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
-import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract} from '@the-pall/game-core';
+import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract,CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -292,7 +292,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.notifications.items.filter((n:any)=>n.kind==='employment.incident').length,1);
   const chosen=await act(id,s,'choose',{...control(s),choice:'skilled'});
   s=chosen.s;assert.equal(s.activity.work.state.phase,'resolving_incident');
-  assert.equal(s.actionOutcome,null);assert.equal(s.incident,null);assert.equal('after' in s.activity.work.state.resolution,false);
+  assert.equal(s.actionOutcome,null);assert.equal(s.incidentFeedback,null);assert.equal(s.incident,null);assert.equal('after' in s.activity.work.state.resolution,false);
   const [chosenReplayA,chosenReplayB]=await Promise.all([req(id,'/employment',chosen.command),req(id,'/employment',chosen.command)]);
   assert.deepEqual(chosenReplayA,chosen.s);assert.deepEqual(chosenReplayB,chosen.s);
   await req(id,'/employment',{kind:'abandon',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,...control(s),confirmed:true},owner,409);
@@ -300,8 +300,15 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.activity.work.state.correctionPending,true);
   assert.equal(s.incident.choices.length,1);
   assert.equal(s.incident.choices[0].id,'correct');
+  const firstFeedback=s.incidentFeedback;
+  assert.equal(firstFeedback.description,'Repacking required');
+  assert.equal(firstFeedback.durationMs,25000);
+  assert.deepEqual(firstFeedback.spent,{stamina:5*U,composure:0});
+  assert.equal(firstFeedback.correctionRequired,true);
+  assert.equal(s.incident.description,null);
+  assert.deepEqual((await req(id,'/employment')).incidentFeedback,firstFeedback);
   const corrected=await act(id,s,'choose',{...control(s),choice:'correct'});
-  s=corrected.s;await req(id,'/employment',corrected.command);
+  s=corrected.s;assert.equal(s.incidentFeedback,null);await req(id,'/employment',corrected.command);
   advance(45000+plan.durationMs-10000);
   // Ordinary shared status, NOT the employment endpoint, must settle.
   // Force a failure at the history boundary after wage/XP writes. The entire
@@ -317,6 +324,14 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.activity.work.state.phase,'completed');
   assert.equal(s.lastResult.runId,runId);assert.equal(s.showSettlement,true);
+  assert.equal(s.incidentFeedback.description,'The required correction is complete.');
+  assert.equal(s.incidentFeedback.durationMs,70000);
+  assert.deepEqual(s.incidentFeedback.spent,{stamina:7*U,composure:0});
+  assert.deepEqual(s.incidentFeedback.unmet,{stamina:0,composure:0});
+  assert.equal(s.incidentFeedback.correctionRequired,false);
+  assert.equal(s.incidentFeedback.corrected,true);
+  assert.equal(s.incidentFeedback.completeTotal,true);
+  assert.deepEqual((await req(id,'/employment')).incidentFeedback,s.incidentFeedback);
   assert.equal(s.coins,initial+s.lastResult.coins);
   assert.notEqual(s.board[0].offer.identity.contractId,offer.identity.contractId);
   const xp=employmentWorkloadXp(offer,plan.durationMs,plan.durationMs,0);
@@ -376,7 +391,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.activity.work.plan.checkpointMs,null);assert.equal(s.activity.work.state.checkpointResolved,true);assert.equal(s.activity.work.checkpointId,null);
   assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
   advance(q.durationMs);s=await req(id,'/employment');
-  assert.equal(s.accepted,null);assert.equal(s.progression.rank.Hauling,1);
+  assert.equal(s.accepted,null);assert.equal(s.progression.rank.Hauling,1);assert.equal(s.incidentFeedback,null);
   assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
   assert.equal(s.direct,null);assert.equal(s.directRequested,false);
   const replacement=await storedDirect(id);assert.notEqual(replacement.identity.contractId,direct.identity.contractId);

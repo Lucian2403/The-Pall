@@ -1,8 +1,9 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {activityRunning,cityWalkingSeconds,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance} from '@the-pall/game-core';
+ import {activityRunning,cityWalkingSeconds,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance,type IncidentFeedback} from '@the-pall/game-core';
  import {sampleActivityClock,type TimedActivityStatus} from './activity-clock';
  import ActivityProgress from './ActivityProgress.svelte';
+ import ActivityIncidentOutcome from './ActivityIncidentOutcome.svelte';
  import JobNoticeCard from './JobNoticeCard.svelte';
  import EmploymentLocationScene from './EmploymentLocationScene.svelte';
  import {employmentAssets} from './city-map-assets';
@@ -22,7 +23,7 @@
  type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
-  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;coins:number};
+  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|'depot';city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
@@ -165,6 +166,7 @@
      <blockquote class="npc-speech">“{snapshot.lastResult.dialogue}”</blockquote>
      <ActivityFacts items={rewardFacts(snapshot.lastResult)} layout="metrics"/>
      {#if snapshot.lastResult.rankGained}<p class="rank-award">{snapshot.lastResult.specialization} I acquired.</p>{/if}
+     {#if snapshot.incidentFeedback}<ActivityIncidentOutcome feedback={snapshot.incidentFeedback} settled/>{/if}
     </section>
    {/if}
    {#if accepted}
@@ -183,11 +185,12 @@
        onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
-      {#if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p class="activity-explanation" role="status">{snapshot.actionOutcome}</p>{/if}
+      {#if snapshot.incidentFeedback}<ActivityIncidentOutcome feedback={snapshot.incidentFeedback}/>
+      {:else if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p class="activity-explanation" role="status">{snapshot.actionOutcome}</p>{/if}
       {#if snapshot.incident}
        <section class="activity-decision" aria-label="Required decision">
-        {#if run.work.state.correctionPending}<strong>Correction required</strong>{/if}
-        <p>{snapshot.incident.description}</p>
+        {#if run.work.state.correctionPending&&!snapshot.incidentFeedback}<strong>Correction required</strong>{/if}
+        {#if snapshot.incident.description}<p>{snapshot.incident.description}</p>{/if}
         {#each snapshot.incident.choices as choice}
          <button class="activity-action activity-choice" disabled={busy||!!uncertain} onclick={()=>workCommand('choose',{choice:choice.id})}>
           <span>{choice.label}</span>

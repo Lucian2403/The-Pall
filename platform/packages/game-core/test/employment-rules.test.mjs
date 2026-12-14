@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {snapshotContract} from '../dist/jobs/contract-validation.js';
 import {REFERENCE_JOBS} from '../dist/jobs/reference-catalogue.js';
 import {CONDITION_UNITS_PER_POINT as U} from '../dist/character/condition.js';
-import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentWorkloadXp,employmentActionXp,evaluateCoalSettlement} from '../dist/jobs/employment-rules.js';
+import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,recordIncidentFeedback,employmentWorkloadXp,employmentActionXp,evaluateCoalSettlement} from '../dist/jobs/employment-rules.js';
 const condition=(fatigue=0,stress=0,stamina=100,composure=100)=>({stamina:stamina*U,composure:composure*U,fatigue:fatigue*U,stress:stress*U,fatigueRemainder:0,stressRemainder:0});
 const contract=(workload='medium',demand='standard',knownFacts={})=>snapshotContract({characterId:'character',contractId:'offer',source:{channel:'board',slot:1}},{family:'coal-unloading',workload,demand,condition:demand==='careful'?'damaged':'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts,notice:demand==='urgent'?'coal-urgent':demand==='careful'?'coal-damaged':'coal-standard'});
 const history={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
@@ -90,3 +90,34 @@ test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
  assert.equal(number(employmentWorkloadXp(c,base.durationMs,base.durationMs,0)),600);
  assert.equal(number(employmentActionXp(c.incidentCatalogue[0].actions[0],0,true)),25);
  });
+
+
+test('incident feedback describes successful actions across all authored professions and preserves failure consequences',()=>{
+ for(const definition of Object.values(REFERENCE_JOBS))for(const incident of definition.incidents)for(const action of incident.actions){
+  const success=resolveEmploymentOrdinary(incident,action,true);
+  assert.match(success.description,/^You successfully .+\.$/);
+  assert.equal(success.lossPercentagePoints,0);
+  assert.equal(success.correctionRequired,false);
+  if(action.profile!=='safe'){
+   const failed=resolveEmploymentOrdinary(incident,action,false);
+   assert.equal(failed.description,action.profile==='skilled'?incident.skilledFailure.description:incident.riskyFailure.description);
+  }
+ }
+});
+test('incident feedback records actual reserve consumption, cumulative correction and legacy gaps',()=>{
+ const outcome={description:'Repacking required',lossPercentagePoints:10,correctionRequired:true,corrected:false};
+ const first=recordIncidentFeedback(outcome,{durationMs:25000,costs:{stamina:5*U,composure:0}},condition(0,0,3,100));
+ assert.deepEqual(first.spent,{stamina:3*U,composure:0});
+ assert.deepEqual(first.unmet,{stamina:2*U,composure:0});
+ const correction={...outcome,description:'Correction complete.',correctionRequired:false,corrected:true};
+ const action={durationMs:45000,costs:{stamina:0,composure:2*U}};
+ const final=recordIncidentFeedback(correction,action,condition(),first);
+ assert.equal(final.durationMs,70000);
+ assert.deepEqual(final.spent,{stamina:3*U,composure:2*U});
+ assert.deepEqual(final.unmet,first.unmet);
+ assert.equal(final.lossPercentagePoints,10);
+ assert.equal(final.completeTotal,true);
+ assert.equal(recordIncidentFeedback(correction,action,condition()).completeTotal,false);
+ const ignored=recordIncidentFeedback({...outcome,description:'You ignore the markings.',lossPercentagePoints:0,correctionRequired:false},{durationMs:0,costs:{stamina:0,composure:0}},condition());
+ assert.equal(ignored.durationMs,0);assert.deepEqual(ignored.spent,{stamina:0,composure:0});
+});

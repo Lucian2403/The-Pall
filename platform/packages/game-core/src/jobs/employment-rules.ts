@@ -3,7 +3,7 @@
  * A committed plan must enter the existing Activity Engine without a second
  * condition multiplier. No public employment activation in this module. */
 import {clampCondition,conditionMultiplier,CONDITION_UNITS_PER_POINT as U,type Condition} from '../character/condition.js';
-import {validateWorkPlan,type WorkPlan} from '../character/productive-work.js';
+import {validateWorkPlan,type WorkPlan,type WorkCosts} from '../character/productive-work.js';
 import {exactXp,type ExactXp} from '../character/progression.js';
 import {APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute} from './definitions.js';
 
@@ -124,7 +124,27 @@ export function resolveEmploymentOrdinary(incident:Incident,action:ActionMetadat
   const failure=action.profile==='skilled'?incident.skilledFailure:incident.riskyFailure;
   return Object.freeze({correctionRequired:!success&&failure.correctionRequired,
     lossPercentagePoints:!success&&action.profile==='risky'?incident.riskyFailure.irreversibleLossPercentagePoints:0,
-    description:success?null:failure.description});
+    description:success?`You successfully ${action.label.charAt(0).toLowerCase()+action.label.slice(1)}.`:failure.description});
+}
+/** Presentation receipt for a committed incident action. Units are exact storage
+ * units; duration excludes decision waiting, breaks and productive work.
+ * Unmet cost is overexertion, not reserve that was actually deducted. */
+export type IncidentFeedback=Readonly<{
+ description:string;durationMs:number;spent:WorkCosts;unmet:WorkCosts;
+ lossPercentagePoints:number;correctionRequired:boolean;corrected:boolean;completeTotal:boolean;
+}>;
+export function recordIncidentFeedback(
+ result:Pick<IncidentFeedback,'description'|'lossPercentagePoints'|'correctionRequired'|'corrected'>,
+ action:Readonly<{durationMs:number;costs:WorkCosts}>,condition:Pick<Condition,'stamina'|'composure'>,
+ previous?:IncidentFeedback,
+):IncidentFeedback{
+ const stamina=Math.min(condition.stamina,action.costs.stamina);
+ const composure=Math.min(condition.composure,action.costs.composure);
+ return {...result,durationMs:(previous?.durationMs??0)+action.durationMs,
+   spent:{stamina:(previous?.spent.stamina??0)+stamina,composure:(previous?.spent.composure??0)+composure},
+   unmet:{stamina:(previous?.unmet.stamina??0)+action.costs.stamina-stamina,
+     composure:(previous?.unmet.composure??0)+action.costs.composure-composure},
+   completeTotal:!result.corrected||previous?.completeTotal===true};
 }
 export function employmentActionCost(action:ActionMetadata):Readonly<{durationMs:number;context:'physical'|'mental';costs:{stamina:number;composure:number}}> {
   const stamina=action.resource==='stamina';

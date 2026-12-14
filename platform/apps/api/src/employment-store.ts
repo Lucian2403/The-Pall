@@ -4,7 +4,7 @@ import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,reportCoalOffer,
   progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
-  type EmploymentOffers,type IncidentHistory,type IncidentSelection,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
+  type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance,type ImmutableContract,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
 import {addNotification} from './notification-store.js';
@@ -13,6 +13,8 @@ import type {PersistedWork} from './productive-work-store.js';
 export type ActiveEmployment={
  runId:string;selection:IncidentSelection;rawAtStart:number;triggered:boolean;
  actionXp:ExactXp;loss:number;correctionRequired:boolean;outcome:string|null;
+ /** Committed receipt; visible only after its activity boundary. Absent on legacy saves. */
+ feedback?:IncidentFeedback;
 };
 export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization']};
 /** Presentation only; not a reservation or generator input. */
@@ -23,6 +25,8 @@ export type EmploymentState={
  /** Discovery is per retained contract, independent of a cancellable acceptance. */
  discoveredConditions?:readonly string[];
  offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;settlementDismissed?:boolean;
+ /** Ephemeral settlement presentation, not part of permanent history or Journal. */
+ lastIncidentFeedback?:IncidentFeedback|null;
  dialogue:Record<string,string>;lastPlayerLine:string|null;
 };
 export type SavedEmployment={revision:string;state:EmploymentState};
@@ -171,7 +175,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
   [id,contract.identity.contractId,run.runId,state.acceptanceEpisode??contract.identity.contractId,
    JSON.stringify(contract),JSON.stringify(lastResult),JSON.stringify({eligible:qualifies,rankBefore:progression.state.rank[spec],rankAfter:updated.rank[spec]}),new Date(next.terminalAtMs!)]);
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
- await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false,directConversation:null,acceptanceEpisode:null,discoveredConditions:state.discoveredConditions?.filter(id=>id!==contract.identity.contractId)});
+ await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,lastIncidentFeedback:run.feedback??null,settlementDismissed:false,directConversation:null,acceptanceEpisode:null,discoveredConditions:state.discoveredConditions?.filter(id=>id!==contract.identity.contractId)});
  await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
  return true;
 }
