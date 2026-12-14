@@ -18,6 +18,7 @@ import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/prod
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
 import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract,CONDITION_UNITS_PER_POINT as U} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
+import {runRandomIncidentAudit} from './verify-coal-incident-audit.ts';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
 if(!connection||new URL(connection).pathname!=='/pall_stage6_test')throw Error('Use only pall_stage6_test');
@@ -205,6 +206,24 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
   console.log('PASS local migration CLI: production/remote/ambiguous/unconfirmed refused, fresh/upgrade rollback, legacy preservation and isolated activation');
   const resolver=async(headers:any)=>headers['x-test-owner']==='unauthenticated'?null:{user:{id:String(headers['x-test-owner']??owner),emailVerified:true}};
+  if(process.env.COAL_INCIDENT_AUDIT==='1'){
+   // The audit deliberately registers the ordinary RNG path: clock/auth are
+   // test dependencies, but there is NO testEmploymentEntropy argument.
+   if(process.env.GITHUB_ACTIONS!=='true'||new URL(connection!).hostname!=='127.0.0.1')throw Error('Audit requires disposable CI PostgreSQL');
+   registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now)});
+   registerCharacterRoutes(app,{pool,resolveSession:resolver});
+   registerPersonalJournalRoutes(app,{pool,resolveSession:resolver});
+   await app.ready();
+   await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
+   const browserId=await seed();
+   await app.listen({host:'127.0.0.1',port:8788});
+   await runCoalBrowser(browserId,advance,{readActive:async()=>{
+    const state=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[browserId])).rows[0].state;
+    const work=(await pool.query('SELECT phase,progress_ms,checkpoint_ms FROM player_character_work_detail WHERE character_id=$1',[browserId])).rows[0];
+    return {active:state.active,preparation:state.offers.accepted?.preparation,work};
+   }});
+   return;
+  }
   registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now),testEmploymentEntropy:upper=>{
    if(drawMode==='none')return 0n;
    if(drawMode==='dark')return upper-1n;

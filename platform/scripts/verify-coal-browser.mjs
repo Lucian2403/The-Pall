@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {resolve,join} from 'node:path';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-export async function runCoalBrowser(characterId,advance){
+export async function runCoalBrowser(characterId,advance,audit){
  const root=resolve(import.meta.dirname,'..');
  const chrome=[process.env.CHROME_PATH,'google-chrome','chromium','chromium-browser'].filter(Boolean).find(x=>/[\\/]/.test(x)?existsSync(x):spawnSync('which',[x],{stdio:'ignore'}).status===0);
  if(!chrome)throw Error('Chromium required for Coal browser integration');
@@ -75,6 +75,60 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Page.navigate',{url:rootHref+'?view=depot'});
   await selectLocation('Depot');await button('Walk there');await depotReady();
   await text('Request Work');
+  if(audit){
+   let checked=0,networkGap=null;
+   const endpoint='/api/characters/'+characterId+'/free-play/employment';
+   const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
+   const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
+   for(let job=0;job<24&&checked<2;job++){
+    await button('Request Work');await button('Accept Job');await button('Inspect');
+    await setSelect('handcart');await setSelect('rushed');await button('Review');
+    await text('Start Work');
+    const prepared=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.deepEqual(prepared.accepted.preparation,{equipment:'handcart',approach:'rushed'});
+    const duration=prepared.quote.durationMs;
+    await button('Start Work');await text('Take a Break');
+    const persisted=await audit.readActive();
+    assert.deepEqual(persisted.preparation,{equipment:'handcart',approach:'rushed'});
+    const selection=persisted.active.selection;
+    assert.equal(await decision(),null);
+    if(selection.kind==='none'){advance(duration);await reload();await text('Request Work');continue;}
+    assert.equal(Number(persisted.work.checkpoint_ms),10000);
+    advance(9999);
+    const pre=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.equal(pre.incident,null);assert.equal(pre.activity.work.state.progressMs,9999);
+    assert.equal(await decision(),null);
+    if(checked===1){
+     // One network failure only; no gameplay response or entropy is mocked.
+     await evalJS(`(()=>{const native=window.fetch.bind(window);window.auditDropped=false;window.fetch=(input,init)=>{if(!window.auditDropped&&String(typeof input==='string'?input:input.url).endsWith('/free-play/employment')&&(!init?.method||init.method==='GET')){window.auditDropped=true;return Promise.reject(new Error('isolated checkpoint network interruption'));}return native(input,init)}})()`);
+    }
+    advance(1);
+    if(checked===1){
+     await until(()=>evalJS('window.auditDropped'),'checkpoint GET interruption',20000);
+     await delay(11000);
+     networkGap=!(await decision());
+     console.log('INCIDENT_BROWSER_NETWORK '+JSON.stringify({automaticRecovery:!networkGap,selection}));
+     if(networkGap)await evalJS("window.dispatchEvent(new Event('focus'))");
+    }
+    await until(decision,'real automatic incident presentation',25000);
+    const shown=await decision();
+    const authoritative=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.ok(shown.includes(authoritative.incident.description));
+    assert.equal(authoritative.activity.work.state.progressMs,10000);
+    await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
+    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
+    const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
+    await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
+    const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
+    if(seconds){await text('Resolving incident');advance(seconds*1000);}
+    advance(duration-10000);await reload();await text('Request Work');checked++;
+    console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
+   }
+   assert.equal(checked,2,'Need two naturally selected incidents for browser coverage');
+   console.log('PASS real Chromium two production-random incidents; automatic checkpoint, refresh, navigation and network interruption audit');
+   return;
+  }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
   const setCoins=async amount=>{
    await until(()=>evalJS("!!document.querySelector('.admin-mode .debug-coins input')"),'local coin control');

@@ -1,0 +1,176 @@
+/** Isolated statistical and HTTP audit. No deterministic incident entropy. */
+import assert from 'node:assert/strict';
+import {drawBelow} from '../apps/api/src/employment-store.ts';
+import {employmentIncidentDistribution,selectEmploymentIncident,snapshotContract,CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type IncidentHistory,type Condition,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
+
+const equipment=['manual-carrying','wheelbarrow','handcart'] as const;
+const approaches=['careful','standard','rushed'] as const;
+const categories=['none','torn-sack','damaged-handcart','unstable-cargo','strange-markings'] as const;
+const fresh:IncidentHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
+const condition=(fatigue:number):Condition=>({stamina:100*U,composure:100*U,fatigue:fatigue*U,stress:0,fatigueRemainder:0,stressRemainder:0});
+const contract=snapshotContract({characterId:'audit',contractId:'audit',source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',availableEquipment:equipment,knownFacts:{},notice:'coal-standard'});
+const ready=(history:IncidentHistory,last:number|null|undefined,days:number)=>last==null||history.completedJobs-last>=days;
+// Independent oracle, based on the approved numerical design, not runtime weights.
+function expected(e:EquipmentId,a:EmploymentApproach,rank:number,fatigue:number,h:IncidentHistory){
+ const base=40/3/100;
+ const torn=ready(h,h.lastOrdinary['torn-sack'],2)?base:0;
+ const cart=e==='handcart'&&ready(h,h.lastOrdinary['damaged-handcart'],2)?base:0;
+ const cargo=ready(h,h.lastOrdinary['unstable-cargo'],2)?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):0;
+ const dark=ready(h,h.lastDark,5)&&ready(h,h.lastStrangeMarkings,30)?.05:0;
+ return [1-torn-cart-cargo-dark,torn,cart,cargo,dark];
+}
+const category=(selection:{kind:string;id?:string})=>selection.kind==='none'?0:categories.indexOf(selection.id as typeof categories[number]);
+const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-10,`expected ${b}, got ${a}`);
+function verifyDistribution(c:ImmutableContract,e:EquipmentId,a:EmploymentApproach,rank:number,cond:Condition,h:IncidentHistory){
+ const d=employmentIncidentDistribution(c,e,a,rank,cond,h);
+ const p=expected(e,a,rank,(cond.fatigue+cond.fatigueRemainder/4)/U,h);
+ assert.equal(d.entries.reduce((n,x)=>n+x.weight,0n),d.total);
+ assert.deepEqual(d.entries.map(x=>category(x.selection)),[0,1,2,3,4]);
+ d.entries.forEach((x,i)=>near(Number(x.weight)/Number(d.total),p[i]));
+ let boundary=0n;
+ for(const entry of d.entries){if(entry.weight>0n){
+  assert.deepEqual(selectEmploymentIncident(d,boundary),entry.selection);
+  assert.deepEqual(selectEmploymentIncident(d,boundary+entry.weight-1n),entry.selection);
+ }boundary+=entry.weight;}
+ return {d,p};
+}
+function statistical(){
+ const scenarios=[
+  {name:'fresh-r0-f0',rank:0,condition:condition(0),history:fresh},
+  {name:'cooldowns-r1-f25',rank:1,condition:condition(25),history:{completedJobs:12,lastOrdinary:{'torn-sack':11,'damaged-handcart':10,'unstable-cargo':12},lastDark:10,lastStrangeMarkings:10}},
+  {name:'dark29-r3-f50',rank:3,condition:condition(50),history:{completedJobs:29,lastOrdinary:{'torn-sack':27,'damaged-handcart':28,'unstable-cargo':27},lastDark:24,lastStrangeMarkings:0}},
+  {name:'expired-r6-f100',rank:6,condition:condition(100),history:{completedJobs:30,lastOrdinary:{'torn-sack':28,'damaged-handcart':28,'unstable-cargo':28},lastDark:25,lastStrangeMarkings:0}},
+ ];
+ const n=10000,rows=[];
+ for(const s of scenarios)for(const e of equipment)for(const a of approaches){
+  const {d,p}=verifyDistribution(contract,e,a,s.rank,s.condition,s.history);
+  const counts=[0,0,0,0,0];
+  for(let i=0;i<n;i++)counts[category(selectEmploymentIncident(d,drawBelow(d.total)))]++;
+  counts.forEach((count,i)=>{
+   const mean=n*p[i],sigma=Math.sqrt(mean*(1-p[i]));
+   if(!sigma)assert.equal(count,Math.round(mean));
+   else assert.ok(Math.abs(count-mean)<=6*sigma+1,`statistical outlier ${s.name}/${e}/${a}/${categories[i]}: ${count} vs ${mean}`);
+  });
+  rows.push({scenario:s.name,equipment:e,approach:a,n,expected:p.map(x=>+(100*x).toFixed(6)),observed:counts.map(x=>100*x/n),counts});
+ }
+ console.log('INCIDENT_STATISTICS '+JSON.stringify({categories,total:n*rows.length,rows}));
+ for(const jobs of [0,1,2,4,5,29,30,31]){
+  const h={completedJobs:jobs,lastOrdinary:{'torn-sack':0,'damaged-handcart':0,'unstable-cargo':0},lastDark:0,lastStrangeMarkings:0};
+  verifyDistribution(contract,'handcart','rushed',0,condition(0),h);
+ }
+ console.log('PASS production drawBelow(randomBytes rejection sampling), 360000 selections, all approach/equipment/history cells, independent per-incident oracle and exact cooldown boundaries');
+}
+export async function runRandomIncidentAudit(f:any){
+ statistical();
+ const {pool,seed,req,travel,act,request,control,advance,now}=f;
+ const id=await seed();
+ await travel(id,'depot');
+ const state=async()=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
+ const work=async()=>(await pool.query('SELECT * FROM player_character_work_detail WHERE character_id=$1',[id])).rows[0];
+ const reserve=async():Promise<Condition>=>{
+  const r=(await pool.query('SELECT stamina_units,composure_units,fatigue_units,stress_units,fatigue_remainder,stress_remainder FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
+  return {stamina:Number(r.stamina_units),composure:Number(r.composure_units),fatigue:Number(r.fatigue_units),stress:Number(r.stress_units),fatigueRemainder:Number(r.fatigue_remainder),stressRemainder:Number(r.stress_remainder)};
+ };
+ const notices=async(runId:string)=>(await pool.query('SELECT created_at,resolved_at FROM player_character_notifications WHERE character_id=$1 AND event_id=$2',[id,'employment.incident:'+runId])).rows;
+ const groups=new Map<string,{equipment:string;approach:string;n:number;expected:number[];observed:number[]}>();
+ const selectedCounts=[0,0,0,0,0];const performances:Record<string,number>={};
+ const runIds=new Set(),contractIds=new Set();let blocked=0,breaks=0,abandonedProbe=false,offlineProbe=false;
+ let s=await req(id,'/employment');
+ for(let i=0;i<120;i++){
+  const e=equipment[i%3],a=approaches[Math.floor(i/3)%3],key=e+'/'+a;
+  let group=groups.get(key);if(!group){group={equipment:e,approach:a,n:0,expected:[0,0,0,0,0],observed:[0,0,0,0,0]};groups.set(key,group);}
+  s=(await request(id,s)).s;
+  const contractId=s.direct.identity.contractId;
+  assert.ok(!contractIds.has(contractId));contractIds.add(contractId);
+  s=(await act(id,s,'accept',{},contractId)).s;
+  assert.equal(s.accepted.phase,'reported');
+  s=(await act(id,s,'inspect')).s;
+  s=(await act(id,s,'prepare',{equipment:e,approach:a})).s;
+  assert.deepEqual(s.accepted.preparation,{equipment:e,approach:a});
+  s=await req(id,'/employment');assert.deepEqual(s.accepted.preparation,{equipment:e,approach:a});
+  const before=await state(),rank=s.progression.rank.Hauling;
+  assert.deepEqual(before.offers.accepted.preparation,{equipment:e,approach:a});
+  const q=s.quote,startedAt=now();
+  const start=await act(id,s,'start',{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true});
+  s=start.s;const runId=s.activity.id;
+  assert.ok(!runIds.has(runId));runIds.add(runId);
+  assert.deepEqual(await req(id,'/employment',start.command),s);
+  const persisted=await state(),detail=await work(),selection=persisted.active.selection;
+  const c=category(selection);assert.ok(c>=0);
+  const {p:probs}=verifyDistribution(persisted.offers.accepted.contract,e,a,rank,await reserve(),before.history);
+  assert.ok(probs[c]>0,`impossible selection ${JSON.stringify(selection)}`);
+  group.n++;probs.forEach((x,j)=>group!.expected[j]+=x);group.observed[c]++;selectedCounts[c]++;
+  assert.equal(persisted.active.triggered,false);
+  assert.equal(persisted.active.runId,runId);
+  assert.equal(Number(detail.duration_ms),q.durationMs);
+  assert.equal(detail.checkpoint_ms===null?null:Number(detail.checkpoint_ms),c===0?null:10000);
+  assert.equal(s.incident,null);assert.equal(s.activity.work.checkpointId,null);
+  assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
+  let wait=0;
+  if(i%12===0){
+   advance(4000);s=await req(id,'/employment');
+   s=(await act(id,s,'break',control(s))).s;advance(20000);wait=20000;
+   s=await req(id,'/employment');assert.equal(s.activity.work.state.progressMs,4000);
+   assert.equal(s.incident,null);assert.deepEqual((await state()).active.selection,selection);
+   s=(await act(id,s,'resume',control(s))).s;advance(5999);breaks++;
+  }else advance(9999);
+  s=await req(id,'/employment');
+  assert.equal(s.activity.work.state.progressMs,9999);assert.equal(s.incident,null);
+  assert.deepEqual((await state()).active.selection,selection);assert.equal((await notices(runId)).length,0);
+  advance(1);await req(id,'/activity');s=await req(id,'/employment');
+  let abandon=false;
+  if(c!==0){
+   blocked++;
+   assert.equal(s.activity.work.state.phase,'awaiting_decision');
+   assert.equal(s.activity.work.state.progressMs,10000);assert.ok(s.incident?.choices.length);
+   assert.equal((await state()).active.triggered,true);
+   assert.deepEqual((await state()).active.selection,selection);
+   const n=await notices(runId);assert.equal(n.length,1);assert.equal(n[0].created_at.getTime(),startedAt+10000+wait);
+   assert.equal(n[0].resolved_at,null);
+   const snapshot=s.incident;
+   if(!offlineProbe){advance(q.durationMs*2);offlineProbe=true;}else advance(1000);
+   await req(id,'/activity');s=await req(id,'/employment');
+   assert.equal(s.activity.work.state.phase,'awaiting_decision');assert.equal(s.activity.work.state.progressMs,10000);
+   assert.deepEqual(s.incident,snapshot);assert.equal((await notices(runId)).length,1);
+   assert.equal((await pool.query('SELECT 1 FROM player_character_employment_history WHERE character_id=$1 AND run_id=$2',[id,runId])).rowCount,0);
+   if(!abandonedProbe&&i>=20){
+    s=(await act(id,s,'abandon',{...control(s),confirmed:true})).s;abandonedProbe=true;abandon=true;
+   }else{
+    const choice=c===4?(i%2?'examine':'ignore'):'safe';
+    const meta=s.incident.choices.find((x:any)=>x.id===choice);assert.ok(meta);
+    const chosen=await act(id,s,'choose',{...control(s),choice});
+    s=chosen.s;assert.deepEqual(await req(id,'/employment',chosen.command),s);
+    if(meta.durationSeconds>0){
+     assert.equal(s.activity.work.state.phase,'resolving_incident');assert.equal(s.incidentFeedback,null);
+     advance(meta.durationSeconds*1000);s=await req(id,'/employment');
+    }
+    assert.equal(s.activity.work.state.phase,'working');assert.equal(s.activity.work.state.progressMs,10000);
+    assert.equal(s.incidentFeedback.durationMs,meta.durationSeconds*1000);
+    assert.equal(s.incidentFeedback.correctionRequired,false);
+   }
+  }else{
+   assert.equal(s.activity.work.state.phase,'working');assert.equal(s.incident,null);
+   assert.equal((await notices(runId)).length,0);
+  }
+  if(!abandon){advance(q.durationMs-10000);await req(id,'/activity');s=await req(id,'/employment');}
+  assert.equal(s.accepted,null);assert.equal(s.lastResult.runId,runId);
+  assert.equal(s.activity.work.state.phase,abandon?'abandoned':'completed');
+  const performance=s.lastResult.performance;performances[performance]=(performances[performance]??0)+1;
+  const after=await state(),ordinal=before.history.completedJobs+(['excellent','satisfactory','poor'].includes(performance)?1:0);
+  const expectedHistory={...before.history,completedJobs:ordinal,lastOrdinary:{...before.history.lastOrdinary}};
+  if(c===4){expectedHistory.lastDark=ordinal;expectedHistory.lastStrangeMarkings=ordinal;}
+  else if(c!==0)expectedHistory.lastOrdinary[selection.id]=ordinal;
+  assert.deepEqual(after.history,expectedHistory);
+  assert.equal(after.active,null);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1 AND run_id=$2',[id,runId])).rows[0].n,1);
+  assert.equal((await notices(runId)).length,c===0?0:1);
+  if(c!==0)assert.ok((await notices(runId))[0].resolved_at);
+  assert.deepEqual((await req(id,'/employment')).lastResult,s.lastResult);
+ }
+ assert.equal(runIds.size,120);assert.equal(contractIds.size,120);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].n,120);
+ assert.ok(blocked>0&&abandonedProbe&&offlineProbe);
+ const final=await state();
+ console.log('INCIDENT_LIFECYCLES '+JSON.stringify({n:120,categories,selectedCounts,blocked,breaks,performances,completedJobs:final.history.completedJobs,finalHistory:final.history,groups:[...groups.values()]}));
+ console.log('PASS 120 consecutive API/persistence lifecycles, actual random selection, replay, checkpoints at 9999/10000ms, breaks, offline blocking, resolution, settlement and cooldown ordinals');
+}
