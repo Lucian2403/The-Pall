@@ -20,6 +20,8 @@ export type DirectConversation=EmployerSite&{contractId:string|null};
 export type EmploymentState={
  directConversation?:DirectConversation|null;
  acceptanceEpisode?:string|null;
+ /** Discovery is per retained contract, independent of a cancellable acceptance. */
+ discoveredConditions?:readonly string[];
  offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;settlementDismissed?:boolean;
  dialogue:Record<string,string>;lastPlayerLine:string|null;
 };
@@ -169,7 +171,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
   [id,contract.identity.contractId,run.runId,state.acceptanceEpisode??contract.identity.contractId,
    JSON.stringify(contract),JSON.stringify(lastResult),JSON.stringify({eligible:qualifies,rankBefore:progression.state.rank[spec],rankAfter:updated.rank[spec]}),new Date(next.terminalAtMs!)]);
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
- await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false,directConversation:null,acceptanceEpisode:null});
+ await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false,directConversation:null,acceptanceEpisode:null,discoveredConditions:state.discoveredConditions?.filter(id=>id!==contract.identity.contractId)});
  await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
  return true;
 }

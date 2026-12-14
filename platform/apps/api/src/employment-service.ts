@@ -135,7 +135,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(location.travelling||location.id!==accepted.contract.workplace)throw Error('employment_wrong_location');
    state=reportEmploymentArrival(state,id,location);
   }
-  else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId)},'Inspect');
+  else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId),discoveredConditions:[...new Set([...(state.discoveredConditions??[]),c.contractId])]},'Inspect');
   else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
   else if(c.kind==='start'){
    if(activityRunning(runtime.snapshot.activity)||!accepted?.preparation)throw Error('activity_in_progress');
@@ -226,9 +226,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
   a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
- const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
-  direct:direct?publicOffer(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:publicOffer(a.contract,['inspected','prepared','started'].includes(a.phase)),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
-  quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
+ const visible=(contract:ImmutableContract)=>publicOffer(contract,Boolean(state.discoveredConditions?.includes(contract.identity.contractId)||(a?.contract.identity.contractId===contract.identity.contractId&&['inspected','prepared','started'].includes(a.phase))));
+ const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
+  direct:direct?visible(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
+  quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome??null:null,
   coins,progression,...await activityStatus(db,id,activity)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
  return response;

@@ -212,6 +212,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.accepted.acceptanceEpisode,commands[winner].requestId);
   assert.equal(s.employmentTask.title,offer.name);
   assert.deepEqual(await req(id,'/employment',commands[winner]),acceptedReceipt);
+  await req(id,'/employment',commands[winner],stranger,404);
   const firstEpisode=s.accepted.acceptanceEpisode;
   const initialCoins=s.coins,initialProgression=s.progression;
   s=(await act(id,s,'cancel')).s;
@@ -221,7 +222,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await req(id,'/employment')).accepted,null);
   await req(id,'/employment',{...commands[winner],contractId:randomUUID()},owner,409);
   const legacyJournal='employment:settlement:'+randomUUID();
-  await pool.query("INSERT INTO player_character_journal(character_id,task_instance_id,task_id,stage,title,paragraphs) VALUES($1,$2,'employment.coal-unloading',8,'Legacy routine work','[\"Legacy routine work.\"]'::jsonb)",[id,legacyJournal]);
+  await pool.query("INSERT INTO player_character_journal(character_id,task_instance_id,task_id,stage,title,paragraphs,content_version) VALUES($1,$2,'employment.coal-unloading',8,'Legacy routine work','[\"Legacy routine work.\"]'::jsonb,1)",[id,legacyJournal]);
   const journalPath='/api/characters/'+id+'/journal';
   assert.equal((await app.inject({url:journalPath,headers:{'x-test-owner':owner}})).json().completed.length,0);
   assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_journal WHERE character_id=$1',[id])).rows[0].n,1);
@@ -259,6 +260,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.notifications.items.filter((n:any)=>n.kind==='employment.incident').length,1);
   const chosen=await act(id,s,'choose',{...control(s),choice:'skilled'});
   s=chosen.s;assert.equal(s.activity.work.state.phase,'resolving_incident');
+  assert.equal(s.actionOutcome,null);assert.equal(s.incident,null);assert.equal('after' in s.activity.work.state.resolution,false);
   await req(id,'/employment',chosen.command);
   await req(id,'/employment',{kind:'abandon',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,...control(s),confirmed:true},owner,409);
   advance(25000);s=await req(id,'/employment');
@@ -369,6 +371,11 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    snap=(await act(probe,snap,'inspect')).s;
    assert.equal(snap.accepted.contract.condition,'damaged');assert.equal(snap.accepted.contract.knownFacts.knownTornSacks,true);
    snap=(await act(probe,snap,'cancel')).s;assert.equal(snap.employmentTask,null);
+   assert.equal(snap.board[0].offer.condition,'damaged');
+   await travel(probe,'job-board');snap=await req(probe,'/employment');
+   snap=(await act(probe,snap,'accept',{},terms.identity.contractId)).s;
+   assert.equal(snap.accepted.contract.condition,'damaged');
+   snap=(await act(probe,snap,'cancel')).s;
   }
   // Abandon partial work and verify no pay, exact partial practice, terminal
   // history and current task removal.
@@ -381,7 +388,27 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.ok(BigInt(abandoned.s.lastResult.xp.numerator)>0n);
   assert.deepEqual(await req(id,'/employment',abandoned.command),abandoned.s);
   assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].n,3);
-  console.log('PASS hidden conditions/known notice, concealed checkpoint for selected/no incident, partial abandonment, immutable consecutive settlements');
+  // Force the canonical urgent medium terms and exercise world deadline caps
+  // through real commands. No hidden incidents and no production fixture path.
+  for(const [elapsed,expected] of [[301000,'poor'],[376000,'failed']] as const){
+   const probe=await seed();await travel(probe,'job-board');let snap=await req(probe,'/employment');
+   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'urgent',condition:'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts:{},notice:'coal-standard'});
+   await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,'{offers,board,slots,0,offer}',$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms)]);
+   snap=await prepare(probe,await req(probe,'/employment'),terms.identity.contractId);
+   const quote=snap.quote;
+   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true})).s;
+   snap=(await act(probe,snap,'break',control(snap))).s;
+   advance(elapsed-quote.durationMs);snap=await req(probe,'/employment');
+   assert.equal(snap.activity.work.state.phase,'break');
+   snap=(await act(probe,snap,'resume',control(snap))).s;
+   advance(quote.durationMs);snap=await req(probe,'/employment');
+   assert.equal(snap.lastResult.performance,expected);assert.equal(snap.employmentTask,null);
+   assert.equal(snap.lastResult.coins,expected==='poor'?28:18);
+   assert.equal(snap.progression.rank.Hauling,0);
+   const saved=(await pool.query('SELECT result,qualification FROM player_character_employment_history WHERE character_id=$1',[probe])).rows[0];
+   assert.deepEqual(saved.result,snap.lastResult);assert.equal(saved.qualification.eligible,false);
+  }
+  console.log('PASS hidden conditions/known notice and retained discovery, concealed checkpoint/action outcome, partial abandonment, Poor/Failed deadline settlement and immutable consecutive settlements');
   console.log('PASS explicit direct request, dialogue persistence, decline, revisit, cancel and hidden atomic replacement');
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){

@@ -98,7 +98,8 @@ export class ConditionActivityRuntime {
     const hidden=saved.employment&&state.progressMs<checkpoint;
     if(hidden&&state.phase==='working')boundary=state.cursorMs+checkpoint-state.progressMs;
     const publicPlan=hidden?{...saved.plan,checkpointMs:null}:saved.plan;
-    const publicState=hidden?{...state,checkpointResolved:true}:state;
+    const publicState=hidden?{...state,checkpointResolved:true}:saved.employment&&state.phase==='resolving_incident'&&state.resolution?
+      {...state,resolution:{endsAtMs:state.resolution.endsAtMs,context:state.resolution.context}}:state;
     const forecast=state.phase==='working'?state.cursorMs+saved.plan.durationMs-state.progressMs:
       state.phase==='resolving_incident'?state.resolution!.endsAtMs:null;
     const changed=saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved||
