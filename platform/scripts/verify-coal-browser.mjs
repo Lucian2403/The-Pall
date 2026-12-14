@@ -140,11 +140,14 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.ok(duration>10000);
-  const trustedButton=async(label)=>{
-   await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return false;b.focus();return document.activeElement===b})()`),'focus '+label);
-   await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
-   await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
-  };
+  // CDP's explicit user activation lets Chromium's real HTMLAudioElement
+  // honour autoplay policy while using the same reliable DOM action as the
+  // existing lifecycle test. No fetch, server response or audio is mocked.
+  const trustedButton=(label)=>until(async()=>{
+   const r=await cmd('Runtime.evaluate',{expression:`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return false;b.click();return true})()`,returnByValue:true,userGesture:true});
+   if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));
+   return r.result?.value;
+  },'activated '+label);
   await trustedButton('Start Work');
   await equalActions(['Take a Break','Abandon Work'],'working action geometry and frames');
   assert.equal(await evalJS('window.confirmCalls.length'),0);
