@@ -3951,9 +3951,39 @@ test('Local debug resource controls isolate each target, enforce ownership and p
  assert.equal(h.fatigue,0);assert.equal(h.stress,0);
  assert.equal((await request('POST',route,owner,cmd('restore_health'))).status,200);
  assert.equal((await health()).current_health,original.max_health);
+ const setCoins=(coins:number)=>({...cmd('set_coins'),coins});
+ const wallet=async()=>Number((await db.query('SELECT coins FROM player_characters WHERE id=$1',[f.id])).rows[0].coins);
+ const balance=await wallet();
+ const add=setCoins(12345);
+ assert.equal((await request('POST',route,null,add)).status,401);
+ assert.equal((await request('POST',route,stranger,add)).status,404);
+ assert.equal((await request('POST',route,owner,add,{origin:'https://invalid.example'})).status,403);
+ assert.equal((await request('POST',base+tutorial.id+'/dev/condition',owner,add)).status,409);
+ for(const invalid of [-1,1.5,1000000001,'123',null]){
+  assert.equal((await request('POST',route,owner,{...add,coins:invalid})).status,400);
+ }
+ assert.equal((await request('POST',route,owner,cmd('set_coins'))).status,400);
+ assert.equal((await request('POST',route,owner,{...cmd('health'),coins:50})).status,400);
+ assert.equal(await wallet(),balance);
+ const added=await request('POST',route,owner,add);
+ assert.equal(added.status,200,JSON.stringify(added.body));
+ assert.deepEqual(added.body,{ok:true,action:'set_coins',coins:12345});
+ assert.equal(await wallet(),12345);
+ assert.equal((await request('GET',base+f.id)).body?.character.coins,12345);
+ assert.equal((await request('GET',f.home)).body?.coins,12345);
+ assert.equal((await request('POST',route,owner,{...add,coins:10})).body?.error,'idempotency_key_reuse');
+ const zero=await request('POST',route,owner,setCoins(0));
+ assert.equal(zero.status,200,JSON.stringify(zero.body));
+ assert.equal(await wallet(),0);
+ assert.equal((await request('GET',base+f.id)).body?.character.coins,0);
+ assert.deepEqual((await request('POST',route,owner,add)).body,added.body);
+ assert.equal(await wallet(),0,'Replaying a previous debug request must not restore the old balance');
+ assert.deepEqual(await health(),original);
  const rest=await offeredRest(f);
  const started=await request('POST',f.home,owner,rest,{cookie:'pall_timed_actions=on'});
  assert.equal(started.status,200,JSON.stringify(started.body));
+ assert.equal((await request('POST',route,owner,setCoins(100))).body?.error,'activity_in_progress');
+ assert.equal(await wallet(),0);
  assert.equal((await request('POST',route,owner,cmd('stamina'))).body?.error,'activity_in_progress');
  assert.equal((await request('POST',route,owner,cmd('health'))).body?.error,'activity_in_progress');
  assert.equal((await request('GET',f.free+'/activity')).body?.activity.endsAt,started.body?.activity.endsAt);
@@ -4052,6 +4082,9 @@ test('J2.5 local workload HTTP boundary, lifecycle, replay, real-time policy and
     registerFreePlayRoutes(isolated,{pool:db,resolveSession});
     for(const method of ['GET','POST'] as const)
       assert.equal((await isolated.inject({method,url:route})).statusCode,404);
+    assert.equal((await isolated.inject({method:'POST',url:base+f.id+'/dev/condition',
+      headers:{'x-test-principal':owner,'content-type':'application/json',origin:'http://127.0.0.1:5173'},
+      payload:{action:'set_coins',coins:500,requestId:randomUUID()}})).statusCode,404);
    }finally{
     await isolated.close();
     for(const key of ['NODE_ENV','API_HOST'] as const){if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];}

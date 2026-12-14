@@ -75,6 +75,17 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Page.navigate',{url:rootHref+'?view=depot'});
   await selectLocation('Depot');await button('Walk there');await depotReady();
   await text('Request Work');
+  const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
+  const setCoins=async amount=>{
+   await until(()=>evalJS("!!document.querySelector('.admin-mode .debug-coins input')"),'local coin control');
+   await evalJS("document.querySelector('.admin-mode').open=true;document.querySelector('.debug-resources').open=true");
+   await evalJS(`(()=>{const input=document.querySelector('.debug-coins input');input.value=${JSON.stringify(String(amount))};input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   await button('Set Coins');
+   await until(async()=>await coinBalance()===amount,'saved wallet '+amount);
+   await reload();await until(async()=>await coinBalance()===amount,'reloaded wallet '+amount);
+  };
+  await setCoins(0);await setCoins(1234);
+  console.log('PASS real browser: set wallet to zero and increase it, persisted after refresh');
   await navigateLink('Character');await characterReady('Depot');
   await currentScene();await depotReady();await text('Request Work');
   await navigateLink('City overview');
@@ -212,6 +223,7 @@ export async function runCoalBrowser(characterId,advance){
   await reload();
   const result=await settlement();
   assert.match(result,/Wages\s+\d+ coins/);
+  assert.equal(await coinBalance(),1234+Number(result.match(/Wages\s+(\d+) coins/)[1]),'Employment adds real wages to the debug-set wallet');
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);

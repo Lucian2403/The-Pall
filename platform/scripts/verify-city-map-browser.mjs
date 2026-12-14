@@ -345,8 +345,11 @@ try{
   await evalJS("document.querySelector('.admin-mode summary').click()");
   await until(()=>evalJS("!!document.querySelector('.admin-mode[open] .debug-resources summary')"),5000,'Debug resource controls');
   await evalJS("document.querySelector('.debug-resources summary').click()");
-  assert.deepEqual(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].map(b=>b.textContent.trim())"),['Drain Stamina to 40','Drain Composure to 40','Drain Health to 50%','Restore Health']);
-  assert.equal(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].every(b=>!b.disabled)"),true);
+  assert.deepEqual(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].map(b=>b.textContent.trim())"),['Drain Stamina to 40','Drain Composure to 40','Drain Health to 50%','Restore Health','Set Coins']);
+  assert.equal(await evalJS("[...document.querySelectorAll('.debug-resource-buttons button')].slice(0,4).every(b=>!b.disabled)"),true);
+  assert.equal(await evalJS("document.querySelector('.debug-resource-buttons button:last-child').disabled"),true);
+  await evalJS("(()=>{const input=document.querySelector('.debug-coins input');input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await until(()=>evalJS("!document.querySelector('.debug-resource-buttons button:last-child').disabled"),5000,'Zero coin balance is valid');
   await evalJS("document.querySelector('.debug-resources summary').click();document.querySelector('.admin-mode summary').click()");
   await startConditionRest();
   assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false);

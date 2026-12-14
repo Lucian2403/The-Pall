@@ -270,15 +270,18 @@
   let canDebugTime=$state(false);
   let debugResourcePending=$state(false);
   let debugResourceMessage=$state('');
-  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health';
+  let debugCoins=$state<number|undefined>(undefined);
+  const validDebugCoins=$derived(typeof debugCoins==='number'&&Number.isSafeInteger(debugCoins)&&debugCoins>=0&&debugCoins<=1_000_000_000);
+  $effect(()=>{const id=character.id;untrack(()=>{debugCoins=undefined;});});
+  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health'|'set_coins';
   async function changeDebugResource(action:DebugResourceAction){
-    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending)return;
+    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending||(action==='set_coins'&&!validDebugCoins))return;
     const id=character.id;
     debugResourcePending=true;debugResourceMessage='';
     try{
       const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/dev/condition',{
         method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({action,requestId:crypto.randomUUID()})
+        body:JSON.stringify({action,requestId:crypto.randomUUID(),...(action==='set_coins'?{coins:debugCoins}:{})})
       });
       if(character.id!==id)return;
       if(!response.ok){
@@ -702,6 +705,10 @@
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
+                     <label class="debug-coins">Coin balance
+                       <input type="number" min="0" max="1000000000" step="1" placeholder={String(character.coins)} bind:value={debugCoins} disabled={debugResourcePending||activityRunning(currentActivity)}/>
+                     </label>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)||!validDebugCoins} onclick={()=>{void changeDebugResource('set_coins');}}>Set Coins</button>
                    </div>
                    {#if activityRunning(currentActivity)}<small>Finish the current activity before changing resources.</small>{/if}
                    {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
@@ -1051,6 +1058,8 @@
   .debug-resources summary{cursor:pointer;padding:7px 10px;border:1px solid #aa7841;background:#3a2a1b}
   .debug-resource-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
   .debug-resource-buttons button{min-height:36px;white-space:normal}
+  .debug-coins{display:flex;flex-direction:column;gap:2px;max-width:100%}
+  .debug-coins input{box-sizing:border-box;width:130px;max-width:100%;min-height:30px;padding:4px 6px;border:1px solid #aa7841;border-radius:3px;background:#27221c;color:#eed1aa}
   .debug-resources small{display:block;overflow-wrap:anywhere}
   .admin-mode{min-width:0;max-width:100%;color:#c1aa8d;font:12px/1.4 sans-serif}
   .admin-mode summary{cursor:pointer;padding:7px 10px;border:1px dashed #82613b;background:#27221c;color:#d7be99}

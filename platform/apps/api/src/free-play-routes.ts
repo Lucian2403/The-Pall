@@ -195,7 +195,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
   }
  }});
  }
- // Local QA only. Fixed resource targets, owner lock and existing durable receipts.
+ // Local QA only. Validated resource targets, owner lock and existing durable receipts.
  if(developerToolsEnabled())app.post<{Params:{id:string}}>('/api/characters/:id/dev/condition',async(req,reply)=>{
    reply.header('Cache-Control','no-store');
    if(!developerToolsEnabled())return reply.code(404).send({error:'not_found'});
@@ -207,12 +207,15 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))
      return reply.code(415).send({error:'json_required'});
    const body=req.body as Record<string,unknown>|null;
-   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='action,requestId'||
+   if(!body||typeof body!=='object'||Array.isArray(body)||
      typeof body.requestId!=='string'||!UUID.test(body.requestId)||
-     !['stamina','composure','health','restore_health'].includes(String(body.action))||typeof body.action!=='string')
+     typeof body.action!=='string'||!['stamina','composure','health','restore_health','set_coins'].includes(body.action))
      return reply.code(400).send({error:'invalid_body'});
-   const action=body.action,requestId=body.requestId,id=req.params.id;
-   const hash=createHash('sha256').update(JSON.stringify({kind:'debug_condition',action,requestId})).digest('hex');
+   const action=body.action,requestId=body.requestId,id=req.params.id,coins=body.coins;
+   if(Object.keys(body).sort().join(',')!==(action==='set_coins'?'action,coins,requestId':'action,requestId')||
+     (action==='set_coins'&&(typeof coins!=='number'||!Number.isSafeInteger(coins)||coins<0||coins>1_000_000_000)))
+     return reply.code(400).send({error:'invalid_body'});
+   const hash=createHash('sha256').update(JSON.stringify({kind:'debug_condition',action,requestId,...(action==='set_coins'?{coins}:{})})).digest('hex');
    const db=await pool.connect();let open=false;
    try{
      await db.query('BEGIN');open=true;
@@ -229,11 +232,15 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
      else if(action==='health'){
        // Nonlethal; do not apply combat damage or alter clinic records.
        await db.query('UPDATE player_characters SET current_health=LEAST(current_health,GREATEST(1,FLOOR(max_health/2.0)::integer)) WHERE id=$1',[id]);
-     }else{
+     }else if(action==='restore_health'){
        await db.query('UPDATE player_characters SET current_health=max_health WHERE id=$1',[id]);
      }
      await runtime.flush();
-     const result={ok:true,action};
+     // Reconcile any due settlement first, then set the real wallet under the
+     // same character lock. Never modify wages, inventory or settlement records.
+     const savedCoins=action==='set_coins'?Number((await db.query<{coins:string}>(
+       'UPDATE player_characters SET coins=$2 WHERE id=$1 RETURNING coins',[id,coins])).rows[0].coins):null;
+     const result={ok:true,action,...(savedCoins===null?{}:{coins:savedCoins})};
      await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
        [id,requestId,hash,JSON.stringify(result)]);
      await db.query('COMMIT');open=false;
