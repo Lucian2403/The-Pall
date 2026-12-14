@@ -97,6 +97,7 @@ export async function executeWorkCommand(db:pg.PoolClient,id:string,account:stri
 export async function reconcileWorkAccounting(db:pg.PoolClient,id:string,account:string,testNow?:Date):Promise<WorkOutcome>{
   await lockOwner(db,id,account);
   const runtime=await ConditionActivityRuntime.open(db,id,testNow??await serverTime(db),true);
+  if(runtime.persistedProductiveWork?.employment)throw Error('employment_run_not_fixture');
   return runtime.flushProductiveWork();
 }
 

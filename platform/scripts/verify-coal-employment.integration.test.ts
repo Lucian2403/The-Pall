@@ -413,6 +413,19 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){
    const browserId=await seed();
+   // Interleave an archived routine entry between two origin entries. Filter
+   // before cursor pagination, retaining the exact stored prose and owner.
+   const rows=[['qa-origin:1','origin.millhand.1',1,'Origin opening','A chapter from the origin.'],['employment:qa-legacy','employment.coal-unloading',8,'Legacy routine work','Legacy routine work.'],['qa-origin:2','origin.millhand.2',2,'Origin continuation','The next chapter.']];
+   for(const row of rows)await pool.query('INSERT INTO player_character_journal(character_id,task_instance_id,task_id,stage,title,paragraphs,content_version) VALUES($1,$2,$3,$4,$5,$6::jsonb,1)',[browserId,...row.slice(0,4),JSON.stringify([row[4]])]);
+   const journalPage=async(query:string,account=owner)=>app.inject({url:'/api/characters/'+browserId+'/journal?'+query,headers:{'x-test-owner':account}});
+   const page1=(await journalPage('limit=1')).json();
+   assert.equal(page1.completed.length,1);assert.deepEqual(page1.completed[0].paragraphs,[rows[0][4]]);
+   assert.ok(page1.nextCursor);
+   const page2=(await journalPage('limit=1&after='+encodeURIComponent(page1.nextCursor))).json();
+   assert.equal(page2.completed.length,1);assert.deepEqual(page2.completed[0].paragraphs,[rows[2][4]]);assert.equal(page2.nextCursor,null);
+   assert.equal((await journalPage('limit=1',stranger)).statusCode,404);
+   assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_journal WHERE character_id=$1',[browserId])).rows[0].n,3);
+   console.log('PASS Journal interleaved legacy filtering before pagination, exact prose and owner isolation');
    // Verify the two actual entry requests before involving Chromium.
    const detail=await app.inject({url:'/api/characters/'+browserId,headers:{'x-test-owner':owner}});
    assert.equal(detail.statusCode,200,detail.body);

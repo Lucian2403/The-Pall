@@ -91,6 +91,16 @@ export async function runCoalBrowser(characterId,advance){
   assert.equal(await evalJS("document.querySelector('.employment .activity-facts').innerText.includes('Requirements')"),false);
   assert.equal(await evalJS("[...document.querySelectorAll('.employment header a')].some(a=>a.textContent.trim()==='City Map')"),false);
   await equalActions(['Go to Depot','Cancel before starting'],'accepted board action geometry and frames');
+  await button('Review journal');
+  await until(()=>evalJS("document.querySelector('#personal-journal #journal-reading')?.innerText.includes('Coal Unloading')"),'active journal task');
+  await button('Origins');
+  await until(()=>evalJS("document.querySelector('#personal-journal .task-list')?.innerText.includes('Chapter 1')"),'origin chapter');
+  assert.equal(await evalJS("document.querySelector('#personal-journal').innerText.includes('Legacy routine work')"),false);
+  await button('Chronicle');
+  await until(()=>evalJS("document.querySelector('#personal-journal').innerText.includes('No chronicle entries yet.')"),'reserved chronicle');
+  await button('Current');
+  assert.equal(await evalJS("document.querySelector('#journal-reading').innerText.includes('Coal Unloading')"),true);
+  await button('Close journal');
   await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Go to Depot');if(!a)return false;a.click();return true;})()"),'Go to Depot');
   await selectLocation('Depot');await button('Walk there');
   await depotReady();
@@ -131,9 +141,9 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   assert.ok(duration>10000);
   const trustedButton=async(label)=>{
-   const rect=await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return null;b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`),'trusted '+label);
-   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',...rect,button:'left',clickCount:1});
-   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',...rect,button:'left',clickCount:1});
+   await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim()===${JSON.stringify(label)});if(!b)return false;b.focus();return document.activeElement===b})()`),'focus '+label);
+   await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+   await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
   };
   await trustedButton('Start Work');
   await equalActions(['Take a Break','Abandon Work'],'working action geometry and frames');
@@ -153,6 +163,9 @@ export async function runCoalBrowser(characterId,advance){
   await evalJS("import('/src/lib/pall-audio.ts').then(m=>m.setPallAudioSettings({sfxVolume:.55}))");
   await until(()=>evalJS('!window.workTracks[0].paused'),'work sound restored');
   advance(10000);
+  await evalJS("window.dispatchEvent(new Event('focus'))");
+  await text('unfamiliar marks');
+  assert.equal(await evalJS('window.workTracks.length===1&&window.workTracks[0].paused'),true);
   await reload();await text('unfamiliar marks');
   assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
   console.log('PASS real browser: no Start Work confirmation, delay cancelled by break, resume, mute and incident silence');
@@ -171,6 +184,11 @@ export async function runCoalBrowser(characterId,advance){
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);
+  await button('Review journal');
+  await until(()=>evalJS("document.querySelector('#journal-reading')?.innerText.includes('No current tasks.')"),'terminal journal cleared');
+  assert.equal(await evalJS("document.querySelector('#journal-reading').innerText.includes('Coal Unloading')"),false);
+  await button('Close journal');
+  console.log('PASS browser Journal Current, Origins chapters, reserved Chronicle, terminal removal');
   assert.equal(await evalJS("(()=>{const n=document.querySelector('[aria-label=\"Employment settlement\"] .npc-speech');return parseFloat(getComputedStyle(n).fontSize)===17&&getComputedStyle(n).fontStyle==='normal'&&getComputedStyle(n).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(n).textShadow==='none'&&Number(getComputedStyle(n).fontWeight)===400})()"),true);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Direct employment\"]')===null"),true);
   await reload();
