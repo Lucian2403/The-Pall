@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
-import {spawnSync} from 'node:child_process';
+import {spawnSync,execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import pg from 'pg';
@@ -47,6 +47,32 @@ function migrationCli(flags:string[],overrides:Record<string,string>={}){
  if(r.error)throw r.error;
  return {status:r.status,output:r.stdout+r.stderr};
 }
+/** Verify a real PostgreSQL backup in a fresh, disposable CI database. */
+async function verifyBackupRestore(tables:string[]){
+ const container=process.env.J15_POSTGRES_CONTAINER;
+ if(process.env.GITHUB_ACTIONS!=='true'||!container||!(/^[a-f0-9]{64}$/).test(container))throw Error('Coal backup rehearsal requires isolated CI PostgreSQL');
+ const name='pall_coal_restore_'+randomUUID().replaceAll('-','').slice(0,16);
+ const docker=(args:string[],input?:Buffer)=>execFileSync('docker',['exec','-i',container,...args],{input,maxBuffer:32*1024*1024});
+ const url=new URL(connection!);url.pathname='/'+name;
+ const snapshot=async(db:pg.Pool)=>{
+  const rows:Record<string,unknown>={};
+  for(const table of tables){
+   if(!/^[a-z_]+$/.test(table))throw Error('invalid backup table');
+   rows[table]=(await db.query('SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),\'[]\'::jsonb) data FROM "'+table+'" t')).rows[0].data;
+  }
+  return rows;
+ };
+ const before=await snapshot(pool);
+ const dump=docker(['pg_dump','-U','postgres','--format=custom','--no-owner','--no-acl','--schema='+schema,'pall_stage6_test']);
+ assert.ok(dump.length>0);
+ docker(['createdb','-U','postgres',name]);
+ const restored=new pg.Pool({connectionString:url.href,options:'-c search_path='+schema});
+ try{
+  docker(['pg_restore','-U','postgres','--exit-on-error','--no-owner','--no-acl','-d',name],dump);
+  assert.deepEqual(await snapshot(restored),before);
+ }finally{await restored.end();docker(['dropdb','-U','postgres',name]);}
+}
+const backupTables=['player_characters','player_character_employment','player_character_employment_receipts','player_character_journal','player_character_progression','player_character_condition','player_character_activity','player_character_work_detail','player_character_work_effects','player_character_notifications'];
 let now=Date.now()+600000,drawMode:'torn'|'none'|'dark'='torn';
 const advance=(ms:number)=>{now+=ms;};
 async function tx<T>(fn:(db:pg.PoolClient)=>Promise<T>){
@@ -170,6 +196,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure)),{active:false,installed:false});
   await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
+  if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure)),{active:true,installed:false});
@@ -241,7 +268,12 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.incident,null);assert.equal(s.activity.work.plan.checkpointMs,null);assert.equal(s.activity.work.checkpointId,null);assert.equal(s.activity.work.state.checkpointResolved,true);
   assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
   assert.equal(s.conditionSample.deadline,s.activity.work.nextBoundaryAt);
-  assert.equal((await req(id,'/employment',start.command)).activity.id,runId);
+  const [replayedStartA,replayedStartB]=await Promise.all([req(id,'/employment',start.command),req(id,'/employment',start.command)]);
+  assert.deepEqual(replayedStartA,start.s);assert.deepEqual(replayedStartB,start.s);
+  for(const status of [await req(id,'/activity'),await req(id,'/city')]){
+   assert.equal(status.activity.work.plan.checkpointMs,null);assert.equal(status.activity.work.checkpointId,null);assert.equal(status.activity.work.state.checkpointResolved,true);
+   assert.equal(Date.parse(status.activity.work.nextBoundaryAt)-Date.parse(status.serverNow),10000);
+  }
   await req(id,'/city/travel',{destinationId:'job-board',expectedRevision:(await req(id,'/city')).revision,requestId:randomUUID()},owner,409);
   advance(4000);
   s=await req(id,'/employment');
@@ -261,7 +293,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   const chosen=await act(id,s,'choose',{...control(s),choice:'skilled'});
   s=chosen.s;assert.equal(s.activity.work.state.phase,'resolving_incident');
   assert.equal(s.actionOutcome,null);assert.equal(s.incident,null);assert.equal('after' in s.activity.work.state.resolution,false);
-  await req(id,'/employment',chosen.command);
+  const [chosenReplayA,chosenReplayB]=await Promise.all([req(id,'/employment',chosen.command),req(id,'/employment',chosen.command)]);
+  assert.deepEqual(chosenReplayA,chosen.s);assert.deepEqual(chosenReplayB,chosen.s);
   await req(id,'/employment',{kind:'abandon',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,...control(s),confirmed:true},owner,409);
   advance(25000);s=await req(id,'/employment');
   assert.equal(s.activity.work.state.correctionPending,true);
@@ -410,6 +443,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   }
   console.log('PASS hidden conditions/known notice and retained discovery, concealed checkpoint/action outcome, partial abandonment, Poor/Failed deadline settlement and immutable consecutive settlements');
   console.log('PASS explicit direct request, dialogue persistence, decline, revisit, cancel and hidden atomic replacement');
+  if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore([...backupTables,'player_character_employment_history']);console.log('PASS physical post-closure backup and restore including complete historical receipts and settlements');}
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){
    const browserId=await seed();
