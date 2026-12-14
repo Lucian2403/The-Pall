@@ -44,57 +44,56 @@ const councilOfficeAmbienceFile='contracts-scholarship-ambience.mp3';
 const nightAlleyAmbienceFile='night-alley-ambience.mp3';
 const depotAmbienceFile='depot-ambience.mp3';
 const medicalClinicAmbienceFile='medical-clinic-ambience.mp3';
-// Job-specific data; one shared loop owner, not one player per profession.
+// Job-specific event cues, separate from scene-driven ambience.
 const workEffects:Readonly<Record<string,{file:string;gain:number;delayMs:number}>>={
  'work.coal-unloading':{file:'work/coal-unloading.mp3',gain:.8,delayMs:1500}
 };
-let workEffect:{id:string;key:string;working:boolean}|null=null;
+// An event cue is never reconstructed from a scene or activity snapshot.
+let workEffect:{id:string;key:string}|null=null;
 let workTrack:HTMLAudioElement|null=null;
 let workTimer:ReturnType<typeof setTimeout>|null=null;
-let workHasStarted=false,workFailed=false,workPlayPending=false;
-function cancelWorkTimer(){
+let lastWorkCueId:string|null=null;
+function stopWorkEffect(){
  if(workTimer!==null){clearTimeout(workTimer);workTimer=null;}
-}
-function stopWorkEffect(reset=false){
- cancelWorkTimer();
- workTrack?.pause();
- if(reset){workTrack=null;workHasStarted=false;workFailed=false;workPlayPending=false;}
+ const track=workTrack;
+ workEffect=null;workTrack=null;
+ track?.pause();
 }
 function canPlayWorkEffect(){
- return typeof document!=='undefined'&&!document.hidden&&sceneActive&&unlocked&&settings.enabled&&settings.sfxVolume>0&&workEffect?.working&&!workFailed;
+ return typeof document!=='undefined'&&!document.hidden&&sceneActive&&unlocked&&settings.enabled&&settings.sfxVolume>0;
 }
 function updateWorkEffect(){
+ if(!workEffect)return;
  if(!canPlayWorkEffect()){stopWorkEffect();return;}
- const effect=workEffect!,config=workEffects[effect.key];
- if(!config)return;
- if(!workTrack){
-  const track=new Audio(base+config.file);
-  track.loop=true;track.preload='auto';
-  track.addEventListener('error',()=>{if(workTrack===track){workFailed=true;stopWorkEffect();}});
-  workTrack=track;track.load();
- }
- const track=workTrack;
- track.volume=clamp(settings.sfxVolume*config.gain,0,1);
- if(!track.paused||workTimer!==null||workPlayPending)return;
- const play=()=>{
-  workTimer=null;
-  if(track!==workTrack||!canPlayWorkEffect())return;
-  workPlayPending=true;
-  void track.play().then(()=>{
-   if(track!==workTrack||!canPlayWorkEffect())track.pause();
-   else workHasStarted=true;
-  }).catch(()=>{}).finally(()=>{if(track===workTrack)workPlayPending=false;});
- };
- if(workHasStarted)play();
- else workTimer=setTimeout(play,config.delayMs);
+ if(workTrack)workTrack.volume=clamp(settings.sfxVolume*workEffects[workEffect.key].gain,0,1);
 }
-/** Consume only a server-confirmed activity projection. Same run/phase refreshes
- * neither restart the delay nor instantiate duplicate players. */
+/** Only a fresh successful Start Work command calls this. Interruption or
+ * silence consumes the cue; no later gesture, snapshot or resume replays it. */
+export function playEmploymentStartCue(run:{id:string;key:string}){
+ const config=workEffects[run.key];
+ if(!config||lastWorkCueId===run.id)return;
+ lastWorkCueId=run.id;
+ stopWorkEffect();
+ if(!canPlayWorkEffect())return;
+ workEffect=run;
+ const track=new Audio(base+config.file);
+ track.loop=false;track.preload='auto';
+ workTrack=track;
+ track.volume=clamp(settings.sfxVolume*config.gain,0,1);
+ track.addEventListener('error',()=>{if(workTrack===track)stopWorkEffect();});
+ track.addEventListener('ended',()=>{if(workTrack===track)stopWorkEffect();});
+ track.load();
+ if(workTrack!==track)return;
+ workTimer=setTimeout(()=>{
+  workTimer=null;
+  if(workTrack!==track||!canPlayWorkEffect()){if(workTrack===track)stopWorkEffect();return;}
+  void track.play().then(()=>{if(workTrack!==track||!canPlayWorkEffect())track.pause();})
+   .catch(()=>{if(workTrack===track)stopWorkEffect();});
+ },config.delayMs);
+}
+/** Server projections can cancel an event cue, never start or resume one. */
 export function syncEmploymentAudio(run:{id:string;key:string;working:boolean}|null){
- const next=run&&workEffects[run.key]?run:null;
- if(workEffect?.id!==next?.id||workEffect?.key!==next?.key)stopWorkEffect(true);
- workEffect=next;
- updateWorkEffect();
+ if(workEffect&&(!run?.working||run.id!==workEffect.id||run.key!==workEffect.key))stopWorkEffect();
 }
 
 const FADE_IN=4;

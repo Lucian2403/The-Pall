@@ -112,7 +112,8 @@
   // server-confirmed introduction is complete, travel is not locked by the
   // current activity, AND a real map route has been supplied.
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
-  const freePlayView=$derived(activePage==='overview'||activePage==='jobs');
+  const freePlayCharacter=$derived(tutorialComplete&&activePage==='character');
+  const freePlayView=$derived(activePage==='overview'||activePage==='jobs'||freePlayCharacter);
   let fallbackStatus=$state<TimedActivityStatus|null>(null);
   let fallbackRefresh:(()=>Promise<boolean>)|undefined;
   let stopPending=$state(false),stopMessage=$state('');
@@ -595,9 +596,9 @@
             <img src="/ui-kit/icons/character-coins.svg" alt="" aria-hidden="true" width="25" height="25"/>
             <span><small>Coins</small><strong>{character.coins}</strong></span>
           </div>
-          <div class="stat stage">
+          {#if !freePlayCharacter}<div class="stat stage">
             <span><small>Introduction</small><strong>{freePlayView?'Completed':introStage+' / VIII'}</strong></span>
-          </div>
+          </div>{/if}
         </div>
         <div class="top-tools" role="group" aria-label="Notifications, chat, sound and account">
           {#if tutorialComplete&&currentStatus?.notifications}

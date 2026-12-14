@@ -269,7 +269,7 @@ test('Job Board is one read-only Free Play preview at an enabled travel destinat
  const shell=source('apps/web/src/lib/TutorialShell.svelte');
  const city=source('apps/web/src/lib/CityOverview.svelte');
  const data=source('apps/web/src/lib/job-board-preview.ts');
- assert.ok(shell.includes('href={jobsHref}')&&city.includes('return jobBoardHref(characterId)')&&city.includes('city?.currentLocationId==="job-board"&&!city.journey'));
+ assert.ok(shell.includes('href={jobsHref}')&&city.includes('return cityLocationHref(characterId,p)')&&city.includes('city?.currentLocationId==="job-board"&&!city.journey'));
  assert.ok(data.includes("'/overview?view=jobs'"));
  assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('onAccept={()=>acceptPreview(job)}'));
  const card=source('apps/web/src/lib/JobNoticeCard.svelte');
@@ -346,4 +346,20 @@ test('Player-facing durations are human readable without changing underlying tim
   assert.ok(bytes[20]&0x10,'Alpha channel: '+path);
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),expected[path],path);
  }
+ });
+
+ test('Current scene resolves only implemented physical routes and respects travel',async()=>{
+ const {currentSceneHref,cityLocationHref,cityLocationLabel}=await import('../apps/web/src/lib/city-scene.ts');
+ const root='/characters/qa';
+ const points=CITY_OVERVIEW.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p);
+ const state={...CITY_OVERVIEW,pointsOfInterest:points,currentLocationId:points[0].id,revision:0,journey:null,serverNow:new Date(0).toISOString(),arrived:false};
+ assert.equal(currentSceneHref('qa',state),root+'/home');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'job-board'}),root+'/overview?view=jobs');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'depot'}),root+'/overview?view=depot');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'clinic'}),root+'/overview');
+ assert.equal(cityLocationHref('qa',{...points[0],availability:'available',destination:'nonexistent'}),null);
+ const travelling={...state,journey:{originId:state.currentLocationId,destinationId:'depot',startedAt:state.serverNow,arrivesAt:new Date(1000).toISOString()}};
+ assert.equal(currentSceneHref('qa',travelling),root+'/overview');
+ assert.equal(cityLocationLabel(travelling),'Travelling to Depot');
+ assert.equal(cityLocationLabel({...state,currentLocationId:'depot'}),'Depot');
  });

@@ -38,3 +38,7 @@ The dark frame and coin stack match the supplied notice reference. Job activity 
 ## Owner-supplied Coal working SFX
 
 `apps/web/static/audio/the-pall/work/coal-unloading.mp3` is the original supplied 2.53 s mono 44.1 kHz clip (102444 bytes; Git blob `5703b2ac68139938ffca66b224465ad435940d97`, peak −3.1 dBFS, mean −27.9 dBFS). Shared `workEffects` registry in `pall-audio.ts` maps the activity key to this loop, gain 0.8 × SFX slider, 1500 ms initial delay; no per-job playback code. Subjective mix balance requires local listening. No art changes.
+
+### Final owner acceptance amendment — one-shot cue
+
+The supplied Coal clip is an event-driven SFX, not ambience. Only a fresh successful Start Work response schedules it once (1500 ms, existing .8 gain). Activity projections can cancel, never initiate or resume playback. Reload, reconnect, navigation, repeated command receipts, break/resume and incident resolution must not replay it. Muting, leaving the scene, interruption or missing media consume the pending cue silently. Existing scene ambience remains separately owned.

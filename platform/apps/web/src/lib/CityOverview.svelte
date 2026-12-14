@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
-    import {jobBoardHref} from "./job-board-preview";
+    import {cityLocationHref} from "./city-scene";
     import JobBoard from "./JobBoard.svelte";
     import EmploymentPanel from "./EmploymentPanel.svelte";
     import {
@@ -56,7 +56,6 @@
             encodeURIComponent(characterId) +
             "/free-play/city",
     );
-    const root = $derived("/characters/" + encodeURIComponent(characterId));
     const points = $derived(
         [...(city?.pointsOfInterest ?? [])].sort(
             (a, b) => a.displayOrder - b.displayOrder,
@@ -110,13 +109,7 @@
             : 0,
     );
     function href(p: CityPointOfInterest | undefined) {
-        if(p?.availability==="available"&&p.destination==="jobs")return jobBoardHref(characterId);
-        if(p?.availability==="available"&&p.destination==="employment-depot")return root+"/overview?view=depot";
-        return p?.availability === "available" &&
-            p.destination &&
-            /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(p.destination)
-            ? root + "/" + p.destination
-            : null;
+        return cityLocationHref(characterId,p);
     }
     function select(id: string) {
         selectedId = id;

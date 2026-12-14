@@ -21,7 +21,8 @@ for(const fragment of [
   "fetch('/api/characters/' + encodeURIComponent(page.params.id!), {cache: 'no-store'})",
   'response.status === 401','response.status === 404',
   '<TutorialShell {character} activePage="character"',
-  "smithingBackdrop={character.origin==='Millhand'}",
+  "smithingBackdrop={!freePlay&&character.origin==='Millhand'}",
+  'compactBanner={freePlay}', 'sceneLocation={freePlay?physicalLocation:undefined}',
   "cityMap={character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'",
   '<CharacterHome {character} {activityStatus}/>',
   'avatarId?: string | null;',
@@ -345,5 +346,7 @@ assert.ok(panelMarkup.includes('import {majorSkillDisplayLevel}') &&
   panelMarkup.includes("origin==='Bellrunner'&&major==='Industry'&&skill==='Hauling'"),
   'The skills list and window must explain the Bellrunner route +1 and Hauling I preview');
 
+assert.ok(markup.includes('class:management={freePlay}')&&markup.includes('style={freePlay?undefined:')&&markup.includes('{#if !freePlay}<aside class="personal-notices"')&&markup.includes('{#if !freePlay}{#if !newArrival}'),'Completed introduction must use neutral management sheet without tutorial notices or work orders');
+assert.ok(route.includes("fetch(base+'/city'")&&route.includes('cityLocationLabel(city)')&&shell.includes('!freePlayCharacter'),'Free Play Character uses authoritative location and hides introduction status');
 console.log('PASS: Wide unframed notice, readable parchment attributes, framed skill dropdowns, six original resource icons with honest API state and existing game contracts.');
 

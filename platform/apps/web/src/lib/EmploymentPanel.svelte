@@ -6,7 +6,7 @@
  import JobNoticeCard from './JobNoticeCard.svelte';
  import EmploymentLocationScene from './EmploymentLocationScene.svelte';
  import {employmentAssets} from './city-map-assets';
- import {claimDepotAmbience} from './pall-audio';
+ import {claimDepotAmbience,playEmploymentStartCue} from './pall-audio';
  import type {PreviewJob} from './job-board-preview';
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
@@ -98,7 +98,13 @@
    // A retry can return its historical receipt, not the latest world state.
    // Reconcile before applying it to the live UI or starting audio.
    if(retry){const latest=await fetch(base,{cache:'no-store'});if(!latest.ok)throw Error('Could not load work. Try again.');apply(await latest.json());}
-   else apply(committed);
+   else {
+    apply(committed);
+    // A receipt retry or a read is not a new Start Work event.
+    const run=committed.activity;
+    if(!disposed&&payload.kind==='start'&&snapshot?.activity?.id===run?.id&&snapshot?.revision===committed.revision&&run?.accountingPolicy==='productive_work'&&run.work.state.phase==='working')
+     playEmploymentStartCue(run);
+   }
    if(payload.kind==='prepare')reviewRequired=false;
    uncertain=null;
   }catch(e){if(!disposed)error=(e as Error).message;}
