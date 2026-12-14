@@ -108,7 +108,7 @@ export async function runCoalBrowser(characterId,advance,audit){
      await delay(11000);
      networkGap=!(await decision());
      console.log('INCIDENT_BROWSER_NETWORK '+JSON.stringify({automaticRecovery:!networkGap,selection}));
-     if(networkGap)await evalJS("window.dispatchEvent(new Event('focus'))");
+     assert.equal(networkGap,false,'Failed checkpoint GET must retry automatically, without focus or navigation');
     }
     await until(decision,'real automatic incident presentation',25000);
     const shown=await decision();
@@ -122,6 +122,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
     const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
     if(seconds){await text('Resolving incident');advance(seconds*1000);}
+    else await text('Take a Break'); // zero-duration choice must commit before advancing the test clock
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }

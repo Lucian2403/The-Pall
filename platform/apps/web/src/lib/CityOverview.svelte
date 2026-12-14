@@ -190,7 +190,13 @@
             )
                 throw Error("City data unavailable");
             await apply(snapshot);
-            if(employmentView)await employmentView.refresh();
+            const panel=employmentView;
+            if(panel&&!await panel.refresh()&&!disposed&&employmentView===panel){
+                // City status can already be paused at a mandatory decision
+                // (no next deadline). Do not lose the panel confirmation.
+                activitySync?.retryConfirmation();
+                return false;
+            }
             return true;
         } catch (error) {
             if (!disposed) {

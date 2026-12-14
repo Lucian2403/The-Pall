@@ -66,3 +66,26 @@ test('J1.5 failed and hidden deadline confirmations resume without background po
  await Promise.resolve();await Promise.resolve();assert.equal(calls,2);
  await b.tick(60000);assert.equal(calls,2);
 });
+
+
+test('A blocked activity keeps one panel confirmation retry after its deadline becomes null',async t=>{
+ const b=browser(t);let calls=0;
+ const sync=createActivitySync(async()=>{
+  calls++;
+  if(calls===1){
+   // City read reached the checkpoint, then employment-panel read failed.
+   sync.update(undefined,null);
+   sync.retryConfirmation();
+   return false;
+  }
+  if(calls===2)return false; // a further interrupted read cannot lose the retry
+  sync.update(undefined,null);return true;
+ });
+ b.onCleanup(()=>sync.dispose());
+ sync.update(start,end,0);
+ await b.tick(1150);assert.equal(calls,1);
+ await b.tick(4999);assert.equal(calls,1);
+ await b.tick(1);assert.equal(calls,2);
+ await b.tick(5000);assert.equal(calls,3);
+ await b.tick(60000);assert.equal(calls,3,'No idle polling once panel is confirmed');
+});
