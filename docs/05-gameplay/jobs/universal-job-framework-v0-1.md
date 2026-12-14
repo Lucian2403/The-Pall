@@ -487,3 +487,7 @@ All ten initial Skilled actions use Focus. Of the ten initial Risky actions, onl
 5. Outcome resolution.
 
 Architecture review and staged development prompt follow these approvals. Existing initial Coal tuning remains intact; exact incident costs, numerical balance, other family workload/equipment values, progression, wage scale, detailed outcome branches, and unresolved lifecycle/generator questions are not settled here.
+
+## Coal closure amendment
+
+The Start Work control itself confirms the reviewed estimate. Submit existing confirmed command immediately; retain exact duration/cost validation, revision/receipt checks and review on changed estimate. Abandonment confirmation remains. Routine employment exists only in Current; terminal rewards and qualification are immutable history independent of Origins/Chronicle. Play job-specific working SFX through the centralized effects configuration only on a server-confirmed working phase, with approximately 1.5-second initial delay, cancellation of pending playback on interruption, one loop per current run, and mute/volume/visibility handling. Pause during breaks/decisions/resolution, resume on productive work, stop at settlement/abandonment. Missing audio is silent. Other professions remain gated.

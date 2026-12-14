@@ -16,7 +16,7 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
-import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning} from '@the-pall/game-core';
+import {employmentWorkloadXp,employmentActionXp,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
 
 const connection=process.env.STAGE6_TEST_DATABASE_URL;
@@ -143,7 +143,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -156,13 +156,27 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
   const preflight=migrationCli(['--check']);
   assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
+  // Upgrade an actual 0034-only installation with old history and receipts.
+  const legacyId=await seed(),legacyContract=randomUUID(),legacyRun=randomUUID(),legacyRequest=randomUUID();
+  const legacyResult={contractId:legacyContract,runId:legacyRun,performance:'satisfactory',coins:30,xp:exactXp(600n),rankGained:true,dialogue:'Historical'};
+  await tx(async db=>{
+   await db.query(migration);
+   await db.query('INSERT INTO player_character_employment(character_id,state) VALUES($1,$2::jsonb)',[legacyId,JSON.stringify({offers:initialEmploymentOffers(legacyId),lastResult:legacyResult,active:null,history:{completedJobs:1,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null},dialogue:{},lastPlayerLine:null})]);
+   await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[legacyId,legacyRequest,'legacy-hash']);
+  });
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
+  assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true)),{active:true,installed:false});
-  console.log('PASS local migration CLI: production/remote/ambiguous/unconfirmed refused, preflight and isolated activation');
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure)),{active:true,installed:false});
+  const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
+  assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
+  assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
+  console.log('PASS local migration CLI: production/remote/ambiguous/unconfirmed refused, fresh/upgrade rollback, legacy preservation and isolated activation');
   const resolver=async(headers:any)=>headers['x-test-owner']==='unauthenticated'?null:{user:{id:String(headers['x-test-owner']??owner),emailVerified:true}};
   registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now),testEmploymentEntropy:upper=>{
    if(drawMode==='none')return 0n;
@@ -189,28 +203,58 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal('incidentCatalogue' in offer,false);
   assert.equal('darkDescription' in offer,false);
   assert.deepEqual(offer.incidentRules,{possible:true,avoidable:true});
-  s=(await act(id,s,'accept',{},offer.identity.contractId)).s;
-  assert.equal(s.board[0].status,'reserved');
+  // Two concurrent requests using the same revision: only one acceptance.
+  const commands=Array.from({length:2},()=>({kind:'accept',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId}));
+  const responses=await Promise.all(commands.map(payload=>app.inject({method:'POST',url:base(id)+'/employment',headers:{'x-test-owner':owner,origin,'content-type':'application/json'},payload})));
+  assert.deepEqual(responses.map(r=>r.statusCode).sort(),[200,409]);
+  const winner=responses.findIndex(r=>r.statusCode===200),acceptedReceipt=responses[winner].json();
+  s=acceptedReceipt;assert.equal(s.board[0].status,'reserved');
+  assert.equal(s.accepted.acceptanceEpisode,commands[winner].requestId);
+  assert.equal(s.employmentTask.title,offer.name);
+  assert.deepEqual(await req(id,'/employment',commands[winner]),acceptedReceipt);
+  const firstEpisode=s.accepted.acceptanceEpisode;
+  const initialCoins=s.coins,initialProgression=s.progression;
   s=(await act(id,s,'cancel')).s;
-  assert.equal(s.board[0].offer.identity.contractId,offer.identity.contractId);
+  assert.equal(s.employmentTask,null);assert.equal(s.coins,initialCoins);assert.deepEqual(s.progression,initialProgression);
+  assert.deepEqual(s.board[0].offer,offer);
+  assert.deepEqual(await req(id,'/employment',commands[winner]),acceptedReceipt);
+  assert.equal((await req(id,'/employment')).accepted,null);
+  await req(id,'/employment',{...commands[winner],contractId:randomUUID()},owner,409);
+  const legacyJournal='employment:settlement:'+randomUUID();
+  await pool.query("INSERT INTO player_character_journal(character_id,task_instance_id,task_id,stage,title,paragraphs) VALUES($1,$2,'employment.coal-unloading',8,'Legacy routine work','[\"Legacy routine work.\"]'::jsonb)",[id,legacyJournal]);
+  const journalPath='/api/characters/'+id+'/journal';
+  assert.equal((await app.inject({url:journalPath,headers:{'x-test-owner':owner}})).json().completed.length,0);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_journal WHERE character_id=$1',[id])).rows[0].n,1);
   s=await prepare(id,s,offer.identity.contractId);
+  assert.notEqual(s.accepted.acceptanceEpisode,firstEpisode);
+  assert.equal(s.notifications.items.filter((n:any)=>n.kind==='employment.accepted').length,2);
+  assert.equal(s.accepted.contract.condition!==undefined,true);
+  assert.equal(s.employmentTask.entries[0],'I have reviewed the work. I need to start.');
   console.log('PASS server-side automatic reporting, timed arrival, owner/location checks and idempotent reconnect');
+  console.log('PASS concurrent acceptance, exact cancellation, historical replay, new episode notifications and current-only Journal');
   const initial=s.coins,plan=s.quote;
+  await req(id,'/employment',{kind:'start',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,durationMs:1,staminaUnits:0,confirmed:true},owner,409);
   const start=await act(id,s,'start',{durationMs:plan.durationMs,staminaUnits:plan.costs.stamina,confirmed:true});
   s=start.s;const runId=s.activity.id;
   assert.equal(s.activity.key,'work.coal-unloading');
+  assert.equal(s.incident,null);assert.equal(s.activity.work.plan.checkpointMs,null);assert.equal(s.activity.work.checkpointId,null);assert.equal(s.activity.work.state.checkpointResolved,true);
+  assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
+  assert.equal(s.conditionSample.deadline,s.activity.work.nextBoundaryAt);
   assert.equal((await req(id,'/employment',start.command)).activity.id,runId);
   await req(id,'/city/travel',{destinationId:'job-board',expectedRevision:(await req(id,'/city')).revision,requestId:randomUUID()},owner,409);
   advance(4000);
   s=await req(id,'/employment');
   s=(await act(id,s,'break',control(s))).s;
   assert.equal(s.activity.work.state.progressMs,4000);
+  assert.deepEqual(s.employmentTask.entries,['I am taking a break.']);
   advance(1000);s=await req(id,'/employment');
   assert.equal(s.activity.work.state.progressMs,4000);
   s=(await act(id,s,'resume',control(s))).s;
   advance(6000);s=await req(id,'/employment');
   assert.equal(s.activity.work.state.phase,'awaiting_decision');
   assert.equal(s.activity.work.state.progressMs,10000);
+  assert.deepEqual(s.employmentTask.entries,['I need to decide how to handle the incident.']);
+  assert.equal(s.activity.work.plan.checkpointMs,10000);assert.ok(s.activity.work.checkpointId);
   assert.match(s.incident.description,/coal sack has split/);
   assert.equal(s.notifications.items.filter((n:any)=>n.kind==='employment.incident').length,1);
   const chosen=await act(id,s,'choose',{...control(s),choice:'skilled'});
@@ -225,6 +269,15 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=corrected.s;await req(id,'/employment',corrected.command);
   advance(45000+plan.durationMs-10000);
   // Ordinary shared status, NOT the employment endpoint, must settle.
+  // Force a failure at the history boundary after wage/XP writes. The entire
+  // transaction, including the old offer and work state, must roll back.
+  const beforeRollback=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
+  const beforeLedger=(await pool.query('SELECT state FROM player_character_progression WHERE character_id=$1',[id])).rows[0].state;
+  await pool.query("ALTER TABLE player_character_employment_history ADD CONSTRAINT qa_reject_settlement CHECK(legacy OR FALSE)");
+  try{await req(id,'/activity',undefined,owner,500);}finally{await pool.query('ALTER TABLE player_character_employment_history DROP CONSTRAINT qa_reject_settlement');}
+  assert.deepEqual((await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state,beforeRollback);
+  assert.deepEqual((await pool.query('SELECT state FROM player_character_progression WHERE character_id=$1',[id])).rows[0].state,beforeLedger);
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),initial);
   await req(id,'/activity');
   s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.activity.work.state.phase,'completed');
@@ -240,7 +293,17 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await req(id,'/employment')).coins,balance);
   assert.equal((await pool.query("SELECT count(*)::int n FROM player_character_work_effects WHERE character_id=$1 AND run_id=$2",[id,runId])).rows[0].n,3);
   const journal=await app.inject({url:'/api/characters/'+id+'/journal',headers:{'x-test-owner':owner}});
-  assert.equal(journal.statusCode,200);assert.ok(journal.json().completed.some((j:any)=>j.taskInstanceId==='employment:settlement:'+runId));
+  assert.equal(journal.statusCode,200);assert.equal(journal.json().completed.length,0);
+  assert.equal(s.employmentTask,null);
+  const history1=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0];
+  assert.equal(history1.run_id,runId);assert.equal(history1.contract_id,offer.identity.contractId);assert.deepEqual(history1.result,s.lastResult);
+  assert.equal(history1.contract.identity.contractId,offer.identity.contractId);assert.equal(history1.legacy,false);
+  assert.equal(history1.contract.wageCoins,offer.wageCoins);assert.equal(history1.qualification.rankAfter,s.progression.rank.Hauling);
+  assert.deepEqual(await req(id,'/employment',start.command),start.s);
+  assert.deepEqual(await req(id,'/employment',corrected.command),corrected.s);
+  assert.equal((await req(id,'/employment')).coins,balance);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_journal WHERE character_id=$1',[id])).rows[0].n,1);
+  console.log('PASS rollback at settlement, immutable history, historical start/choice replay and no narrative archive writes');
   // Board settlement must not reveal the independently retained direct offer.
   assert.equal(s.direct,null);assert.equal(s.directRequested,false);
   const retained=await storedDirect(id);
@@ -275,6 +338,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.showSettlement,false);assert.equal(s.lastResult.runId,runId);
   const q=s.quote;
   s=(await act(id,s,'start',{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true})).s;
+  assert.equal(s.activity.work.plan.checkpointMs,null);assert.equal(s.activity.work.state.checkpointResolved,true);assert.equal(s.activity.work.checkpointId,null);
+  assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
   advance(q.durationMs);s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.progression.rank.Hauling,1);
   assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
@@ -282,11 +347,41 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   const replacement=await storedDirect(id);assert.notEqual(replacement.identity.contractId,direct.identity.contractId);
   assert.deepEqual(await storedDirect(id),replacement);
   const result=s.lastResult;
+  const histories=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1 ORDER BY settled_at',[id])).rows;
+  assert.equal(histories.length,2);assert.deepEqual(histories[0],history1);assert.deepEqual(histories[1].result,result);
   assert.deepEqual((await req(id,'/employment')).lastResult,result);
   assert.equal(s.showSettlement,true);
   await travel(id,'job-board');await travel(id,'depot');
   const returned=await req(id,'/employment');assert.equal(returned.showSettlement,false);assert.deepEqual(returned.lastResult,result);assert.equal(returned.direct,null);
   const again=(await request(id,returned)).s;assert.equal(again.direct.identity.contractId,replacement.identity.contractId);
+  // Force each notice/condition pair without altering runtime generation, so
+  // hidden disclosure tests do not depend on a random generated notice.
+  for(const known of [false,true]){
+   const probe=await seed();await travel(probe,'job-board');let snap=await req(probe,'/employment');
+   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'damaged',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts:{knownTornSacks:true},notice:known?'coal-damaged':'coal-standard'});
+   await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,'{offers,board,slots,0,offer}',$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms)]);
+   snap=await req(probe,'/employment');const exposed=snap.board[0].offer;
+   assert.equal('condition' in exposed,known);assert.equal('knownFacts' in exposed,known);
+   snap=(await act(probe,snap,'accept',{},terms.identity.contractId)).s;
+   assert.equal('condition' in snap.accepted.contract,known);
+   await travel(probe,'depot');snap=await req(probe,'/employment');
+   assert.equal('condition' in snap.accepted.contract,known);
+   snap=(await act(probe,snap,'inspect')).s;
+   assert.equal(snap.accepted.contract.condition,'damaged');assert.equal(snap.accepted.contract.knownFacts.knownTornSacks,true);
+   snap=(await act(probe,snap,'cancel')).s;assert.equal(snap.employmentTask,null);
+  }
+  // Abandon partial work and verify no pay, exact partial practice, terminal
+  // history and current task removal.
+  let partial=await prepare(id,again,replacement.identity.contractId);
+  const partialQuote=partial.quote,partialCoins=partial.coins;
+  partial=(await act(id,partial,'start',{durationMs:partialQuote.durationMs,staminaUnits:partialQuote.costs.stamina,confirmed:true})).s;
+  advance(1000);partial=await req(id,'/employment');
+  const abandoned=await act(id,partial,'abandon',{...control(partial),confirmed:true});
+  assert.equal(abandoned.s.lastResult.performance,'abandoned');assert.equal(abandoned.s.coins,partialCoins);assert.equal(abandoned.s.lastResult.coins,0);assert.equal(abandoned.s.employmentTask,null);
+  assert.ok(BigInt(abandoned.s.lastResult.xp.numerator)>0n);
+  assert.deepEqual(await req(id,'/employment',abandoned.command),abandoned.s);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].n,3);
+  console.log('PASS hidden conditions/known notice, concealed checkpoint for selected/no incident, partial abandonment, immutable consecutive settlements');
   console.log('PASS explicit direct request, dialogue persistence, decline, revisit, cancel and hidden atomic replacement');
   console.log('PASS Coal migration, authentication, reservation, correction, offline wages/XP and direct replacement');
   if(process.env.COAL_BROWSER==='1'){

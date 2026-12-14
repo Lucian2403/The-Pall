@@ -34,3 +34,7 @@ All nine transparent WebP files are stored unchanged in `apps/web/static/ui-kit/
 | Pay_Icon.webp | icons/pay-pouch.webp | Reserved for future use |
 
 The dark frame and coin stack match the supplied notice reference. Job activity controls reuse the supplied dark Accept Job frame for primary actions and the light parchment frame for secondary actions. Both share equal dimensions within each step; long decision content can expand rather than truncate. CSS-only nine-slice scaling preserves corner geometry. Unrelated scene controls remain unchanged. The source-image reference mockup is not a production asset. Automated checks verify original blob hashes, alpha flags, loaded dimensions and the existing employment lifecycle.
+
+## Owner-supplied Coal working SFX
+
+`apps/web/static/audio/the-pall/work/coal-unloading.mp3` is the original supplied 2.53 s mono 44.1 kHz clip (102444 bytes; Git blob `5703b2ac68139938ffca66b224465ad435940d97`, peak −3.1 dBFS, mean −27.9 dBFS). Shared `workEffects` registry in `pall-audio.ts` maps the activity key to this loop, gain 0.8 × SFX slider, 1500 ms initial delay; no per-job playback code. Subjective mix balance requires local listening. No art changes.

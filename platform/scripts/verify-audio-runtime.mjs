@@ -340,6 +340,32 @@ assert.equal(clinic.paused,true,'Leaving the clinic stops ambient playback immed
 assert.equal(clinic.currentTime,0,'Leaving the clinic resets the ambient loop.');
 assert.equal(status().ambience,'Only in an illustrated environment');
 
+// Deterministic short-loop lifecycle using the real centralized audio module.
+const work={id:'coal-1',key:'work.coal-unloading',working:true};
+engine.syncEmploymentAudio(work);
+const workAudio=find('work/coal-unloading.mp3');
+assert.ok(workAudio&&workAudio.loop);assert.equal(workAudio.paused,true);
+engine.syncEmploymentAudio({...work,working:false});
+await new Promise(resolve=>setTimeout(resolve,1600));
+assert.equal(workAudio.paused,true,'Break cancels pending delay.');
+engine.syncEmploymentAudio(work);
+engine.syncEmploymentAudio(work);
+await new Promise(resolve=>setTimeout(resolve,1600));await flush();
+assert.equal(workAudio.paused,false);assert.equal(players.filter(p=>p.src.endsWith('work/coal-unloading.mp3')).length,1);
+assert.equal(workAudio.volume,.4);
+engine.setPallAudioSettings({sfxVolume:.25});assert.equal(workAudio.volume,.2);
+engine.syncEmploymentAudio({...work,working:false});assert.equal(workAudio.paused,true);
+engine.syncEmploymentAudio(work);await flush();assert.equal(workAudio.paused,false);
+engine.setPallAudioSettings({enabled:false});assert.equal(workAudio.paused,true);
+engine.setPallAudioSettings({enabled:true});await flush();assert.equal(workAudio.paused,false);
+document.hidden=true;document.dispatch('visibilitychange');assert.equal(workAudio.paused,true);
+document.hidden=false;document.dispatch('visibilitychange');await flush();assert.equal(workAudio.paused,false);
+engine.syncEmploymentAudio(null);assert.equal(workAudio.paused,true);
+engine.syncEmploymentAudio({id:'coal-2',key:work.key,working:true});
+const failed=players.at(-1);failed.emit('error');
+await new Promise(resolve=>setTimeout(resolve,1600));assert.equal(failed.paused,true);
+engine.syncEmploymentAudio(null);
+console.log('PASS job SFX delay, deduplication, pause/resume, volume, mute, visibility and missing-file silence');
 engine.setPallAudioScene(false);
 const inactiveCount=contexts[0].started;
 engine.playCoinTransactionSfx();

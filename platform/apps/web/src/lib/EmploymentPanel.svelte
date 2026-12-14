@@ -26,7 +26,7 @@
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|'depot';city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
- let uncertain=$state<Record<string,unknown>|null>(null),disposed=false;
+ let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
  const accepted=$derived(snapshot?.accepted??null);
@@ -40,7 +40,7 @@
   return {id:offer.identity.contractId,title:offer.name,employer:offer.employerName,faction:offer.workplaceName,family:offer.major,skill:offer.specialization,
    description:offer.notice.text,pay:offer.wageCoins,distance:Math.ceil((distance(offer)??0)/60),minutes:Math.ceil(offer.baseDurationSeconds/60)};
  }
- const quote=$derived(snapshot?.quote&&accepted?.preparation?.equipment===equipment&&accepted.preparation.approach===approach?snapshot.quote:null);
+ const quote=$derived(!reviewRequired&&snapshot?.quote&&accepted?.preparation?.equipment===equipment&&accepted.preparation.approach===approach?snapshot.quote:null);
  const preview=$derived(quote&&accepted?workPreview(quote,employmentWarnings(quote,accepted.contract.incidentRules,approach?accepted.contract.approaches[approach]?.avoidableRiskPercent:undefined)):null);
  function changePreparation(id:string,value:string){
   if(id==='equipment')equipment=value as EquipmentId;
@@ -56,6 +56,7 @@
   const current=next.accepted;
   if(current){
    const changedContract=before?.contract.identity.contractId!==current.contract.identity.contractId;
+   if(changedContract)reviewRequired=false;
    const saved=current.preparation;
    const changedPreparation=saved&&(changedContract||before?.preparation?.equipment!==saved.equipment||before?.preparation?.approach!==saved.approach);
    if(saved&&changedPreparation){equipment=saved.equipment;approach=saved.approach;}
@@ -89,6 +90,7 @@
    const res=await fetch(base,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
    if(!res.ok){
     const body=await res.json().catch(()=>({}));
+    if(body.error==='employment_quote_changed')reviewRequired=true;
     if(res.status<500){uncertain=null;refreshAfter=true;}
     throw Error(friendlyError(body.error));
    }
@@ -97,6 +99,7 @@
    // Reconcile before applying it to the live UI or starting audio.
    if(retry){const latest=await fetch(base,{cache:'no-store'});if(!latest.ok)throw Error('Could not load work. Try again.');apply(await latest.json());}
    else apply(committed);
+   if(payload.kind==='prepare')reviewRequired=false;
    uncertain=null;
   }catch(e){if(!disposed)error=(e as Error).message;}
   finally{busy=false;}

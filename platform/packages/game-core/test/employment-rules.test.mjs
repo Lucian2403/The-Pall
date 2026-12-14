@@ -80,3 +80,13 @@ test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
  assert.equal(evaluateCoalSettlement(careful,360000,360000,900000,30,false).coins,14);
  assert.equal(evaluateCoalSettlement(careful,360000,360000,900000,0,false).performance,'excellent');
 });
+
+ test('Coal exact reference efficiency and medium safe-resolution settlement fixture',()=>{
+ const c=contract(),p=quoteEmploymentPlan(c,'handcart','careful',20,condition(25),true);
+ assert.equal(p.durationMs,232650);assert.equal(p.costs.stamina,9.024*U);
+ const base=quoteEmploymentPlan(c,'handcart','standard',0,condition(),true);
+ assert.equal(base.durationMs+45000,225000);assert.equal(base.costs.stamina+2*U,14*U);
+ assert.equal(evaluateCoalSettlement(c,base.durationMs,base.durationMs,225000,0,false).coins,33);
+ assert.equal(number(employmentWorkloadXp(c,base.durationMs,base.durationMs,0)),600);
+ assert.equal(number(employmentActionXp(c.incidentCatalogue[0].actions[0],0,true)),25);
+ });
