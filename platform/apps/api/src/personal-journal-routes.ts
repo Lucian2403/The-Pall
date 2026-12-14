@@ -41,6 +41,7 @@ export function registerPersonalJournalRoutes(app:FastifyInstance,options:{
    `SELECT task_instance_id,task_id,stage,title,paragraphs,choices,outcome,
            content_version,completed_at,sequence
     FROM player_character_journal WHERE character_id=$1 AND sequence>$2
+      AND task_id NOT LIKE 'employment.%' AND task_instance_id NOT LIKE 'employment:%'
     ORDER BY sequence ASC LIMIT $3`,
    [req.params.id,after,limit+1]);
   const rows=result.rows.slice(0,limit);

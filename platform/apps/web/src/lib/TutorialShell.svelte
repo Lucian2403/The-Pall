@@ -20,7 +20,7 @@
   import ShellServiceControl,{type ShellService} from '$lib/ShellServiceControl.svelte';
   import WelcomeToThePall from '$lib/WelcomeToThePall.svelte';
   import PersonalJournal from '$lib/PersonalJournal.svelte';
-  import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx} from '$lib/pall-audio';
+  import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx,syncEmploymentAudio} from '$lib/pall-audio';
 
   type SavedCharacter = {
     id: string;
@@ -120,6 +120,10 @@
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
   const currentActivity=$derived(currentStatus?.activity??null);
+  $effect(()=>{
+    const run=currentActivity;
+    syncEmploymentAudio(run?.accountingPolicy==='productive_work'?{id:run.id,key:run.key,working:run.work.state.phase==='working'}:null);
+  });
   $effect(()=>{
     const id=rewindCharacterId;
     const completed=tutorialComplete;
@@ -323,7 +327,7 @@
   // live for exactly as long as this in-game scene is rendered.
   onMount(()=>{
     setPallAudioScene(true);
-    return ()=>setPallAudioScene(false);
+    return ()=>{syncEmploymentAudio(null);setPallAudioScene(false);};
   });
   // The actual rendered background decides whether forge ambience belongs
   // here. This is independent of the character route or workshop-related

@@ -2,7 +2,7 @@ import {CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type WorkPlan,type
 import {formatDuration} from './format-duration';
 import {displayNumber,titleCase,type ActivityFact,type ActivityPreview,type PreparationField} from './activity-presentation';
 export type IncidentRules=Readonly<{possible:boolean;avoidable:boolean}>;
-export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'>&{incidentRules:IncidentRules};
+export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'|'condition'|'knownFacts'>&Partial<Pick<ImmutableContract,'condition'|'knownFacts'>>&{incidentRules:IncidentRules};
 const objectives:Record<ImmutableContract['objectives']['primary'],string>={
  'deliver-cargo':'Deliver the cargo',
  'restore-functionality':'Restore functionality',

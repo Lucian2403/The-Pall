@@ -17,7 +17,7 @@
   }=$props();
 
   let section=$state<HTMLElement|undefined>();
-  let tab=$state<'current'|'completed'>('current');
+  let tab=$state<'current'|'origins'|'chronicle'>('current');
   let completed=$state<CompletedTask[]>([]);
   let nextCursor=$state<string|null>(null);
   let selectedId=$state<string|null>(null);
@@ -73,42 +73,44 @@
 <section id="personal-journal" class="personal-journal" aria-label="Personal Journal"
   tabindex="-1" bind:this={section}>
   <header class="journal-head">
-    <div><small>PERSONAL JOURNAL</small><h2>{tab==='current'?'Current Tasks':'Completed Tasks'}</h2></div>
+    <div><small>PERSONAL JOURNAL</small><h2>{tab==='current'?'Current Tasks':tab==='origins'?'Origins':'Chronicle'}</h2></div>
   </header>
   <div class="journal-tabs" role="group" aria-label="Journal sections">
     <button type="button" class:chosen={tab==='current'} aria-pressed={tab==='current'}
       onclick={()=>tab='current'}>Current</button>
-    <button type="button" class:chosen={tab==='completed'} aria-pressed={tab==='completed'}
-      onclick={()=>tab='completed'}>Completed Tasks</button>
+    <button type="button" class:chosen={tab==='origins'} aria-pressed={tab==='origins'}
+      onclick={()=>tab='origins'}>Origins</button>
+    <button type="button" class:chosen={tab==='chronicle'} aria-pressed={tab==='chronicle'} onclick={()=>tab='chronicle'}>Chronicle</button>
   </div>
   <div class="ornament-rule" aria-hidden="true">✥</div>
-  {#if tab==='completed'}
-    <div class="completed-area" aria-label="Completed task history">
+  {#if tab==='origins'}
+    <div class="completed-area" aria-label="Completed origin chapters">
       {#if completed.length}
-        <nav class="task-list" aria-label="Completed tasks">
+        <nav class="task-list" aria-label="Origin chapters">
           {#each completed as task (task.taskInstanceId)}
             <button type="button" class:chosen={selectedId===task.taskInstanceId}
               aria-pressed={selectedId===task.taskInstanceId}
               onclick={()=>selectedId=task.taskInstanceId}>
-              <strong>{task.title}</strong><span>Stage {task.stage}</span>
+              <strong>{task.title}</strong><span>Chapter {task.stage}</span>
             </button>
           {/each}
         </nav>
       {:else if !loading&&!error}
-        <p>No completed tasks yet.</p>
+        <p>No completed origin chapters yet.</p>
       {/if}
     </div>
   {/if}
-  {#if tab==='current'||selected}
+  {#if tab==='chronicle'}<div class="completed-area"><p>No chronicle entries yet.</p></div>{/if}
+  {#if tab==='current'||(tab==='origins'&&selected)}
     <!-- The only diary reader. Both tabs share identical text styles. -->
     <article id="journal-reading" class="reading-area journal-reading"
       aria-label={tab==='current'?'Current task journal':selected?.title+' journal entry'}>
-      {#if tab==='completed'&&selected}
-        <small>COMPLETED · STAGE {selected.stage}</small>
+      {#if tab==='origins'&&selected}
+        <small>COMPLETED · CHAPTER {selected.stage}</small>
       {/if}
       <h3>{tab==='current'?currentTitle:selected?.title}</h3>
       {#if tab==='current'&&!currentEntries.length}
-        <p>Nothing has been recorded for this task yet.</p>
+        <p>No current tasks.</p>
       {:else}
         {#each (tab==='current'?currentEntries:selected?.paragraphs??[]) as paragraph,index (index)}
           <p>{paragraph}</p>
@@ -116,14 +118,14 @@
       {/if}
     </article>
   {/if}
-  {#if tab==='completed'}
+  {#if tab==='origins'}
     <div class="completed-area">
       {#if error}<p role="alert">{error}</p>{/if}
       {#if loading}<p role="status">Reading saved entries…</p>{/if}
       {#if nextCursor&&!loading}
         <button type="button" class="load-more"
           onclick={()=>{void loadPage(characterId,nextCursor,false);}}>
-          Load more completed tasks
+          Load more chapters
         </button>
       {/if}
     </div>

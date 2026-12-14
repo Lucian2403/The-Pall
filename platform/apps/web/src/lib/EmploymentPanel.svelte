@@ -47,7 +47,7 @@
   if(id==='approach')approach=value as EmploymentApproach;
  }
  function startWork(){
-  if(accepted&&quote&&confirm('Start work?'))command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
+  if(accepted&&quote)command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
@@ -82,6 +82,7 @@
  }
  async function send(payload:Record<string,unknown>){
   if(busy||disposed)return;
+  const retry=uncertain!==null;
   busy=true;error='';uncertain=payload;
   let refreshAfter=false;
   try{
@@ -91,7 +92,12 @@
     if(res.status<500){uncertain=null;refreshAfter=true;}
     throw Error(friendlyError(body.error));
    }
-   apply(await res.json());uncertain=null;
+   const committed=await res.json();
+   // A retry can return its historical receipt, not the latest world state.
+   // Reconcile before applying it to the live UI or starting audio.
+   if(retry){const latest=await fetch(base,{cache:'no-store'});if(!latest.ok)throw Error('Could not load work. Try again.');apply(await latest.json());}
+   else apply(committed);
+   uncertain=null;
   }catch(e){if(!disposed)error=(e as Error).message;}
   finally{busy=false;}
   if(refreshAfter){const message=error;await refresh();error=message;}

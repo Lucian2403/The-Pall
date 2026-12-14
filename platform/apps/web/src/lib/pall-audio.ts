@@ -44,6 +44,59 @@ const councilOfficeAmbienceFile='contracts-scholarship-ambience.mp3';
 const nightAlleyAmbienceFile='night-alley-ambience.mp3';
 const depotAmbienceFile='depot-ambience.mp3';
 const medicalClinicAmbienceFile='medical-clinic-ambience.mp3';
+// Job-specific data; one shared loop owner, not one player per profession.
+const workEffects:Readonly<Record<string,{file:string;gain:number;delayMs:number}>>={
+ 'work.coal-unloading':{file:'work/coal-unloading.mp3',gain:.8,delayMs:1500}
+};
+let workEffect:{id:string;key:string;working:boolean}|null=null;
+let workTrack:HTMLAudioElement|null=null;
+let workTimer:ReturnType<typeof setTimeout>|null=null;
+let workHasStarted=false,workFailed=false,workPlayPending=false;
+function cancelWorkTimer(){
+ if(workTimer!==null){clearTimeout(workTimer);workTimer=null;}
+}
+function stopWorkEffect(reset=false){
+ cancelWorkTimer();
+ workTrack?.pause();
+ if(reset){workTrack=null;workHasStarted=false;workFailed=false;workPlayPending=false;}
+}
+function canPlayWorkEffect(){
+ return typeof document!=='undefined'&&!document.hidden&&sceneActive&&unlocked&&settings.enabled&&settings.sfxVolume>0&&workEffect?.working&&!workFailed;
+}
+function updateWorkEffect(){
+ if(!canPlayWorkEffect()){stopWorkEffect();return;}
+ const effect=workEffect!,config=workEffects[effect.key];
+ if(!config)return;
+ if(!workTrack){
+  const track=new Audio(base+config.file);
+  track.loop=true;track.preload='auto';
+  track.addEventListener('error',()=>{if(workTrack===track){workFailed=true;stopWorkEffect();}});
+  workTrack=track;track.load();
+ }
+ const track=workTrack;
+ track.volume=clamp(settings.sfxVolume*config.gain,0,1);
+ if(!track.paused||workTimer!==null||workPlayPending)return;
+ const play=()=>{
+  workTimer=null;
+  if(track!==workTrack||!canPlayWorkEffect())return;
+  workPlayPending=true;
+  void track.play().then(()=>{
+   if(track!==workTrack||!canPlayWorkEffect())track.pause();
+   else workHasStarted=true;
+  }).catch(()=>{}).finally(()=>{if(track===workTrack)workPlayPending=false;});
+ };
+ if(workHasStarted)play();
+ else workTimer=setTimeout(play,config.delayMs);
+}
+/** Consume only a server-confirmed activity projection. Same run/phase refreshes
+ * neither restart the delay nor instantiate duplicate players. */
+export function syncEmploymentAudio(run:{id:string;key:string;working:boolean}|null){
+ const next=run&&workEffects[run.key]?run:null;
+ if(workEffect?.id!==next?.id||workEffect?.key!==next?.key)stopWorkEffect(true);
+ workEffect=next;
+ updateWorkEffect();
+}
+
 const FADE_IN=4;
 const FADE_OUT=5;
 const MUSIC_PAUSE_MIN_MS=30_000;
@@ -723,6 +776,7 @@ function unlock(){
   updateAlleyAmbience();
   updateDepotAmbience();
     updateMedicalClinicAmbience();
+  updateWorkEffect();
   publishPlayback();
 }
 export function activatePallAudio(){
@@ -908,6 +962,7 @@ export function setPallAudioSettings(next:Partial<PallAudioSettings>){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 export function setPallAudioScene(active:boolean){
@@ -932,6 +987,7 @@ export function setPallAudioScene(active:boolean){
     deferDepotDeparture();
     stopSoundEffects();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 // Unlock at the start of a genuine user gesture, including when dragging a
@@ -978,6 +1034,7 @@ function visible(){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 /** Install once in SvelteKit's root layout; persists across client navigation. */
@@ -1039,6 +1096,7 @@ export function connectPallAudio(){
     alleyAmbienceBlocked=false;
     depotAmbienceBlocked=false;
     clinicAmbienceBlocked=false;
+    syncEmploymentAudio(null);
     stopSoundEffects();
     sfxBuffers.clear();
     sfxLoading.clear();

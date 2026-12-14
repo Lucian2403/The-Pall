@@ -13,7 +13,6 @@ import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {requireProgression} from './character-progression-store.js';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {addNotification,activityStatus} from './notification-store.js';
-import {archiveJournalTask} from './personal-journal-store.js';
 import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,reportEmploymentArrival,employmentDialogue as say,
  type EmploymentState,type SavedEmployment} from './employment-store.js';
 
@@ -43,12 +42,13 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  if(c.kind==='choose'&&(typeof c.choice!=='string'||!['safe','skilled','risky','examine','ignore','correct'].includes(c.choice)))throw Error('invalid_employment_command');
  return c as EmploymentCommand;
 }
-function publicOffer(c:ImmutableContract){
- const {incidentCatalogue,darkDescription:_,...visible}=c;
+function publicOffer(c:ImmutableContract,inspected=false){
+ const {incidentCatalogue,darkDescription:_,condition,knownFacts,...visible}=c;
  // Authored capability only; do not expose secret incident selections,
  // eligibility, cooldowns, weights or descriptions through a preview.
  const ordinary=incidentCatalogue.filter(incident=>incident.baseWeight.numerator>0);
- return {...visible,incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
+ return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'?{condition}:{}),
+  ...(inspected?{knownFacts}:c.notice.guard==='known-torn-sacks'?{knownFacts:{knownTornSacks:true}}:{}),incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
 }
 async function attributes(db:pg.PoolClient,id:string):Promise<Record<JobAttribute,number>>{
  const r=(await db.query<{str:number;dex:number;intel:number}>('SELECT str,dex,intel FROM player_characters WHERE id=$1',[id])).rows[0];
@@ -76,14 +76,18 @@ function choiceProjection(state:EmploymentState,runtime:ConditionActivityRuntime
 }
 async function receipt(db:pg.PoolClient,id:string,c:EmploymentCommand){
  const hash=createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.entries(c).sort(([a],[b])=>a.localeCompare(b))))).digest('hex');
- const r=(await db.query<{request_hash:string}>('SELECT request_hash FROM player_character_employment_receipts WHERE character_id=$1 AND request_id=$2',[id,c.requestId])).rows[0];
+ const r=(await db.query<{request_hash:string;response:Record<string,unknown>|null}>('SELECT request_hash,response FROM player_character_employment_receipts WHERE character_id=$1 AND request_id=$2',[id,c.requestId])).rows[0];
  if(r&&r.request_hash!==hash)throw Error('idempotency_key_reuse');
- return {hash,replayed:Boolean(r)};
+ return {hash,replayed:Boolean(r),response:r?.response??null};
 }
 export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date,entropy=drawBelow){
  if(!await employmentReady(db))throw Error('employment_schema_missing');
  if(!await runtimeConditionActive(db,id))throw Error('condition_runtime_not_activated');
  await requireWorkAccounting(db);
+ // The route has already authenticated and locked this character. Replay
+ // the exact committed public response before opening any mutable runtime.
+ const token=command?await receipt(db,id,command):null;
+ if(token?.response)return token.response;
  let progression=await requireProgression(db,id);
  const now=testNow??await serverTime(db);
  let runtime=await ConditionActivityRuntime.open(db,id,now,true);
@@ -93,7 +97,6 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  // Enabled employers enter through the existing generation context's site registry.
  const site=generationContext(progression).availableSites.find(s=>s.workplace===location.id&&!location.travelling);
  const stats=await attributes(db,id);
- const token=command?await receipt(db,id,command):null;
  if(command&&!token!.replayed){
   if(saved.revision!==command.revision)throw Error('employment_revision_conflict');
   const c=command;
@@ -120,13 +123,11 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(direct?.identity.contractId===c.contractId&&(!site||!directConversationAt(state,site,location)||state.directConversation?.contractId!==c.contractId))
     throw Error('employment_request_required');
    const offers=acceptCoalOffer(state.offers,location,c.contractId);
-   state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null};
+   state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null,acceptanceEpisode:c.requestId};
    const contract=offers.accepted!.contract;
    const atWorkplace=!location.travelling&&location.id===contract.workplace;
-   await addNotification(db,id,{id:'employment.accepted:'+c.contractId,kind:'employment.accepted',title:contract.name+' accepted',message:atWorkplace?'Ready to inspect.':'Go to '+contract.workplaceName+'.'},now);
-   await archiveJournalTask(db,{characterId:id,taskId:'employment.'+contract.family+'.accepted',taskInstanceId:'employment:accepted:'+c.contractId,
-    stage:8,title:contract.name+' — Accepted',paragraphs:[atWorkplace?'I accepted the job.':'I accepted the job. I need to go to '+contract.workplaceName+'.']});
-  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null},'Cancel before starting');
+   await addNotification(db,id,{id:'employment.accepted:'+c.requestId,kind:'employment.accepted',title:contract.name+' accepted',message:atWorkplace?'Ready to inspect.':'Go to '+contract.workplaceName+'.'},now);
+  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null,acceptanceEpisode:null},'Cancel before starting');
   else if(c.kind==='report'){
    // Legacy clients may retry a report already reconciled by arrival.
    // Still enforce owner, exact workplace and pre-inspection phase.
@@ -195,7 +196,6 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    }
   }
   if(state!==saved.state&&['request-work','decline-work','accept','cancel','report','inspect','prepare'].includes(c.kind))saved=await saveEmployment(db,id,saved,state);
-  await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[id,c.requestId,token!.hash]);
  }
  const activity=await runtime.flush();
  saved=(await loadEmployment(db,id))!;
@@ -226,8 +226,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
   a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
- return {revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
-  direct:direct?publicOffer(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:publicOffer(a.contract)}:null,
+ const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:publicOffer(s.offer)}:s),
+  direct:direct?publicOffer(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:publicOffer(a.contract,['inspected','prepared','started'].includes(a.phase)),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement:Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling),playerLine:state.lastPlayerLine,employerLine,actionOutcome:state.active?.outcome??null,
   coins,progression,...await activityStatus(db,id,activity)};
+ if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
+ return response;
 }

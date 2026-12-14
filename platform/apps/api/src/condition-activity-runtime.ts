@@ -90,7 +90,15 @@ export class ConditionActivityRuntime {
   private get workRun():WorkActivityRun|null{
     const saved=this.savedWork,state=this.workState;
     if(!saved||!state)return null;
-    const boundary=nextWorkBoundary(saved.plan,state);
+    let boundary=nextWorkBoundary(saved.plan,state);
+    // Until the inspection checkpoint, use the same public wake-up boundary
+    // for every employment run. A client cannot infer the selected outcome
+    // from plan.checkpointMs, checkpointId, checkpointResolved or deadline.
+    const checkpoint=saved.plan.durationMs>10000?10000:Math.floor(saved.plan.durationMs/2);
+    const hidden=saved.employment&&state.progressMs<checkpoint;
+    if(hidden&&state.phase==='working')boundary=state.cursorMs+checkpoint-state.progressMs;
+    const publicPlan=hidden?{...saved.plan,checkpointMs:null}:saved.plan;
+    const publicState=hidden?{...state,checkpointResolved:true}:state;
     const forecast=state.phase==='working'?state.cursorMs+saved.plan.durationMs-state.progressMs:
       state.phase==='resolving_incident'?state.resolution!.endsAtMs:null;
     const changed=saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved||
@@ -99,8 +107,8 @@ export class ConditionActivityRuntime {
       blockedActions:PHYSICAL_ACTIONS,startedAt:iso(saved.startedAtMs),endsAt:forecast===null?null:iso(forecast),
       completedAt:state.phase==='completed'?iso(state.terminalAtMs!):null,
       abandonedAt:state.phase==='abandoned'?iso(state.terminalAtMs!):null,
-      work:{plan:saved.plan,state,revision:(BigInt(saved.revision)+(changed?1n:0n)).toString(),
-        checkpointId:saved.checkpointId,nextBoundaryAt:boundary===null?null:iso(boundary),
+      work:{plan:publicPlan,state:publicState,revision:(BigInt(saved.revision)+(changed?1n:0n)).toString(),
+        checkpointId:hidden?null:saved.checkpointId,nextBoundaryAt:boundary===null?null:iso(boundary),
         permittedActions:permittedWorkActions(state.phase)}};
   }
   get snapshot():ActivitySnapshot{

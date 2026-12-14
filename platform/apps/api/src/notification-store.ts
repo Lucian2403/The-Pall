@@ -38,7 +38,11 @@ export async function activityStatus(db:pg.PoolClient,id:string,snapshot:Activit
       state->'offers'->'accepted'->'contract'->>'name' AS name,
       state->'offers'->'accepted'->'contract'->>'workplaceName' AS workplace
       FROM player_character_employment WHERE character_id=$1`,[id])).rows[0];
-    employmentTask=a?.phase&&a.name?{title:a.name,entries:[a.phase==='accepted'?'I need to go to '+a.workplace+'.':a.phase==='started'?'I have started work.':a.phase==='reported'?'I need to inspect the task.':'I need to prepare before I start work.']}:null;
+    employmentTask=a?.phase&&a.name?{title:a.name,entries:[a.phase==='accepted'?'I need to go to '+a.workplace+'.':a.phase==='started'?
+      (snapshot.activity?.accountingPolicy==='productive_work'&&snapshot.activity.work.state.phase==='break'?'I am taking a break.':
+       snapshot.activity?.accountingPolicy==='productive_work'&&snapshot.activity.work.state.phase==='awaiting_decision'?'I need to decide how to handle the incident.':
+       snapshot.activity?.accountingPolicy==='productive_work'&&snapshot.activity.work.state.phase==='resolving_incident'?'I am dealing with the incident.':'I am working.'):
+      a.phase==='reported'?'I need to inspect the task.':a.phase==='prepared'?'I have reviewed the work. I need to start.':'I need to prepare before I start work.']}:null;
   }
   return {...snapshot,notifications,stamina,...(employmentTask!==undefined?{employmentTask}:{})};
 }

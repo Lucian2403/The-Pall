@@ -8,7 +8,6 @@ import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffer
   type Performance,type ImmutableContract,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
 import {addNotification} from './notification-store.js';
-import {archiveJournalTask} from './personal-journal-store.js';
 import type {PersistedWork} from './productive-work-store.js';
 
 export type ActiveEmployment={
@@ -20,6 +19,7 @@ export type EmploymentResult={runId:string;contractId:string;performance:Perform
 export type DirectConversation=EmployerSite&{contractId:string|null};
 export type EmploymentState={
  directConversation?:DirectConversation|null;
+ acceptanceEpisode?:string|null;
  offers:EmploymentOffers;history:IncidentHistory;active:ActiveEmployment|null;lastResult:EmploymentResult|null;settlementDismissed?:boolean;
  dialogue:Record<string,string>;lastPlayerLine:string|null;
 };
@@ -50,7 +50,9 @@ export function generationContext(progression:ProgressionLevels){
 }
 export async function employmentReady(db:pg.PoolClient){
  const r=await db.query<{ready:boolean}>(`SELECT to_regclass('player_character_employment') IS NOT NULL
- AND to_regclass('player_character_employment_receipts') IS NOT NULL AS ready`);
+ AND to_regclass('player_character_employment_receipts') IS NOT NULL
+ AND to_regclass('player_character_employment_history') IS NOT NULL
+ AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_employment_receipts') AND attname='response' AND NOT attisdropped) AS ready`);
  return r.rows[0]?.ready===true;
 }
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{
@@ -159,10 +161,15 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
  const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec};
+ // Append-only settlement identity; a second payment cannot commit for the
+ // same run or contract even with a different network request ID.
+ await db.query(`INSERT INTO player_character_employment_history
+   (character_id,contract_id,run_id,acceptance_episode,contract,result,qualification,settled_at)
+   VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)`,
+  [id,contract.identity.contractId,run.runId,state.acceptanceEpisode??contract.identity.contractId,
+   JSON.stringify(contract),JSON.stringify(lastResult),JSON.stringify({eligible:qualifies,rankBefore:progression.state.rank[spec],rankAfter:updated.rank[spec]}),new Date(next.terminalAtMs!)]);
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
- await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false,directConversation:null});
- await archiveJournalTask(db,{characterId:id,taskId:'employment.coal-unloading',taskInstanceId:'employment:settlement:'+run.runId,
-   stage:8,title:'Coal Unloading',paragraphs:[`I ${result.performance==='abandoned'?'left':'finished'} the coal unloading job at the Depot. My work was recorded as ${result.performance}. I received ${result.coins} coins.`],outcome:result.performance});
+ await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,settlementDismissed:false,directConversation:null,acceptanceEpisode:null});
  await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
  return true;
 }
