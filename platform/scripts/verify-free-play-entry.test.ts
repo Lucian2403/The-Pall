@@ -102,7 +102,7 @@ test('Completed characters enter a new overview without changing the physical re
  assert.ok(shell.includes("'/home'"));
  assert.ok(roster.includes("finished(character)?'/overview':''"));
  assert.ok(roster.includes("finished(character)?'Enter Free Play':'Select character'"));
- assert.ok(profile.includes("href:base+'/overview'"));
+ assert.ok(profile.includes('if(freePlay)return null;')&&sheet.includes("cityMap={character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'")&&shell.includes("href={detail+'/overview'}"),'Free Play uses shared map navigation, not a tutorial work order');
  assert.ok(profile.includes("href:base+'/home'"));
  assert.ok(sheet.includes('<CharacterHome {character} {activityStatus}/>'));
 });
