@@ -327,7 +327,7 @@
   // live for exactly as long as this in-game scene is rendered.
   onMount(()=>{
     setPallAudioScene(true);
-    return ()=>{syncEmploymentAudio(null);setPallAudioScene(false);};
+    return ()=>setPallAudioScene(false);
   });
   // The actual rendered background decides whether forge ambience belongs
   // here. This is independent of the character route or workshop-related

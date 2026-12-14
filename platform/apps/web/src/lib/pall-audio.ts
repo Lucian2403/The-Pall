@@ -978,6 +978,7 @@ export function setPallAudioScene(active:boolean){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }else{
+    syncEmploymentAudio(null);
     stopMusic();
     // The incoming stage may render the same painted forge background.
     // Preserve the ambient loop until its new shell can declare the scene.
