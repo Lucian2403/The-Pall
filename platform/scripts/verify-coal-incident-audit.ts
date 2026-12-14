@@ -131,7 +131,10 @@ export async function runRandomIncidentAudit(f:any){
    if(!offlineProbe){advance(q.durationMs*2);offlineProbe=true;}else advance(1000);
    await req(id,'/activity');s=await req(id,'/employment');
    assert.equal(s.activity.work.state.phase,'awaiting_decision');assert.equal(s.activity.work.state.progressMs,10000);
-   assert.deepEqual(s.incident,snapshot);assert.equal((await notices(runId)).length,1);
+   // Passive recovery while blocked legitimately changes action-success previews,
+   // never incident identity or available actions. Compare stable metadata only.
+   const stable=(incident:any)=>({description:incident.description,choices:incident.choices.map(({successPercent,...choice}:any)=>choice)});
+   assert.deepEqual(stable(s.incident),stable(snapshot));assert.equal((await notices(runId)).length,1);
    assert.equal((await pool.query('SELECT 1 FROM player_character_employment_history WHERE character_id=$1 AND run_id=$2',[id,runId])).rowCount,0);
    if(!abandonedProbe&&i>=20){
     s=(await act(id,s,'abandon',{...control(s),confirmed:true})).s;abandonedProbe=true;abandon=true;
