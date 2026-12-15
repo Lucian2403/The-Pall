@@ -55,3 +55,39 @@ test('LIFE reporting, inspection, equipment validation, explicit start and sourc
  assert.equal(state.accepted,null);
  assert.throws(()=>replaceSettledCoalOffer(state,original,'run',context,first,id),/stale_contract/);
 });
+
+test('GEN equipment draw boundaries remain exact across duplicated circumstances, compatible notices and both sources',()=>{
+ const options=['manual-carrying','wheelbarrow','handcart'];
+ const full={...circumstance,availableEquipment:options};
+ const damaged={...full,workload:'large',demand:'careful',condition:'damaged',knownFacts:{knownTornSacks:true}};
+ const contexts=[
+  coalGenerationContext([full],progression,[COAL_SITE],true),
+  coalGenerationContext([full,damaged],progression,[COAL_SITE],true),
+  coalGenerationContext([damaged,full,damaged,full],progression,[COAL_SITE],true)
+ ];
+ assert.deepEqual(contexts[1].candidates,contexts[2].candidates);
+ for(const ctx of contexts)for(const channel of ['board','direct'])for(const candidateChoice of [0,1])for(const [index,count] of [[0,1],[24,1],[25,2],[59,2],[60,3],[99,3]]){
+  const id=allocate(),empty=initialEmploymentOffers('character');
+  const loc=channel==='board'?boardLocation:depot;
+  const issue=channel==='board'?issueCoalBoard:issueCoalDirect;
+  const offerOf=s=>channel==='board'?s.board.slots[0].offer:s.direct;
+  let equipmentDraws=0;
+  const draw=n=>{if(n===100){equipmentDraws++;return index;}return candidateChoice?n-1:0;};
+  const issued=issue(empty,loc,ctx,draw,id),offer=offerOf(issued);
+  assert.equal(equipmentDraws,1);
+  assert.deepEqual(offer.equipmentOptions.map(e=>e.id),options.slice(0,count));
+  assert.equal(issue(issued,loc,ctx,noDraw,id),issued);
+  let accepted=acceptCoalOffer(issued,loc,offer.identity.contractId);
+  assert.equal(accepted.accepted.contract,offer);
+  assert.deepEqual(cancelCoalOffer(accepted,offer.identity.contractId),issued);
+  accepted=reportCoalOffer(accepted,depot,offer.identity.contractId);
+  accepted=inspectCoalOffer(accepted,depot,offer.identity.contractId);
+  if(count<3)assert.throws(()=>prepareCoalOffer(accepted,depot,offer.identity.contractId,options[count],'standard'),/invalid_preparation/);
+  accepted=prepareCoalOffer(accepted,depot,offer.identity.contractId,options[count-1],'rushed');
+  accepted=markCoalStarted(accepted,depot,offer.identity.contractId,'run');
+  const replacement=replaceSettledCoalOffer(accepted,offer.identity.contractId,'run',ctx,n=>n===100?(count===3?0:99):0,id);
+  assert.notEqual(offerOf(replacement).identity.contractId,offer.identity.contractId);
+  assert.deepEqual(offerOf(replacement).equipmentOptions.map(e=>e.id),count===3?options.slice(0,1):options);
+  assert.deepEqual(offer.equipmentOptions.map(e=>e.id),options.slice(0,count));
+ }
+});

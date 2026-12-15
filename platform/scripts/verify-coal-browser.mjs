@@ -135,6 +135,8 @@ export async function runCoalBrowser(characterId,advance,audit){
     else await text('Take a Break'); // zero-duration choice must commit before advancing the test clock
     await reload();await text('Take a Break');
     const feedback=await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText");
+    const completed=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.equal(feedback,completed.incidentFeedback.description);
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
     await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
@@ -142,7 +144,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
    assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
-   console.log('PASS real Chromium two production-random incidents; automatic checkpoint, refresh, navigation and network interruption audit');
+   console.log('PASS real Chromium all three generated equipment configurations, ordinary narration, checkpoint, refresh, navigation and network interruption audit');
    return;
   }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
@@ -239,7 +241,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
   assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
   await equalActions(['Review','Start Work','Cancel before starting'],'reviewed preparation action geometry and frames');
-  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=3&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
+  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=document.querySelectorAll('.preparation-field').length*2+1&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
   await captureTypography('preparation','.depot-dialogue');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await equalActions(['Review','Start Work','Cancel before starting'],'mobile preparation action geometry and frames');
