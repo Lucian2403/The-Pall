@@ -5,6 +5,7 @@
 import {clampCondition,conditionMultiplier,CONDITION_UNITS_PER_POINT as U,type Condition} from '../character/condition.js';
 import {validateWorkPlan,type WorkPlan,type WorkCosts} from '../character/productive-work.js';
 import {exactXp,type ExactXp} from '../character/progression.js';
+import {REFERENCE_JOBS} from './reference-catalogue.js';
 import {APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute} from './definitions.js';
 
 export type EmploymentApproach=keyof typeof APPROACHES;
@@ -118,13 +119,29 @@ export function employmentActionChance(action:ActionMetadata,rank:number,attribu
   const cap=BigInt(action.ceilingPercent)*d;
   return exactXp(chance<0n?0n:chance>cap?cap:chance,100n*d);
 }
+function authoredNarration(incident:Incident){
+ // Older immutable contracts omit narration; only update presentation.
+ return incident.narration??Object.values(REFERENCE_JOBS).flatMap(d=>d.incidents as readonly Incident[]).find(i=>i.id===incident.id)?.narration;
+}
+function legacySuccess(action:ActionMetadata){return `You successfully ${action.label.charAt(0).toLowerCase()+action.label.slice(1)}.`;}
+export function incidentOutcomeNarration(incident:Incident,description:string):string{
+ const narration=authoredNarration(incident);
+ if(!narration)return description;
+ if(description==='The required correction is complete.')return narration.safe;
+ for(const action of incident.actions){
+  if(description===legacySuccess(action))return action.profile==='safe'?narration.safe:narration[action.profile].success;
+ }
+ if(description===incident.skilledFailure.description)return narration.skilled.failure;
+ if(description===incident.riskyFailure.description)return narration.risky.failure;
+ return description;
+}
 export function resolveEmploymentOrdinary(incident:Incident,action:ActionMetadata,success:boolean){
   if(!incident.actions.includes(action))throw Error('invalid_employment_action');
   if(action.profile==='safe'&&!success)throw Error('guaranteed_action_failed');
   const failure=action.profile==='skilled'?incident.skilledFailure:incident.riskyFailure;
   return Object.freeze({correctionRequired:!success&&failure.correctionRequired,
     lossPercentagePoints:!success&&action.profile==='risky'?incident.riskyFailure.irreversibleLossPercentagePoints:0,
-    description:success?`You successfully ${action.label.charAt(0).toLowerCase()+action.label.slice(1)}.`:failure.description});
+    description:incidentOutcomeNarration(incident,success?legacySuccess(action):failure.description)});
 }
 /** Presentation receipt for a committed incident action. Units are exact storage
  * units; duration excludes decision waiting, breaks and productive work.

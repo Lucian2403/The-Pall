@@ -66,7 +66,7 @@ function readCircumstances(value:unknown):Circumstances {
  const def:Definition=REFERENCE_JOBS[value.family];
  if(!member(def.conditions,value.condition))return fail('incompatible_job_condition');
  const options=value.availableEquipment;
- if(!Array.isArray(options)||options.length===0||Array.from(options).some(x=>!member(def.equipment.map(e=>e.id),x))||
+ if(!Array.isArray(options)||(options.length===0&&def.equipment.length!==0)||Array.from(options).some(x=>!member(def.equipment.map(e=>e.id),x))||
     new Set(options).size!==options.length)return fail('invalid_job_equipment');
  const availableEquipment=def.equipment.filter(e=>options.includes(e.id)).map(e=>e.id);
  return {family:value.family,workload:value.workload,demand:value.demand,condition:value.condition,
@@ -75,6 +75,8 @@ function readCircumstances(value:unknown):Circumstances {
 function guard(notice:Notice,c:Circumstances):boolean {
  const f=c.knownFacts;
  switch(notice.guard){
+  case 'manual-only':return c.availableEquipment.length===1&&c.availableEquipment.includes('manual-carrying');
+  case 'wheelbarrow-only':return c.availableEquipment.includes('wheelbarrow')&&!c.availableEquipment.includes('handcart');
   case 'handcart-available':return c.availableEquipment.includes('handcart');
   case 'urgent-shift':return isUrgentDemand(c.demand)&&f.shiftDeadlineRepresented===true;
   case 'known-torn-sacks':return isDamagedCargo(c.condition)&&f.knownTornSacks===true;
