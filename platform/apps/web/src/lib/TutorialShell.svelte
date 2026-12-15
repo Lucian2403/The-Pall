@@ -20,7 +20,9 @@
   import ShellServiceControl,{type ShellService} from '$lib/ShellServiceControl.svelte';
   import WelcomeToThePall from '$lib/WelcomeToThePall.svelte';
   import PersonalJournal from '$lib/PersonalJournal.svelte';
-  import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx,syncEmploymentAudio} from '$lib/pall-audio';
+  import {ACTIVE_EMPLOYMENT_FAMILIES,REFERENCE_JOBS} from '@the-pall/game-core';
+   import type {EmploymentLocationId} from './city-map-assets';
+   import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx,syncEmploymentAudio} from '$lib/pall-audio';
 
   type SavedCharacter = {
     id: string;
@@ -78,7 +80,7 @@
     activityStatus?:TimedActivityStatus|null;
     onActivityRefresh?:()=>Promise<boolean>;
     /** The visible employment scene owns its progress; the HUD owns it elsewhere. */
-    employmentContext?:'board'|'depot'|null;
+    employmentContext?:'board'|EmploymentLocationId|null;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -664,7 +666,7 @@
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && backStageError}
         <span class="back-stage-error" role="alert">{backStageError}</span>
       {/if}
-      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus&&!(employmentContext==='depot'&&currentActivity.key==='work.coal-unloading')}
+      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus&&!ACTIVE_EMPLOYMENT_FAMILIES.some(f=>employmentContext===REFERENCE_JOBS[f].workplace&&currentActivity?.key==='work.'+f)}
         <div class="hud-activity" aria-label="Current activity">
           <div class="activity-readout">
             <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>

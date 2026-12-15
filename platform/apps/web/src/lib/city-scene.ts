@@ -1,4 +1,5 @@
 import type {CityOverviewSnapshot,CityPointOfInterest} from '@the-pall/game-core';
+import {isEmploymentLocation} from './city-map-assets';
 import {jobBoardHref} from './job-board-preview';
 
 /** Destination tokens are catalogue data, not route paths. Only implemented
@@ -9,8 +10,7 @@ export function cityLocationHref(characterId:string,p:CityPointOfInterest|undefi
  switch(p.destination){
   case 'home':return root+'/home';
   case 'jobs':return jobBoardHref(characterId);
-  case 'employment-depot':return root+'/overview?view=depot';
-  default:return null;
+  default:return isEmploymentLocation(p.id)&&p.destination==='employment-'+p.id?root+'/overview?view='+encodeURIComponent(p.id):null;
  }
 }
 export function currentSceneHref(characterId:string,city:CityOverviewSnapshot):string{

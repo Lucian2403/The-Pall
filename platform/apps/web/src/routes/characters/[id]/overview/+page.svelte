@@ -5,6 +5,7 @@
   import {acceptsActivitySnapshot} from '$lib/condition-view';
   import TutorialShell from '$lib/TutorialShell.svelte';
   import FreePlayAnnouncement from '$lib/FreePlayAnnouncement.svelte';
+  import {isEmploymentLocation,employmentLocations,type EmploymentView} from '$lib/city-map-assets';
   import CityOverview from '$lib/CityOverview.svelte';
   import '$lib/pall-owner-ui.css';
 
@@ -24,7 +25,7 @@
   let reviewOpen=$state(false);
   let activityStatus=$state<TimedActivityStatus|null>(null);
   let cityView:ReturnType<typeof CityOverview>|undefined;
-  let visibleView=$state<'board'|'depot'|'map'>('map');
+  let visibleView=$state<EmploymentView>('map');
   async function refreshActivity(){
     if(cityView)return cityView.refreshActivity();
     const requestedId=id;
@@ -39,7 +40,7 @@
   }
   let requestGeneration=0;
   const showJobs=$derived(page.url.searchParams.get('view')==='jobs'&&access?.announcementSeen===true);
-  const showDepot=$derived(page.url.searchParams.get('view')==='depot'&&access?.announcementSeen===true);
+  const requestedWorkplace=$derived.by(()=>{const view=page.url.searchParams.get('view');return access?.announcementSeen===true&&isEmploymentLocation(view)?view:null;});
   async function refresh(requestedId:string){
     const generation=++requestGeneration;
     const current=()=>generation===requestGeneration&&requestedId===id;
@@ -80,7 +81,7 @@
 <svelte:head><title>The Pall — {showJobs?'Job Board':showDepot?'Depot':'Grand Cylinder City'}</title></svelte:head>
 
 {#if status==='ready'&&character?.id===id&&access?.unlocked}
-  <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={visibleView==='board'?'jobs':'overview'} sceneLocation={visibleView==='board'?'Job Board':visibleView==='depot'?'Depot':'City Map'} employmentContext={visibleView==='map'?null:visibleView} cityMap={{href:href+'/overview'}}>
+  <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={visibleView==='board'?'jobs':'overview'} sceneLocation={visibleView==='board'?'Job Board':isEmploymentLocation(visibleView)?employmentLocations[visibleView].name:'City Map'} employmentContext={visibleView==='map'?null:visibleView} cityMap={{href:href+'/overview'}}>
     {#if access.announcementSeen===false}
       {#key character.id}
         {@const announcementId=character.id}
@@ -92,7 +93,7 @@
       {/key}
     {:else if access.announcementSeen===true}
       {#key character.id}
-        <CityOverview bind:this={cityView} characterId={character.id} requestedJobBoard={showJobs} requestedDepot={showDepot} onViewChange={(view)=>{visibleView=view;}} onCoins={(coins)=>{if(character)character={...character,coins};}} onActivityStatus={(snapshot)=>{if(!snapshot||acceptsActivitySnapshot(activityStatus,snapshot))activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
+        <CityOverview bind:this={cityView} characterId={character.id} requestedJobBoard={showJobs} {requestedWorkplace} onViewChange={(view)=>{visibleView=view;}} onCoins={(coins)=>{if(character)character={...character,coins};}} onActivityStatus={(snapshot)=>{if(!snapshot||acceptsActivitySnapshot(activityStatus,snapshot))activityStatus=snapshot;}} onReviewAnnouncement={()=>{reviewOpen=true;}}/>
         {#if reviewOpen}
           <FreePlayAnnouncement characterId={character.id} reviewOnly onAcknowledged={()=>{reviewOpen=false;}}/>
         {/if}

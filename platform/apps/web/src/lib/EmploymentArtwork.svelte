@@ -1,11 +1,13 @@
 <script lang="ts">
  import {employmentAssets,employmentLocations} from './city-map-assets';
- type Incident=keyof typeof employmentAssets.coal.incidents;
- let {kind='environment',incident,description}:{kind?:'environment'|'foreman'|'incident';incident?:Incident;description:string}=$props();
+ type Site='depot'|'mechanical-yard';
+ type Incident=keyof typeof employmentAssets.coal.incidents|keyof typeof employmentAssets.pump.incidents;
+ let {location='depot',kind='environment',incident,description}:{location?:Site;kind?:'environment'|'foreman'|'incident';incident?:Incident;description:string}=$props();
  let failed=$state<string[]>([]);
- const paths=$derived(kind==='environment'?[employmentAssets.coal.environment,employmentAssets.coal.fallbackEnvironment]:
-  kind==='foreman'?[employmentLocations.depot.npc.portrait]:incident?[employmentAssets.coal.incidents[incident]]:[]);
- const source=$derived(paths.find(path=>!failed.includes(path)));
+ const site=$derived(employmentLocations[location]);
+ const incidents=$derived((location==='depot'?employmentAssets.coal:employmentAssets.pump).incidents as Record<string,string>);
+ const paths=$derived(kind==='environment'?[site.environment,site.fallbackEnvironment]:kind==='foreman'?[site.npc.portrait]:incident?[incidents[incident]]:[]);
+ const source=$derived(paths.find(path=>!!path&&!failed.includes(path)));
 </script>
 <figure class="artwork" class:environment={kind==='environment'}>
  {#if source}

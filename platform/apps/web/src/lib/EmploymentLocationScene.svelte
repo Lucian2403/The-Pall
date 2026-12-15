@@ -6,7 +6,7 @@
  let {location,panel:dialoguePanel}:{location:EmploymentLocationId;panel:Snippet}=$props();
  const site=$derived(employmentLocations[location]);
  let failed=$state<string[]>([]);
- const environment=$derived([site.environment,site.fallbackEnvironment].find(p=>!failed.includes(p)));
+ const environment=$derived([site.environment,site.fallbackEnvironment].find(p=>p!==null&&!failed.includes(p)));
  const portrait=$derived(failed.includes(site.npc.portrait)?null:site.npc.portrait);
  function markFailed(path:string){if(!failed.includes(path))failed=[...failed,path];}
 </script>
@@ -16,7 +16,7 @@
   <div class="pall-story-visuals">
    <div class="pall-story-landscape stage" style:aspect-ratio={site.stageAspect}>
     {#if environment}<img class="environment" src={environment} alt={site.name+' work area'} onerror={()=>markFailed(environment!)}/>
-    {:else}<div class="environment fallback">{site.name}</div>{/if}
+    {:else}<div class="environment fallback">{site.name} — development environment placeholder</div>{/if}
     <figure class="npc" aria-label={site.npc.name}>
      {#if portrait}<img class="portrait" src={portrait} alt={site.npc.name} onerror={()=>markFailed(portrait)}/>
      {:else}

@@ -14,14 +14,14 @@
     import {formatDuration} from "./format-duration";
     import {sampleActivityClock,type ActivityClockSample,type TimedActivityStatus} from "./activity-clock";
     import {createActivitySync} from "./activity-sync";
-    import { cityMapAssets as assets } from "./city-map-assets";
+    import { cityMapAssets as assets,type EmploymentView,type EmploymentLocationId } from "./city-map-assets";
     import { createCityMapAudio } from "./city-map-audio";
     import {acceptsActivitySnapshot} from "./condition-view";
 
     let {
         characterId,
-        onReviewAnnouncement,onActivityStatus,onCoins,onViewChange,requestedJobBoard=false,requestedDepot=false,
-    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;requestedDepot?:boolean;onCoins?:(coins:number)=>void;onViewChange?:(view:'board'|'depot'|'map')=>void } = $props();
+        onReviewAnnouncement,onActivityStatus,onCoins,onViewChange,requestedJobBoard=false,requestedWorkplace=null,
+    }: { characterId: string; onReviewAnnouncement: () => void;onActivityStatus?:(snapshot:TimedActivityStatus|null)=>void;requestedJobBoard?:boolean;requestedWorkplace?:EmploymentLocationId|null;onCoins?:(coins:number)=>void;onViewChange?:(view:EmploymentView)=>void } = $props();
     let city = $state<CityOverviewSnapshot | null>(null),
         selectedId = $state(""),
         search = $state(""),
@@ -69,9 +69,9 @@
     const selected = $derived(points.find((p) => p.id === selectedId));
     const activityBusy = $derived(activityRunning(city?.activity));
     const showBoard=$derived(requestedJobBoard&&city?.currentLocationId==="job-board"&&!city.journey);
-    const showDepot=$derived(requestedDepot&&city?.employmentEnabled&&city.currentLocationId==="depot"&&!city.journey);
-    $effect(()=>{if(requestedJobBoard)selectedId="job-board";else if(requestedDepot)selectedId="depot";});
-    $effect(()=>{onViewChange?.(showBoard?"board":showDepot?"depot":"map");});
+    const showWorkplace=$derived(requestedWorkplace&&city?.employmentEnabled&&city.currentLocationId===requestedWorkplace&&!city.journey?requestedWorkplace:null);
+    $effect(()=>{if(requestedJobBoard)selectedId="job-board";else if(requestedWorkplace)selectedId=requestedWorkplace;});
+    $effect(()=>{onViewChange?.(showBoard?"board":showWorkplace??"map");});
     const current = $derived(
         points.find((p) => p.id === city?.currentLocationId),
     );
@@ -134,7 +134,7 @@
         )
             selectedId =
                 snapshot.journey?.destinationId ?? snapshot.currentLocationId;
-        audio?.set(snapshot.journey ? "walking" : showDepot ? null : "city");
+        audio?.set(snapshot.journey ? "walking" : showWorkplace ? null : "city");
         if (
             !snapshot.journey &&
             (snapshot.arrived ||
@@ -296,8 +296,8 @@
 {/snippet}
 {#if showBoard&&city?.employmentEnabled}
   <EmploymentPanel bind:this={employmentView} {characterId} mode="board" {city} onStatus={employmentStatus}/>
-{:else if showDepot&&city}
-  <EmploymentPanel bind:this={employmentView} {characterId} mode="depot" {city} onStatus={employmentStatus}/>
+{:else if showWorkplace&&city}
+  <EmploymentPanel bind:this={employmentView} {characterId} mode={showWorkplace} {city} onStatus={employmentStatus}/>
 {:else if showBoard}
   <JobBoard/>
 {:else}
