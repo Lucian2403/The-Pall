@@ -254,7 +254,7 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | REF-01.02 | PASS | D1 exact nine workload triples and seven equipment/three approach factors. Other-family data only. |
 | REF-01.03 | PARTIAL | B employer equipment preview/selection, Eo local options; not a dedicated inventory before/after equipment ownership assertion. |
 | REF-01.04 | PASS | D1 exact three workplace/employer/Major/spec pairs, B only Coal scene uses existing layout; no additional minigames. |
-| REF-02.01 | PASS | D1 all nine exact notice texts and guards; H hidden conditions and disclosed notice tested. |
+| REF-02.01 | PASS | D1 original nine exact notice texts and guards; H hidden conditions and disclosed notice tested. PR #98 adds two approved Coal notices, exact-copy and compatibility tests plus actual generation evidence below. |
 | REF-02.02 | PARTIAL | D1 exact 24 employer/27 player lines and approved contextual variants, H actual dialogue persistence/no consecutive request repeat. All live context/outcome/pay lines not exercised. |
 | REF-02.03 | PARTIAL | D1 exact 24 employer/27 player lines and approved contextual variants, H actual dialogue persistence/no consecutive request repeat. All live context/outcome/pay lines not exercised. |
 | REF-02.04 | PASS | D1 exact three careful objective pairs; B optional bonus displayed without extra interactions. |
@@ -279,3 +279,42 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 ## 5. Merge decision
 
 The Coal wallet, RNG, incident outcome paths, persistence/migration/physical restore, hidden permission-granted notification and checkpoint recovery now have executed evidence. See the stabilization update for exact revisions and current workflow status. The full matrix remains partially verified; no assertion of complete cross-family or every-case coverage. Workshop must complete its full regression before recommending merge. Explicit owner approval remains mandatory; PR #97 must integrate into PR #95 before PR #95 into main. No deployment, owner database activation or profession expansion is authorized.
+
+
+## 6. PR #98 — procedural Coal equipment and approved incident narration
+
+**Scope and revisions:** [PR #98](https://github.com/Lucian2403/The-Pall/pull/98), base main `72f3087dda23ba987c1e60368af7d514b7f98a5f`; tested revision `974357437a68539ebfd2e9f6add4b5b6659ae929` (runtime last changed in `c3285f2bbf7ef0a3b4fba7af27b64b9adbb70390`). Prior closure decisions above are historical. This amendment does not activate other professions, modify owner records or change the database schema.
+
+### Implementation and audit
+
+- The family definition owns weighted equipment configurations (25% manual, 35% manual + wheelbarrow, 40% all three) and the two additional exact approved notices. The reference issuer draws equipment independently after candidate selection, using the existing production integer RNG. Every configuration must have a compatible notice; invalid configuration sets fail rather than silently renormalizing. Board, direct and replacement issuance share this path. Explicit historical fixtures remain supported; stored offers are not rerolled or rewritten.
+- Existing equipment efficiency, costs, incident selection, correction accounting, cooldown, qualification, wages, progression and settlement remain authoritative. The preparation view shows available equipment and omits the selector for a sole option. Existing dialogue and approved wheelbarrow variant follow the selected equipment availability.
+- All fifteen approved ordinary outcome strings are authored in the Coal reference definition. Post-decision UI renders narrative consequences only; the old accounting markup, formatter imports and settlement repetition are removed. Before-decision duration, cost, chance and failure preview remain. Corrective success uses the corresponding authored safe narration without additional roll/practice. Dark action content and persisted accounting/history/receipts remain unchanged. A read adapter supplies canonical narration for old immutable snapshots without rewriting them or altering exact receipt replay.
+- The diff review found no additional Activity/Condition engine, parallel generator, duplicate outcome component, schema migration, production data edits or unrelated tutorial changes. The permanent README protocol now explicitly requires removal of obsolete code and concise reporting. The old baseline fixture remains independent; its original metadata is compared after excluding only owner-approved additions, with separate exact checks for those additions. No broad promotion of the historical 204-group matrix is implied.
+- Initial CI found an obsolete manual-only notice expectation and a colliding legacy fixture identifier; both test harness issues were corrected and rerun. A connector branch-reference update failed; the active draft branch was created at the verified descendant, with one PR only.
+
+### Executed evidence
+
+| Workflow | Result on tested revision |
+|---|---|
+| [Coal production RNG audit](https://github.com/Lucian2403/The-Pall/actions/runs/49532592628) | PASS |
+| [Free Play entry](https://github.com/Lucian2403/The-Pall/actions/runs/49532592538) | PASS |
+| [Inventory windows](https://github.com/Lucian2403/The-Pall/actions/runs/49532592542) | PASS |
+| [HUD and audio](https://github.com/Lucian2403/The-Pall/actions/runs/49532592547) | PASS |
+| [Frontend types](https://github.com/Lucian2403/The-Pall/actions/runs/49532592555) | PASS |
+| [Millhand Stage V / build](https://github.com/Lucian2403/The-Pall/actions/runs/49532592607) | PASS |
+| [Workshop UI](https://github.com/Lucian2403/The-Pall/actions/runs/49532592536) | FAIL — unchanged completed-clinic Stage VII label assertion, `verify-millhand-scenes-browser.mjs:541`. Also failed on the preceding runtime revision. Not separately reproduced against main; no unrelated onboarding fix attempted. |
+
+Production audit: 100,000 actual issuer draws per channel, with independent oracle and exact notice compatibility on every issued contract.
+
+| Channel | Manual | Manual + wheelbarrow | All three |
+|---|---:|---:|---:|
+| Expected | 25% | 35% | 40% |
+| Board | 24,843 (24.843%) | 35,067 (35.067%) | 40,090 (40.090%) |
+| Direct | 25,105 (25.105%) | 35,059 (35.059%) | 39,836 (39.836%) |
+
+All categories pass the agreed ±0.5 percentage-point tolerance (approximately 3.2 standard deviations for the 40% category at n=100,000). Each workload, demand and condition stratum passes its six-sigma test. Deterministic tests exercise weighted boundaries, candidate duplicate normalization and order/notice variations, both channels and independent replacement. Actual board lifecycles cover all three configurations. The 120 consecutive direct API lifecycles cover all configurations, persistence, selection validity, replay, cancellation/reacceptance, checkpoint recovery, cooldowns and settlement; 27 ordinary/dark incidents were selected, 10 breaks tested, 112 qualifying completions. A further 360,000 production incident draws pass the unchanged probability oracle.
+
+Free Play runs the exact authored copy and original metadata checks, 174 core tests, all 15 ordinary profile/outcome branches, four corrections, both dark choices, pre-trigger abandonment, early correction refusal, exact costs/XP/settlement, immutable history, rollback, historical receipt replay and physical PostgreSQL backup/restore. All records are isolated test fixtures. Real Chromium covers all three generated configurations, including mobile/manual-only, preparation and settlement; naturally selected ordinary incidents verify narrative text after refresh/navigation, absence of technical outcome labels, and automatic recovery from a transient checkpoint failure. Free Play additionally verifies the native hidden-tab notification and wallet/wage persistence. API coverage of every outcome is not a claim that all fifteen outcomes were separately played in Chromium; there is no separate post-resolution network-disconnect test beyond refresh/navigation and the checkpoint recovery test.
+
+**Release decision:** targeted implementation verified; six workflows green, Workshop red. Not merge-ready. Draft stays unmerged pending resolution or explicit owner decision. No deployment, owner character/database writes or new profession activation.
