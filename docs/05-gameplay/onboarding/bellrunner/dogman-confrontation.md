@@ -106,7 +106,9 @@ At this point the player has learned who Dogman says he works for and that the d
 
 **Location:** the narrow exterior service passage leading back to the public street, immediately beside the condemned block. The player is **not trapped inside the hazardous building**.
 
-*Dogman steps into the way. The courier turns toward the open street, but Dogman moves to block it. A work cart stands nearby.*
+<!-- Perspective-only reconciliation with the later owner-approved 2026-10-22 dialogue style guide; existing runtime wording, no new scene beat. -->
+
+*Dogman steps into the way. You turn toward the open street, but Dogman moves to block it. A work cart stands nearby.*
 
 **PLAYER:** “I'm done talking. Let me go home.”
 
@@ -116,7 +118,7 @@ At this point the player has learned who Dogman says he works for and that the d
 
 **DOGMAN:** “Then I'll take them off you.”
 
-*Dogman reaches toward the courier's bag. The courier pulls back. He draws a short club.*
+*Dogman reaches toward the bag. You pull back. He draws a short club.*
 
 **PLAYER:** “Don't touch my bag.”
 

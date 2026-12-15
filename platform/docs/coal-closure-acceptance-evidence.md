@@ -1,8 +1,23 @@
-# Coal Unloading — closure evidence (14 December 2026)
+# Coal Unloading — closure evidence (15 December 2026 update)
 
 PR [#95](https://github.com/Lucian2403/The-Pall/pull/95), tested implementation head `7f503bc98fcb0d3bca353a2485f5a84d000c1dc1`; main/base `33a4ca78ccdf4624580fec622335896dcd0a5b60` verified against the repository ref. The evidence-only commit does not modify runtime/test sources. No deployment, production migration, merge, Pump or Records activation. Do not equate passing the Coal vertical slice with exhausting the full multi-family design matrix.
 
-## 1. Executed verification
+## Stabilization update — 15 December 2026
+
+Stacked [PR #97](https://github.com/Lucian2403/The-Pall/pull/97) → [PR #95](https://github.com/Lucian2403/The-Pall/pull/95) → main. Both remain drafts, unmerged. All database tests used disposable isolated CI databases, never the owner character or local/production data.
+
+- **RNG**: [production incident audit 49489717585](https://github.com/Lucian2403/The-Pall/actions/runs/49489717585/job/152353116240), tested `6b3f816f72d7d2be13fd9f5678a86c6f1d4c4255`: PASS production drawBelow(randomBytes rejection sampling), 360000 selections, independent per-incident oracle and exact cooldown boundaries; PASS 120 consecutive API/persistence lifecycles, actual random selection, replay, checkpoints at 9999/10000ms, breaks, offline blocking, resolution, settlement and cooldown ordinals; PASS real Chromium two production-random incidents, automatic checkpoint, refresh, navigation and network interruption. Earlier [audit 49342795423](https://github.com/Lucian2403/The-Pall/actions/runs/49342795423), [stabilization audit 49488836776](https://github.com/Lucian2403/The-Pall/actions/runs/49488836776) and [expanded audit 49489362864](https://github.com/Lucian2403/The-Pall/actions/runs/49489362864) also passed. Deterministic supplemental outcome fixtures are explicitly separate from real RNG.
+- **BOUNDARY**: [Free Play 49488836896](https://github.com/Lucian2403/The-Pall/actions/runs/49488836896), tested `58d9dd145aa57cd0f83129b4108abc721fd8db32`, passed expanded game-core employment rule fixtures, including exact shortened-work checkpoint, efficiency, cap overflow, worked probability example, independent dark boundaries, Focus, interpolation and usable wages.
+- **OUTCOME**: [Free Play 49489362881](https://github.com/Lucian2403/The-Pall/actions/runs/49489362881/job/152351912172), tested `a17a771ccad82783ae972cc52b1739250201c931`, PASS 18 isolated API/PostgreSQL paths: all 15 ordinary profile/outcome branches, four corrections, both dark choices, pretrigger abandonment, early correction refusal, exact costs/XP/settlement and notification read does not resolve. Pure all-ten authored action metadata tested; Pump/Records runtime not enabled.
+- **HIDDEN**: [Free Play 49489717489](https://github.com/Lucian2403/The-Pall/actions/runs/49489717489/job/152353115674), tested `6b3f816f72d7d2be13fd9f5678a86c6f1d4c4255`: PASS native notification in real hidden Chromium tab with granted permission, one event, persisted link opens mandatory incident; repeat OUTCOME, 74 PostgreSQL, pre/post closure backup/restore, local capability/security and real wallet zero→1234→refresh→actual wages. Scheduler tests include granted/denied permission and no hidden rest polling. The genuine defect was hidden-tab deadline suppression even with approved permission. Shared scheduler now allows only active employment deadline/confirmation with granted permission; no idle polling, no closed browser or frozen OS delivery guarantee, no probability/mechanics change.
+- **Wallet**: original browser fixture omitted the actual rewind capability registration. Added real guarded route and existing clinic fixture, explicit local environment, owner/foreign/anonymous/prod/nonloopback assertions. No production authorization changes. Real persisted wallet and earned wage assertions passed.
+- **Narrative**: two Dogman narration beats reconciled to later owner-approved second-person standard (22 October); original spoken dialogue unchanged. Exact arrival assertion added. Guther class token assertions now verify both actual controls, original line and callback. Canonical-copy gate is blocking in HUD workflow; [HUD 49489717675](https://github.com/Lucian2403/The-Pall/actions/runs/49489717675) passed.
+- **Workshop**: historical Dogman and Guther failures resolved. Subsequent obsolete Stitcher and inline rewind guard assertions corrected against actual shared authorization, with direct guard behavior matrix and existing API checks. [Workshop 49489717466](https://github.com/Lucian2403/The-Pall/actions/runs/49489717466) passed those gates but stopped at another Stage VI assertion of the superseded inline guard. `7c990a4e70d9e04ea21f36f2812c41bc60e2eace` changes only that test, retaining all health/restoration and earlier-progress checks. [Workshop 49490114365](https://github.com/Lucian2403/The-Pall/actions/runs/49490114365) is the rerun.
+- **Other workflows** on `6b3f816f72d7d2be13fd9f5678a86c6f1d4c4255`: [inventory 49489717500](https://github.com/Lucian2403/The-Pall/actions/runs/49489717500), [frontend 49489717616](https://github.com/Lucian2403/The-Pall/actions/runs/49489717616), [Millhand V 49489717478](https://github.com/Lucian2403/The-Pall/actions/runs/49489717478), all PASS. Production build within Free Play/HUD passed. Final Stage VI test-only revision reruns [Free Play 49490114261](https://github.com/Lucian2403/The-Pall/actions/runs/49490114261), [RNG 49490114273](https://github.com/Lucian2403/The-Pall/actions/runs/49490114273), [HUD 49490114149](https://github.com/Lucian2403/The-Pall/actions/runs/49490114149), [types 49490114711](https://github.com/Lucian2403/The-Pall/actions/runs/49490114711), [Millhand V 49490114824](https://github.com/Lucian2403/The-Pall/actions/runs/49490114824); completion not yet certified in this record.
+
+**Matrix reconciliation:** 146 PASS, 41 PARTIAL, 17 DEFERRED, 0 UNTESTED, total 204. 26 groups promoted strictly on executed evidence. Sections 1–3 below retain original 14 December evidence for audit history; current results above supersede its failure descriptions. Section 4 is updated in place. Remaining PARTIAL rows record missing independent fixtures, not automatic defects. Genuine remaining Coal verification includes zero-reserve actual completion, full chance/attribute/rank displayed sweep, accepted prestart rest, variant reload, explicit unrelated ledger/inventory/Health comparisons and permission/dismissal combinations. Cross-family counters, actual Pump/Records execution, higher-rank qualifications and future narrative stay outside Coal scope. General shared legacy/UI/combat verification remains separately described per row. No unsupported claim of exhaustive closure.
+
+## 1. Executed verification (historical baseline, 14 December)
 
 | Workflow on tested head | Result |
 | --- | --- |
@@ -52,7 +67,7 @@ All commands run from platform in CI; tests below are not equivalent to source-o
 
 ## 4. All 204 acceptance groups
 
-Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/employment-acceptance-matrix-v0-1.md). The source requirements remain intact. **PASS** = concrete executed evidence for the stated group within approved Coal scope (pure checks are identified where applicable). **PARTIAL** = some explicit tests executed, but at least one named case absent. **UNTESTED** = no matching direct fixture. **DEFERRED** = future family/rank/narrative content outside authorization, not a runtime pass. Counts: PARTIAL 66, PASS 120, DEFERRED 17, UNTESTED 1. Workflow failure status remains distinct in section 1; no parent requirement is promoted solely because a related test or workflow passed.
+Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/employment-acceptance-matrix-v0-1.md). The source requirements remain intact. **PASS** = concrete executed evidence for the stated group within approved Coal scope (pure checks are identified where applicable). **PARTIAL** = some explicit tests executed, but at least one named case absent. **UNTESTED** = no matching direct fixture. **DEFERRED** = future family/rank/narrative content outside authorization, not a runtime pass. Original baseline: PASS 120, PARTIAL 66, DEFERRED 17, UNTESTED 1. Updated counts: PASS 146, PARTIAL 41, DEFERRED 17, UNTESTED 0. Workflow failure status remains distinct in section 1; no parent requirement is promoted solely because a related test or workflow passed.
 
 | Test ID | Result | Exact evidence or unverified portion |
 | --- | --- | --- |
@@ -86,7 +101,7 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | ACT-01.03 | PASS | W independent per-ms oracle/split requests; J2.4 offline parity; H shared /activity settles offline. |
 | ACT-01.04 | PASS | H parallel acceptance (one 200/one 409), concurrent exact start and choice receipt replay; J2.3 duplicate effects and rollback. |
 | ACT-02.01 | PARTIAL | E frozen condition/efficiency fixture; H reviewed equipment/approach and exact plan persisted; changing each input mid-run not independently tested. |
-| ACT-02.02 | PARTIAL | E exact level20 .94 result; minimum 0 case; difference100 .70 and below-requirement full boundary sweep absent. |
+| ACT-02.02 | PASS | BOUNDARY exact raw0/20/100 and below-minimum efficiency fixtures; unchanged Coal coefficients. |
 | ACT-02.03 | PASS | E Coal exact reference efficiency fixture: 232650ms, 9024/1000 STA. |
 | ACT-02.04 | DEFERRED | Pump/Records runtime expressly gated; no claim from Coal. |
 | ACT-02.05 | DEFERRED | Pump/Records runtime expressly gated; no claim from Coal. |
@@ -145,55 +160,55 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | LIFE-03.03 | PARTIAL | D1 all 27/24 exact approved lines; H report variant persists and direct request differs consecutively. Not every live interaction variant/override reloaded. |
 | LIFE-03.04 | PARTIAL | D1 all 27/24 exact approved lines; H report variant persists and direct request differs consecutively. Not every live interaction variant/override reloaded. |
 | INC-01.01 | PASS | E exact selection weights/no incident; H 4s break + 6s resume triggers once, repeated status and correction/offline completion; no-incident direct continues. |
-| INC-01.02 | PARTIAL | E actual Coal D>10s exact trigger10; 8s/10s/11s synthetic boundary fixture not executed (real Coal never that short). |
+| INC-01.02 | PASS | BOUNDARY synthetic 8/10/11s workloads trigger at 4/5/10s respectively; actual Coal production uses the ten-second checkpoint. RNG verifies 9999/10000ms. |
 | INC-01.03 | PASS | E exact selection weights/no incident; H 4s break + 6s resume triggers once, repeated status and correction/offline completion; no-incident direct continues. |
 | INC-01.04 | PASS | E exact selection weights/no incident; H 4s break + 6s resume triggers once, repeated status and correction/offline completion; no-incident direct continues. |
-| INC-02.01 | PARTIAL | E exact base55/40/5 and rankII careful F25 multiplier; D1 authored factors. Full rank0/I/VI and all approach/condition combinations not asserted. |
-| INC-02.02 | PARTIAL | E exact base55/40/5 and rankII careful F25 multiplier; D1 authored factors. Full rank0/I/VI and all approach/condition combinations not asserted. |
+| INC-02.01 | PASS | RNG 360000 actual cryptographic selections per run, all approach/equipment/history cells, independent exact per-incident oracle; BOUNDARY worked probability fixture. |
+| INC-02.02 | PASS | RNG all approach/equipment/history cells and independent exact oracle, ranks 0/I/III/VI and condition factors; BOUNDARY exact approved example. |
 | INC-02.03 | PASS | E external weights unaffected and suppression to none, handcart compatibility and cooldown tests. |
-| INC-02.04 | PARTIAL | E nonnegative exact mass and total for base/modified fixtures; despite test name 'cap', no fixture actually exceeds ordinary80. Cap priority untested. |
-| INC-02.05 | UNTESTED | No executed exact 14.85/20/5/60.15 worked fixture. |
+| INC-02.04 | PASS | BOUNDARY actual cap overflow: external35 retained, avoidable45, dark5, none15; exact mass and nonnegative weights. |
+| INC-02.05 | PASS | BOUNDARY exact authored 14.85/20/5/60.15 probability example. |
 | INC-03.01 | PASS | D1 exact ten ordinary rows and classification/weights metadata; E Coal 40/3 entries; reference-only Pump/Records. |
 | INC-03.02 | PASS | E manual incompatible cart weight0, eligible dark5 and cooldown suppression; B Coal Strange Markings; no Hidden Letter activation. |
 | INC-03.03 | PASS | E manual incompatible cart weight0, eligible dark5 and cooldown suppression; B Coal Strange Markings; no Hidden Letter activation. |
-| INC-04.01 | PARTIAL | E ordinary blocked at1 eligible at2; dark blocked at1 and eligible when both 5/30 satisfied. Separate 4/5 and 29/30 boundary isolation and live cooldown sequences absent. |
-| INC-04.02 | PARTIAL | E ordinary blocked at1 eligible at2; dark blocked at1 and eligible when both 5/30 satisfied. Separate 4/5 and 29/30 boundary isolation and live cooldown sequences absent. |
-| INC-04.03 | PARTIAL | H terminal paths and one trigger; E ordinal boundary fixture. No sequence proving failed/abandoned exclusion and ignored versus untriggered selection over repeated jobs; cross-profession deferred. |
-| INC-04.04 | PARTIAL | H terminal paths and one trigger; E ordinal boundary fixture. No sequence proving failed/abandoned exclusion and ignored versus untriggered selection over repeated jobs; cross-profession deferred. |
+| INC-04.01 | PASS | RNG independent per-incident oracle, exact cooldown boundaries and 120 consecutive real API lifecycles per run; ordinary blocked before two eligible completions. |
+| INC-04.02 | PASS | BOUNDARY independent dark global4/5 and same29/30 tests; RNG actual persisted cooldown histories. |
+| INC-04.03 | PARTIAL | RNG consecutive real settlements/cooldown ordinals and OUTCOME failed/abandoned exclusion cover Coal; cross-profession persistence is not exercised until a second family is authorized. |
+| INC-04.04 | PASS | OUTCOME exact pretrigger abandonment produces no trigger history, Ignore records trigger; RNG repeated lifecycles and replay. |
 | INC-05.01 | PASS | D1 exact 30 action rows/profile and resource metadata; H actual skilled/correction; B Strange15/2. |
-| INC-05.02 | PARTIAL | W immediate effect once, H failed skilled costs retained and correction; no live sweep of every approach/equipment modifier or all ordinary correction profiles. |
-| INC-05.03 | PARTIAL | W immediate effect once, H failed skilled costs retained and correction; no live sweep of every approach/equipment modifier or all ordinary correction profiles. |
+| INC-05.02 | PASS | OUTCOME every Coal action branch, sampled equipment/approaches, exact immediate costs; W one effect; pure authored action cost independent of workload. |
+| INC-05.03 | PASS | OUTCOME all four Coal mandatory corrections, cumulative receipts/costs and no duplicate charges or new random roll. |
 | INC-06.01 | DEFERRED | Worked stubborn-valve fixtures are Pump-specific; no Pump implementation authorized. |
 | INC-06.02 | DEFERRED | Worked stubborn-valve fixtures are Pump-specific; no Pump implementation authorized. |
-| INC-06.03 | PARTIAL | D1 action metadata and E Safe100, Skilled75/25, Risky50/80, hazardous95; exact lower/upper/attribute sweep not run. |
-| INC-06.04 | PARTIAL | D1 action metadata and E Safe100, Skilled75/25, Risky50/80, hazardous95; exact lower/upper/attribute sweep not run. |
+| INC-06.03 | PASS | BOUNDARY and supplemental all-ten authored incident metadata/action tests; attribute isolation, caps and exact costs; other families data only. |
+| INC-06.04 | PARTIAL | BOUNDARY verifies profile caps, lower valid-condition bounds and guaranteed safe outcomes. Literal Focus zero is not reachable with valid reserves under approved formula; no artificial modification of inputs to claim live proof. |
 | INC-06.05 | PARTIAL | H real server commitment and stale revision/receipt guards; not a live changed displayed chance fixture. |
-| INC-07.01 | PARTIAL | E Focus full/depleted endpoints for Skilled; exact STA80/COM50/F25/Stress20 and middle penalty anchors not independently executed. |
-| INC-07.02 | PARTIAL | E Focus full/depleted endpoints for Skilled; exact STA80/COM50/F25/Stress20 and middle penalty anchors not independently executed. |
+| INC-07.01 | PASS | BOUNDARY exact STA80/COM50/F25/Stress20 Focus72 and corresponding penalty fixture. |
+| INC-07.02 | PARTIAL | BOUNDARY Focus100/80/72/50/20/10 exact valid inputs, caps; Focus0 is unreachable from valid condition bounds (minimum10); not all adjacent fractional continuity points tested. |
 | INC-07.03 | DEFERRED | Regulator fixture is Pump-specific. |
 | INC-07.04 | PASS | D1 exact Focus flags for all ten Skilled, pressure Risky only, Safe/corrections excluded. |
 | INC-07.05 | PARTIAL | E exact action costs/probability functions and W no duplicate harm; full Focus cross-modifier matrix not separately asserted. |
-| INC-08.01 | PARTIAL | D1 exact authored outcomes; E torn/cart/unstable loss and correction flags; H live torn Skilled failure + guaranteed correction only. All live Coal risky failures/corrections not executed. |
-| INC-08.02 | PARTIAL | D1 exact authored outcomes; E torn/cart/unstable loss and correction flags; H live torn Skilled failure + guaranteed correction only. All live Coal risky failures/corrections not executed. |
-| INC-08.03 | PARTIAL | D1 exact authored outcomes; E torn/cart/unstable loss and correction flags; H live torn Skilled failure + guaranteed correction only. All live Coal risky failures/corrections not executed. |
-| INC-08.04 | PARTIAL | H duplicate choice replay, abandonment during resolution rejected, correction after failure; early-correction rejection not separately asserted. |
+| INC-08.01 | PASS | OUTCOME all 15 Coal ordinary profile/outcome paths, three Skilled corrections plus cart Risky correction; D1/supplemental tests all-ten authored definitions pure only. |
+| INC-08.02 | PASS | OUTCOME actual cart Risky failure correction, no additional roll, exact receipt and costs; other families remain gated. |
+| INC-08.03 | PARTIAL | OUTCOME Coal risky outcomes and 10/30pp loss/correction are live-tested; no separate every-path Health comparison; Pump 100pp runtime deferred. |
+| INC-08.04 | PASS | OUTCOME early correction refusal, abandonment during resolution refused, exact choice replay, all four actual corrections. |
 | INC-09.01 | PASS | H one persistent incident notification at actual 10s trigger; initial snapshot hidden and no incident. |
-| INC-09.02 | PARTIAL | H persisted decision and one notice, B reconnect/decision; notification link navigation, permission granted/denied, hidden-tab delivery and dismissal/resolution combinations not directly exercised by Coal test. |
-| INC-09.03 | PARTIAL | H persisted decision and one notice, B reconnect/decision; notification link navigation, permission granted/denied, hidden-tab delivery and dismissal/resolution combinations not directly exercised by Coal test. |
-| INC-09.04 | PARTIAL | H persisted decision and one notice, B reconnect/decision; notification link navigation, permission granted/denied, hidden-tab delivery and dismissal/resolution combinations not directly exercised by Coal test. |
+| INC-09.02 | PASS | HIDDEN native permission-granted real hidden Chromium tab receives one incident event; persisted notification link opens mandatory decision; RNG reconnect/refresh verified. |
+| INC-09.03 | PARTIAL | HIDDEN native granted and scheduler denied cases pass; RNG offline persistence/reconnect; actual denied/unsupported browser notification delivery not separately swept. |
+| INC-09.04 | PARTIAL | OUTCOME marking notification read does not resolve decision; HIDDEN one event, persisted link; RNG replay/reconnect; A audio preference. Full dismissed-toast/native-permission combination sweep absent. |
 | INC-09.05 | PASS | H no pre-trigger/dark selection leak; approved framework explicitly limits notifications to supported open browser, no closed-browser push added. |
 | SET-01.01 | PASS | D1 all nine wages (25/29/28,30/35/33,35/40/39) and immutable snapshot, H contract exact cancel/history. |
 | SET-01.02 | PASS | D1 all nine wages (25/29/28,30/35/33,35/40/39) and immutable snapshot, H contract exact cancel/history. |
 | SET-01.03 | PASS | D1 base wages; R initial rent one debit and unchanged home semantics, no new economy. |
 | SET-02.01 | PASS | E five performance ratings/settlement formula; H actual corrected and direct, Poor28/Failed18, abandonment0. |
-| SET-02.02 | PARTIAL | E failed half-progress8, residual30pp wage30→11, wage39→14, loss10pp Poor24; exact usable0/1/.75 and cumulative clamp full sweep not run. |
-| SET-02.03 | PARTIAL | E failed half-progress8, residual30pp wage30→11, wage39→14, loss10pp Poor24; exact usable0/1/.75 and cumulative clamp full sweep not run. |
+| SET-02.02 | PASS | BOUNDARY exact failed usable-wage fixture at 0/.5/.75/1 (0/8/11/15 for wage30) and precedence; OUTCOME actual risky losses. |
+| SET-02.03 | PARTIAL | BOUNDARY exact zero and usable wage cases; OUTCOME Coal10/30pp live; actual Pump100pp persistence is deferred. |
 | SET-02.04 | PASS | H failed deadline wage18 retains usable fraction, corrected settlement exact, history-write rollback and repeat status; E half-up fixtures. |
-| SET-02.05 | PARTIAL | H exact workload+action XP and partial abandonment; failed-usable fraction variation with identical productive work not explicitly compared. |
+| SET-02.05 | PASS | OUTCOME actual loss and success branches assert identical workload-credit formula for performed work plus exact action credit, independent of usable fraction. |
 | SET-03.01 | PASS | E exact all outcome fixtures: standard225 Excellent, 240001 Satisfactory, minor/major and incomplete, urgent caps. |
 | SET-03.02 | PARTIAL | E careful pre-existing torn and no additional loss Excellent; H corrected job retains actual earned XP/pay; all pre-existing faults not independently settled live. |
 | SET-03.03 | PASS | D1 all three careful objective pairs exact reference metadata; E Coal careful no time cap; other families runtime deferred. |
-| SET-03.04 | PARTIAL | E abandonment first and urgent cap boundary; no explicit worse independent outcome combined with overdue case. |
+| SET-03.04 | PASS | BOUNDARY abandonment precedence and worse outcome with overdue deadline; H actual Poor/Failed deadline cases. |
 | SET-04.01 | PASS | D1 objectiveTerms all demands; E exact 192/300/300001/375/375001ms-scaled boundary outcomes and careful900s; H 301/376 seconds. |
 | SET-04.02 | PASS | D1 objectiveTerms all demands; E exact 192/300/300001/375/375001ms-scaled boundary outcomes and careful900s; H 301/376 seconds. |
 | SET-04.03 | PASS | D1 objectiveTerms all demands; E exact 192/300/300001/375/375001ms-scaled boundary outcomes and careful900s; H 301/376 seconds. |
@@ -203,16 +218,16 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | XP-01.03 | PASS | P approved 101-row doc exact equality, 100 strict marginal increments, below/at/above all levels, exact fractional carry and 9m cap across eight Majors. |
 | XP-02.01 | PASS | E 4min equivalent600/400/300/200/100 floor, half200; base unchanged by 180s adjusted plan; H workload+action exact ledger. |
 | XP-02.02 | PASS | E 4min equivalent600/400/300/200/100 floor, half200; base unchanged by 180s adjusted plan; H workload+action exact ledger. |
-| XP-02.03 | PARTIAL | H exact completed/corrected workload and abandonment positive partial practice, Failed paid; explicit numerical failed and abandoned XP formula for each phase absent. |
+| XP-02.03 | PASS | OUTCOME exact performed workload XP plus action credit for all outcomes, pretrigger9999ms abandonment; RNG breaks/settlement replay. |
 | XP-03.01 | DEFERRED | Non-novice difficulty execution not authorized; only novice ×1 exercised. |
-| XP-03.02 | PARTIAL | E approved novice anchors raw0/5/10/15/25/50/100, +20 floor; intermediate d−3/−1 and d+30/midpoint sweep not executed. |
-| XP-03.03 | PARTIAL | E approved novice anchors raw0/5/10/15/25/50/100, +20 floor; intermediate d−3/−1 and d+30/midpoint sweep not executed. |
+| XP-03.02 | PASS | BOUNDARY all novice anchors and floor, intermediate integer difference interpolation fixtures. |
+| XP-03.03 | PARTIAL | BOUNDARY all integer anchors, sampled interpolation and learning floors; not every fractional midpoint/nonpractice combination executed. |
 | XP-03.04 | PASS | E exact [600,400,300,200,100,100,100] fixture. |
 | XP-03.05 | PARTIAL | H persisted start and commitment XP values; no deliberate raw-level mutation between the two samples. |
-| XP-04.01 | PARTIAL | D1 all action metadata, E direct safe25, failed patch37.5, risky0; all success/failure numerical allocations not independently run. |
-| XP-04.02 | PARTIAL | E failed patch37.5/direct safe25; H correction adds no extra action XP; Force is Pump-specific and unrun, patch success50 metadata only. |
-| XP-04.03 | PARTIAL | E nonpractice0 and H repeated choice no duplicate, B Strange; no exact zero-XP assertion for actual Strange/abort-before-execution separate from test scope. |
-| XP-05.01 | PARTIAL | H exact Industry ledger and no independent specialization XP; wheel repair runtime not exercised. |
+| XP-04.01 | PASS | Supplemental pure all 30 authored action rows and success/failure XP; OUTCOME all 15 Coal ordinary paths; future-family runtime not activated. |
+| XP-04.02 | PASS | OUTCOME actual Coal Patch success/failure, zero additional correction XP, Safe costs; pure all-action test verifies authored Pump Force XP too; future-family runtime deferred. |
+| XP-04.03 | PASS | OUTCOME exact zero action XP for both dark choices, pretrigger abandonment credits only performed work, replay no duplicate; pure nonpractice rows. |
+| XP-05.01 | PARTIAL | OUTCOME wheel repair tested with exact Industry/Hauling credit; no separate all-unrelated-ledger comparison after settlement. |
 | XP-05.02 | DEFERRED | Future authored split allocations not approved for this slice. |
 | XP-05.03 | PASS | P canonical persisted rank (not XP) map; H qualification independent of XP. |
 | XP-06.01 | PARTIAL | P 2250+400=2650 raw5, fractional threshold/cap; E 600 XP fixture, explicit 63 surplus display not asserted. |
@@ -244,11 +259,11 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | REF-02.03 | PARTIAL | D1 exact 24 employer/27 player lines and approved contextual variants, H actual dialogue persistence/no consecutive request repeat. All live context/outcome/pay lines not exercised. |
 | REF-02.04 | PASS | D1 exact three careful objective pairs; B optional bonus displayed without extra interactions. |
 | REF-03.01 | PASS | D1 exact ten incidents/30 action rows, source descriptions, metadata, flags and base XP. |
-| REF-03.02 | PARTIAL | D1 authored data, E Coal outcomes/cost/chance, H torn skilled/correction, B dark choice; complete live action/eligibility sweep absent. |
-| REF-03.03 | PARTIAL | D1 authored data, E Coal outcomes/cost/chance, H torn skilled/correction, B dark choice; complete live action/eligibility sweep absent. |
+| REF-03.02 | PASS | OUTCOME all 15 Coal ordinary profile/outcome branches, four corrections and both dark choices; D1 and supplemental all-ten authored data pure only. |
+| REF-03.03 | PARTIAL | OUTCOME all Coal action profiles execute; BOUNDARY chance fixtures; displayed chance at every rank/condition combination not live-tested. |
 | REF-03.04 | DEFERRED | Records-specific context; no activation. |
 | REF-04.01 | PASS | D1 three exact Strange Markings descriptions and shared identity/action data; B actual Examine15s/2COM choice. |
-| REF-04.02 | PARTIAL | B actual Strange resolution then ordinary settlement; no exact before/after XP/quest/item/flag comparison for this particular choice. |
+| REF-04.02 | PARTIAL | OUTCOME both Strange Markings choices assert zero action XP, no mid-action coins/journal/XP mutation and correct resume; dedicated before/after inventory/quest/flag comparison absent. |
 | REF-05.01 | PASS | E exact 180s/12 +45s/2 =225s/14, wage33 Excellent, raw0 600+25XP pure fixture. |
 | REF-05.02 | DEFERRED | Pump/Records worked execution examples not authorized in closure. |
 | REF-05.03 | DEFERRED | Pump/Records worked execution examples not authorized in closure. |
@@ -258,9 +273,9 @@ Source: [employment-acceptance-matrix-v0-1.md](../../docs/05-gameplay/jobs/emplo
 | NAR-01.03 | DEFERRED | Future meaningful discovery/quest narrative not authorized; Chronicle empty. |
 | QA-01.01 | PASS | Verified PR base and main both 33a4ca78ccdf4624580fec622335896dcd0a5b60; shared J1/J2/P3 checks run; single shared Activity/Condition runtime used. |
 | QA-01.02 | PASS | H parallel requests, owner, exact replay, rollback, physical backup/restore; J13/J2/J15/P3 regressions. No forced process-kill claim. |
-| QA-01.03 | PARTIAL | B actual desktop/390px, reload/incident/settlement, R 74 and inventory/map/HUD/type/build green. Hidden-tab browser notification untested; Workshop failed, optional Guther source assertion fails separately. |
+| QA-01.03 | PARTIAL | HIDDEN real background native notification/link, desktop/390px and reload, all six non-Workshop workflows pass on 6b3f816. Workshop progressed past Dogman/Guther/Stitcher/rewind, then stale Stage VI inline-guard source assertion; corrected in 7c990a4, rerun not yet observed complete. |
 | QA-01.04 | PASS | This record links all 204 source groups to executed evidence or explicit limitations. |
 
 ## 5. Merge decision
 
-The requested eight implementation changes are present and the focused Coal lifecycle, persistence, backup/restore and real browser workflow pass. The full acceptance register is not exhausted: the partial/untested entries above are open evidence gaps, especially rare ordinary action paths, cooldown sequences, short-duration/Focus/cap fixtures, permission/hidden-tab notification paths and manual audio mix. The separately deferred Workshop failure remains, and the informational Guther source assertion is still red after the Stage I copy correction. No claim that every applicable design requirement is closed. No merge approval requested on incomplete evidence; explicit owner approval remains mandatory. Other professions remain gated.
+The Coal wallet, RNG, incident outcome paths, persistence/migration/physical restore, hidden permission-granted notification and checkpoint recovery now have executed evidence. See the stabilization update for exact revisions and current workflow status. The full matrix remains partially verified; no assertion of complete cross-family or every-case coverage. Workshop must complete its full regression before recommending merge. Explicit owner approval remains mandatory; PR #97 must integrate into PR #95 before PR #95 into main. No deployment, owner database activation or profession expansion is authorized.

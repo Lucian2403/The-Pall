@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {resolve,join} from 'node:path';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-export async function runCoalBrowser(characterId,advance){
+export async function runCoalBrowser(characterId,advance,audit){
  const root=resolve(import.meta.dirname,'..');
  const chrome=[process.env.CHROME_PATH,'google-chrome','chromium','chromium-browser'].filter(Boolean).find(x=>/[\\/]/.test(x)?existsSync(x):spawnSync('which',[x],{stdio:'ignore'}).status===0);
  if(!chrome)throw Error('Chromium required for Coal browser integration');
@@ -75,14 +75,75 @@ export async function runCoalBrowser(characterId,advance){
   await cmd('Page.navigate',{url:rootHref+'?view=depot'});
   await selectLocation('Depot');await button('Walk there');await depotReady();
   await text('Request Work');
+  if(audit){
+   let checked=0,networkGap=null;
+   const endpoint='/api/characters/'+characterId+'/free-play/employment';
+   const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
+   const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
+   for(let job=0;job<24&&checked<2;job++){
+    await button('Request Work');await button('Accept Job');await button('Inspect');
+    await setSelect('handcart');await setSelect('rushed');await button('Review');
+    await text('Start Work');
+    const prepared=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.deepEqual(prepared.accepted.preparation,{equipment:'handcart',approach:'rushed'});
+    const duration=prepared.quote.durationMs;
+    await button('Start Work');await text('Take a Break');
+    const persisted=await audit.readActive();
+    assert.deepEqual(persisted.preparation,{equipment:'handcart',approach:'rushed'});
+    const selection=persisted.active.selection;
+    assert.equal(await decision(),null);
+    if(selection.kind==='none'){advance(duration);await reload();await text('Request Work');continue;}
+    assert.equal(Number(persisted.work.checkpoint_ms),10000);
+    advance(9999);
+    const pre=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.equal(pre.incident,null);assert.equal(pre.activity.work.state.progressMs,9999);
+    assert.equal(await decision(),null);
+    if(checked===1){
+     // One network failure only; no gameplay response or entropy is mocked.
+     await evalJS(`(()=>{const native=window.fetch.bind(window);window.auditDropped=false;window.fetch=(input,init)=>{if(!window.auditDropped&&String(typeof input==='string'?input:input.url).endsWith('/free-play/employment')&&(!init?.method||init.method==='GET')){window.auditDropped=true;return Promise.reject(new Error('isolated checkpoint network interruption'));}return native(input,init)}})()`);
+    }
+    advance(1);
+    if(checked===1){
+     await until(()=>evalJS('window.auditDropped'),'checkpoint GET interruption',20000);
+     await delay(11000);
+     networkGap=!(await decision());
+     console.log('INCIDENT_BROWSER_NETWORK '+JSON.stringify({automaticRecovery:!networkGap,selection}));
+     assert.equal(networkGap,false,'Failed checkpoint GET must retry automatically, without focus or navigation');
+    }
+    await until(decision,'real automatic incident presentation',25000);
+    const shown=await decision();
+    const authoritative=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    assert.ok(shown.includes(authoritative.incident.description));
+    assert.equal(authoritative.activity.work.state.progressMs,10000);
+    await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
+    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
+    const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
+    await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
+    const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
+    if(seconds){await text('Resolving incident');advance(seconds*1000);}
+    else await text('Take a Break'); // zero-duration choice must commit before advancing the test clock
+    advance(duration-10000);await reload();await text('Request Work');checked++;
+    console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
+   }
+   assert.equal(checked,2,'Need two naturally selected incidents for browser coverage');
+   console.log('PASS real Chromium two production-random incidents; automatic checkpoint, refresh, navigation and network interruption audit');
+   return;
+  }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
+  const walletUrl='/api/characters/'+characterId;
+  const savedWallet=()=>evalJS(`fetch(${JSON.stringify(walletUrl)},{cache:'no-store'}).then(r=>r.json()).then(s=>s.character.coins)`);
+  const capability=await evalJS(`fetch(${JSON.stringify(walletUrl+'/dev/rewind-stage')},{cache:'no-store'}).then(r=>r.json())`);
+  assert.deepEqual(capability,{enabled:true,canRewind:false,stage:8,targetStage:null});
   const setCoins=async amount=>{
    await until(()=>evalJS("!!document.querySelector('.admin-mode .debug-coins input')"),'local coin control');
+   assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false);
    await evalJS("document.querySelector('.admin-mode').open=true;document.querySelector('.debug-resources').open=true");
    await evalJS(`(()=>{const input=document.querySelector('.debug-coins input');input.value=${JSON.stringify(String(amount))};input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
    await button('Set Coins');
    await until(async()=>await coinBalance()===amount,'saved wallet '+amount);
    await reload();await until(async()=>await coinBalance()===amount,'reloaded wallet '+amount);
+   assert.equal(await savedWallet(),amount,'Authoritative wallet after reload');
   };
   await setCoins(0);await setCoins(1234);
   console.log('PASS real browser: set wallet to zero and increase it, persisted after refresh');
@@ -194,9 +255,30 @@ export async function runCoalBrowser(characterId,advance){
   await navigateLink('Character');await characterReady('Depot');
   await currentScene();await depotReady();await equalActions(['Take a Break','Abandon Work'],'active employment current scene');
   await delay(1600);assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
-  advance(10000);
-  await evalJS("window.dispatchEvent(new Event('focus'))");
+  // A genuinely hidden, permission-granted Chromium tab must reconcile
+  // the scheduled employment boundary without focus or a manual fetch.
+  // Observe the native constructor, not a simulated notification permission.
+  await navigateLink('Character');await characterReady('Depot');
+  await cmd('Browser.grantPermissions',{origin,permissions:['notifications']});
+  assert.equal(await evalJS('Notification.permission'),'granted');
+  await evalJS("(()=>{window.qaNotifications=[];const Native=window.Notification;window.Notification=new Proxy(Native,{construct(target,args){const notice=Reflect.construct(target,args);window.qaNotifications.push({title:args[0],tag:args[1]?.tag,hidden:document.hidden});return notice;}})})()");
+  const other=await cmd('Target.createTarget',{url:'about:blank'});
+  try{
+   await cmd('Target.activateTarget',{targetId:other.targetId});
+   await until(()=>evalJS('document.hidden'),'real hidden Chromium tab');
+   advance(10000);
+   await until(()=>evalJS("window.qaNotifications.some(n=>n.hidden&&n.tag?.startsWith('employment.incident:'))"),'native hidden-tab incident notification',30000);
+   assert.equal(await evalJS("window.qaNotifications.filter(n=>n.tag?.startsWith('employment.incident:')).length"),1);
+  }finally{
+   await cmd('Target.activateTarget',{targetId:tab.id});
+   await cmd('Target.closeTarget',{targetId:other.targetId});
+  }
+  await until(()=>evalJS('!document.hidden'),'visible Chromium tab restored');
+  await until(()=>evalJS("(()=>{const b=document.querySelector('.notification-center .service-trigger');if(!b)return false;b.click();return true})()"),'open persisted notification inbox');
+  await until(()=>evalJS("(()=>{const entry=[...document.querySelectorAll('.notification-panel article')].find(a=>a.textContent.includes('decision required'));const link=entry?.querySelector('a');if(!link)return false;link.click();return true})()"),'incident notification opens employment');
+  await depotReady();
   await text('unfamiliar marks');
+  console.log('PASS real hidden Chromium tab: granted native notification, one event, persisted link opens mandatory incident');
   await reload();await text('unfamiliar marks');
   assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
   console.log('PASS real browser: fresh Start Work one-shot, natural end, no resume/reload/navigation replay, incident silence');
@@ -223,7 +305,10 @@ export async function runCoalBrowser(characterId,advance){
   await reload();
   const result=await settlement();
   assert.match(result,/Wages\s+\d+ coins/);
-  assert.equal(await coinBalance(),1234+Number(result.match(/Wages\s+(\d+) coins/)[1]),'Employment adds real wages to the debug-set wallet');
+  const paid=1234+Number(result.match(/Wages\s+(\d+) coins/)[1]);
+  await until(async()=>await coinBalance()===paid,'settled wallet HUD');
+  assert.equal(await savedWallet(),paid,'Employment adds real wages to the persisted debug-set wallet');
+  console.log('PASS real browser: persisted debug wallet plus exactly the earned employment wage');
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);

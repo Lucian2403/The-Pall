@@ -213,7 +213,12 @@ test('UI uses the exact existing frames, accessible background-bed hotspots and 
  assert.ok(rewind.includes("if(result.rows[0].origin==='Stitcher')"));
  assert.ok(rewind.includes("if(c.rows[0].origin==='Stitcher'&&expectedStage!==8)"));
  assert.ok(rewind.includes('DELETE FROM player_character_stitcher_ward_receipts'));
- assert.ok(shell.includes("character.origin!=='Stitcher'"));
+ // The direct combat-only fallback must remain exclusive to Millhand/Bellrunner.
+ // Stitcher uses the server-gated shared developer rewind, not a direct fight link.
+ const directGate="(character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && !canRewind";
+ assert.ok(shell.includes(directGate),'Direct Stage VI fallback must not include Stitcher');
+ assert.ok(shell.includes("origin!=='Millhand'&&origin!=='Bellrunner'&&origin!=='Stitcher'"),'Stitcher must query the shared rewind capability');
+ assert.ok(shell.includes('canRewind && rewindFromStage!==null && rewindTargetStage!==null'));
  assert.ok(home.includes("character.origin==='Stitcher'"));
  assert.ok(copy.includes('The Night Trolley')&&copy.includes('The Signed Consent')&&copy.includes('Notes for the Living'));
  assert.ok(!scene.includes('/locations/stitcher/teaching-bed-patient'));

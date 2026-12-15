@@ -18,6 +18,7 @@ on:
       - 'platform/db/migrations/0006_millhand_wage_claim.sql'
       - 'platform/scripts/*wage-claim*'
       - 'platform/scripts/verify-stage-five*.mjs'
+      - 'platform/scripts/verify-stage6-postgres.integration.test.ts'
       - 'platform/package.json'
       - '.github/workflows/verify-millhand-stage-five.yml'
   push:

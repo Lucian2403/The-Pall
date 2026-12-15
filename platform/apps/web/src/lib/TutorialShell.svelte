@@ -145,7 +145,7 @@
         }else{
           fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
         }
-        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt);
+        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt,snapshot.activity);
         return true;
       }catch{return false;}
     };

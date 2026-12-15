@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {snapshotContract} from '../dist/jobs/contract-validation.js';
 import {REFERENCE_JOBS} from '../dist/jobs/reference-catalogue.js';
 import {CONDITION_UNITS_PER_POINT as U} from '../dist/character/condition.js';
-import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,recordIncidentFeedback,employmentWorkloadXp,employmentActionXp,evaluateCoalSettlement} from '../dist/jobs/employment-rules.js';
+import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,recordIncidentFeedback,employmentWorkloadXp,employmentActionXp,employmentLearningPercent,employmentActionCost,evaluateCoalSettlement} from '../dist/jobs/employment-rules.js';
 const condition=(fatigue=0,stress=0,stamina=100,composure=100)=>({stamina:stamina*U,composure:composure*U,fatigue:fatigue*U,stress:stress*U,fatigueRemainder:0,stressRemainder:0});
 const contract=(workload='medium',demand='standard',knownFacts={})=>snapshotContract({characterId:'character',contractId:'offer',source:{channel:'board',slot:1}},{family:'coal-unloading',workload,demand,condition:demand==='careful'?'damaged':'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts,notice:demand==='urgent'?'coal-urgent':demand==='careful'?'coal-damaged':'coal-standard'});
 const history={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
@@ -120,4 +120,100 @@ test('incident feedback records actual reserve consumption, cumulative correctio
  assert.equal(recordIncidentFeedback(correction,action,condition()).completeTotal,false);
  const ignored=recordIncidentFeedback({...outcome,description:'You ignore the markings.',lossPercentagePoints:0,correctionRequired:false},{durationMs:0,costs:{stamina:0,composure:0}},condition());
  assert.equal(ignored.durationMs,0);assert.deepEqual(ignored.spent,{stamina:0,composure:0});
+});
+
+test('ACT/INC short checkpoint and efficiency boundary fixtures (synthetic terms only)',()=>{
+ const c=contract(),base=quoteEmploymentPlan(c,'manual-carrying','standard',0,condition(),false);
+ for(const [raw,factor] of [[0,1],[20,.94],[100,.70]]){
+  const p=quoteEmploymentPlan(c,'manual-carrying','standard',raw,condition(),true);
+  assert.equal(p.durationMs,Math.ceil(base.durationMs*factor-1e-7));
+  assert.equal(p.costs.stamina,Math.round(base.costs.stamina*factor));
+ }
+ const gated={...c,requirements:{...c.requirements,minimumMajor:15}};
+ assert.equal(quoteEmploymentPlan(gated,'manual-carrying','standard',0,condition(),true).durationMs,base.durationMs);
+ // Keep production catalogue unchanged: synthetic 8/10/11-second unit fixtures.
+ for(const [seconds,threshold] of [[8,4000],[10,5000],[11,10000]]){
+  const p=quoteEmploymentPlan({...c,baseDurationSeconds:seconds},'manual-carrying','standard',0,condition(),true);
+  assert.equal(p.durationMs,seconds*1000);assert.equal(p.checkpointMs,threshold);assert.ok(threshold<p.durationMs);
+ }
+});
+test('INC approved worked example and actual cap overflow, dark unchanged',()=>{
+ const c=contract();
+ const fixture=(external,avoidable)=>({...c,incidentCatalogue:[
+  {...c.incidentCatalogue[0],baseWeight:{numerator:external,denominator:1}},
+  {...c.incidentCatalogue[2],baseWeight:{numerator:avoidable,denominator:1}}
+ ]});
+ const mass=d=>d.entries.map(x=>Number(x.weight)*100/Number(d.total));
+ const example=mass(employmentIncidentDistribution(fixture(20,20),'manual-carrying','careful',2,condition(25),history));
+ for(const [i,value] of [60.15,20,14.85,5].entries())assert.ok(Math.abs(example[i]-value)<1e-10);
+ const capped=employmentIncidentDistribution(fixture(35,55),'manual-carrying','rushed',0,condition(100),history);
+ assert.deepEqual(mass(capped),[15,35,45,5]);assert.equal(capped.entries.reduce((s,x)=>s+x.weight,0n),capped.total);
+ assert.ok(capped.entries.every(x=>x.weight>=0n));
+});
+test('INC dark cooldowns independently enforce global five and same-family thirty completed jobs',()=>{
+ const c=contract();
+ const dark=(jobs,lastDark,lastStrangeMarkings)=>employmentIncidentDistribution(c,'handcart','rushed',0,condition(),{completedJobs:jobs,lastOrdinary:{},lastDark,lastStrangeMarkings}).entries.at(-1).weight;
+ assert.equal(dark(30,26,0),0n);assert.ok(dark(30,25,0)>0n);
+ assert.equal(dark(29,24,0),0n);assert.ok(dark(30,25,0)>0n);
+ assert.ok(dark(5,0,null)>0n);assert.equal(dark(4,0,null),0n);
+});
+test('INC Coal Focus anchors, attribute isolation, ceilings and profile costs',()=>{
+ const stats={STR:5,DEX:5,INT:5};
+ for(const incident of contract().incidentCatalogue)for(const action of incident.actions){
+  const chance=(rank,attributes,c)=>100*number(employmentActionChance(action,rank,attributes,c));
+  // Exact independent Focus samples: 100, 80, 72, 50, 20, 10 (valid-condition minimum).
+  const exact=[condition(),condition(100,0),condition(25,20,80,50),condition(100,100),condition(100,100,100,0),condition(100,100,0,0)];
+  const focus=[100,80,72,50,20,10];
+  for(let i=0;i<exact.length;i++){
+   const penalty=focus[i]>=20?(100-focus[i])/2:60-focus[i];
+   const want=action.profile==='safe'?100:Math.max(0,Math.min(action.ceilingPercent,action.baseSuccessPercent-(action.focus?penalty:0)));
+   assert.ok(Math.abs(chance(0,stats,exact[i])-want)<1e-8);
+  }
+  const below={STR:3,DEX:3,INT:3};
+  assert.equal(chance(0,below,condition()),chance(0,stats,condition()));
+  const high={...stats};if(action.attribute)high[action.attribute]=50;
+  assert.equal(chance(6,high,condition()),Math.min(action.ceilingPercent,action.profile==='safe'?100:action.baseSuccessPercent+30+(action.attribute?135:0)));
+  const cost=employmentActionCost(action);
+  assert.equal(cost.durationMs,action.durationSeconds*1000);assert.equal(cost.costs.stamina+cost.costs.composure,action.costPoints*U);
+ }
+});
+test('XP independent relative learning anchors and interpolation',()=>{
+ for(const [d,expected] of [[-5,1.5],[-4,1.4],[-3,1.3],[-2,1.2],[-1,1.1],[0,1],[2,.9],[5,.75],[7,.65],[10,.5],[15,.375],[20,.25],[30,.25],[100,.25]]){
+  const recommended=d<0?5:0;
+  assert.ok(Math.abs(number(employmentLearningPercent(recommended+d,recommended))-expected)<1e-10);
+ }
+});
+test('SET usable fraction exact boundaries and overdue cannot improve worse outcome',()=>{
+ const c=contract(),p=180000;
+ // Incomplete progress or a deadline-only failure uses the same failed wage formula.
+ for(const [progress,loss,wage] of [[p,0,15],[p/2,0,8],[0,0,0],[p*3/4,0,11],[p/2,100,0]]){
+  const urgent={...c,objectives:{...c.objectives,deadlineSeconds:1,poorOverrunThroughSeconds:2}};
+  const result=evaluateCoalSettlement(urgent,progress,p,3000,loss,false);
+  assert.equal(result.performance,'failed');assert.equal(result.coins,wage);
+ }
+ const urgent=contract('medium','urgent',{shiftDeadlineRepresented:true});
+ assert.equal(evaluateCoalSettlement(urgent,p,p,375001,10,false).performance,'failed');
+ assert.equal(evaluateCoalSettlement(urgent,p,p,375001,30,true).performance,'abandoned');
+});
+
+test('INC all approved action metadata and outcome chance ceilings, with no extra condition cost',()=>{
+ for(const def of Object.values(REFERENCE_JOBS))for(const incident of def.incidents)for(const action of incident.actions){
+  const stats={STR:5,DEX:5,INT:5},low={STR:3,DEX:3,INT:3};
+  assert.equal(number(employmentActionChance(action,0,low,condition())),number(employmentActionChance(action,0,stats,condition())));
+  for(const attribute of Object.keys(stats)){
+   const raised={...stats,[attribute]:8};
+   const base=action.baseSuccessPercent;
+   const want=action.profile==='safe'?100:Math.min(action.ceilingPercent,base+(action.attribute===attribute?9:0));
+   assert.ok(Math.abs(100*number(employmentActionChance(action,0,raised,condition()))-want)<1e-8);
+  }
+  const high={STR:100,DEX:100,INT:100};
+  const max=action.profile==='safe'?100:Math.min(action.ceilingPercent,action.baseSuccessPercent+30+(action.attribute?285:0));
+  assert.ok(Math.abs(100*number(employmentActionChance(action,6,high,condition()))-max)<1e-8);
+  const costs=employmentActionCost(action);
+  assert.equal(costs.durationMs,action.durationSeconds*1000);
+  assert.equal(costs.costs.stamina+costs.costs.composure,action.costPoints*U);
+  if(action.profile==='skilled')assert.equal(resolveEmploymentOrdinary(incident,action,false).correctionRequired,true);
+  assert.equal(number(employmentActionXp(action,action.recommendedMajor,true)),action.basePracticeXp);
+  assert.equal(number(employmentActionXp(action,action.recommendedMajor,false)),action.basePracticeXp*.75);
+ }
 });

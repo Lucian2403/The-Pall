@@ -234,14 +234,15 @@ try{
         await evalJS("document.querySelector('.scene-journal-button')?.click();true");
         await until(()=>evalJS("!!document.querySelector('#personal-journal .journal-tabs')"),
           6000,'one shared Personal Journal');
-        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Completed Tasks')?.click();true");
+        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Origins')?.click();true");
         await until(()=>evalJS("!!document.querySelector('#personal-journal .task-list button.chosen')"),
           8000,'saved completed task');
         const visual=await evalJS("(()=>{const root=document.querySelector('#personal-journal');const r=root.getBoundingClientRect();const css=getComputedStyle(root);return {width:r.width,screen:document.documentElement.clientWidth,border:css.borderTopColor,texture:css.backgroundImage,tabs:root.querySelectorAll('.journal-tabs button').length,entries:root.querySelectorAll('.task-list button').length,selected:root.querySelector('.task-list button.chosen')?.innerText,diary:root.querySelector('#journal-reading')?.innerText,closeButtons:document.querySelectorAll('.scene-journal-button').length};})()");
         assert.ok(visual.width<=visual.screen,'Journal overflow at '+width+'px');
         assert.equal(visual.border,'rgb(51, 36, 27)','Original Pall dark frame');
         assert.ok(visual.texture.includes('radial-gradient'),'Aged parchment');
-        assert.equal(visual.tabs,2,'Reuse Current / Completed Tabs');
+        assert.equal(visual.tabs,3,'Reuse Current / Origins / Chronicle Tabs');
+        assert.deepEqual(await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).map(b=>b.textContent.trim())"),['Current','Origins','Chronicle']);
         assert.equal(visual.entries,1,'One task reader, never duplicates');
         assert.equal(visual.closeButtons,1,'One shared Close Journal button');
         assert.ok(visual.selected?.includes('The Council Round'),'First saved task selected');
@@ -256,9 +257,14 @@ try{
           'Current entries render only in the one reading area beneath the tabs');
         assert.ok(current.text&&current.weight==='600'&&current.size==='16px',
           'Current text uses the same diary typography as Completed entries');
-        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Completed Tasks')?.click();true");
+        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Origins')?.click();true");
         await until(()=>evalJS("document.querySelector('#journal-reading')?.textContent.includes('I carried the sealed notice')"),
           5000,'completed diary after switching back');
+        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Chronicle')?.click();true");
+        await until(()=>evalJS("document.querySelector('#personal-journal')?.textContent.includes('No chronicle entries yet.')"),5000,'reserved empty Chronicle');
+        assert.equal(await evalJS("document.querySelectorAll('#personal-journal .journal-reading').length"),0,'No invented Chronicle entry');
+        await evalJS("Array.from(document.querySelectorAll('#personal-journal .journal-tabs button')).find(b=>b.textContent?.trim()==='Origins')?.click();true");
+        await until(()=>evalJS("document.querySelector('#journal-reading')?.textContent.includes('I carried the sealed notice')"),5000,'saved chapter unchanged after Chronicle');
         await screenshot('stage4-framed-personal-journal-'+width);
         await evalJS("document.querySelector('.scene-journal-button')?.click();true");
         await until(()=>evalJS("!document.querySelector('#personal-journal')"),5000,

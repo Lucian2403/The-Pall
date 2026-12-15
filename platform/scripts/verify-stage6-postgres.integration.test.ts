@@ -3955,6 +3955,11 @@ test('Local debug resource controls isolate each target, enforce ownership and p
  const wallet=async()=>Number((await db.query('SELECT coins FROM player_characters WHERE id=$1',[f.id])).rows[0].coins);
  const balance=await wallet();
  const add=setCoins(12345);
+ const capability=base+f.id+'/dev/rewind-stage';
+ assert.equal((await request('GET',capability,null)).status,401);
+ assert.equal((await request('GET',capability,stranger)).status,404);
+ const allowed=await request('GET',capability,owner);
+ assert.equal(allowed.status,200);assert.equal(allowed.body?.enabled,true);
  assert.equal((await request('POST',route,null,add)).status,401);
  assert.equal((await request('POST',route,stranger,add)).status,404);
  assert.equal((await request('POST',route,owner,add,{origin:'https://invalid.example'})).status,403);
@@ -4080,6 +4085,8 @@ test('J2.5 local workload HTTP boundary, lifecycle, replay, real-time policy and
    try{
     Object.assign(process.env,env);
     registerFreePlayRoutes(isolated,{pool:db,resolveSession});
+    registerMillhandStageRewindRoutes(isolated,{pool:db,resolveSession});
+    assert.equal((await isolated.inject({method:'GET',url:base+f.id+'/dev/rewind-stage',headers:{'x-test-principal':owner}})).statusCode,404);
     for(const method of ['GET','POST'] as const)
       assert.equal((await isolated.inject({method,url:route})).statusCode,404);
     assert.equal((await isolated.inject({method:'POST',url:base+f.id+'/dev/condition',
