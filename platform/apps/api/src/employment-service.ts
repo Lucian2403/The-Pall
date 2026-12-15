@@ -2,7 +2,7 @@
  * cannot supply contracts, work plans, random rolls, costs or rewards. */
 import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
-import {activityRunning,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
+import {activityRunning,activeEmploymentFamily,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
  exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
@@ -142,6 +142,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(activityRunning(runtime.snapshot.activity)||!accepted?.preparation)throw Error('activity_in_progress');
    const {equipment,approach}=accepted.preparation;
    const contract=accepted.contract,condition=runtime.employmentCondition;
+   if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
    const rank=progression.rank[contract.specialization],raw=progression.rawMajor[contract.major];
    const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
    if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs.stamina)throw Error('employment_quote_changed');
@@ -165,7 +166,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     const contract=accepted.contract;
     if(current.correctionPending){
      if(c.choice!=='correct'||!run.correctionRequired)throw Error('employment_invalid_choice');
-     action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:'physical',costs:{stamina:CORRECTION_PROFILE.costPoints*U,composure:0}};
+     action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:contract.resource==='stamina'?'physical':'mental',costs:{stamina:contract.resource==='stamina'?CORRECTION_PROFILE.costPoints*U:0,composure:contract.resource==='composure'?CORRECTION_PROFILE.costPoints*U:0}};
      const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
      if(!incident)throw Error('employment_correction_missing');
      const correction=employmentCorrection(incident,run.correctionProfile);

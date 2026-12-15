@@ -7,14 +7,12 @@ type Row = {event_id:string;kind:string;title:string;message:string;created_at:D
 
 /** Call inside the transaction which commits the underlying game event. */
 export async function addNotification(db:pg.PoolClient,id:string,notice:Notice,now:Date){
-  if(notice.workplace){
-   await db.query(`INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace)
-    VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(character_id,event_id) DO NOTHING`,[id,notice.id,notice.kind,notice.title,notice.message,now,notice.workplace]);
-   return;
-  }
-  await db.query(`INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at)
-    VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(character_id,event_id) DO NOTHING`,
-    [id,notice.id,notice.kind,notice.title,notice.message,now]);
+  // Older non-employment schemas need no workplace column.
+  const extra=notice.workplace?',employment_workplace':'';
+  const value=notice.workplace?',$7':'';
+  await db.query(`INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at${extra})
+    VALUES($1,$2,$3,$4,$5,$6${value}) ON CONFLICT(character_id,event_id) DO NOTHING`,
+    [id,notice.id,notice.kind,notice.title,notice.message,now,...(notice.workplace?[notice.workplace]:[])]);
 }
 
 export async function notificationInbox(db:pg.PoolClient,id:string):Promise<NotificationInbox|null>{

@@ -142,6 +142,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const accepted=saved.state.offers.accepted;
  if(!accepted||accepted.phase!=='started'||accepted.runId!==active.runId)throw Error('employment_active_run_mismatch');
  const contract=accepted.contract;
+ if(previous.employment!==contract.family)throw Error('employment_active_run_mismatch');
  let state=saved.state,run=active;
  if(!run.triggered&&run.selection.kind!=='none'&&previous.plan.checkpointMs!==null&&next.progressMs>=previous.plan.checkpointMs){
    const triggerMs=previous.state.cursorMs+Math.max(0,previous.plan.checkpointMs-previous.state.progressMs);
