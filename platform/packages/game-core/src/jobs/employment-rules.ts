@@ -139,9 +139,11 @@ export function resolveEmploymentOrdinary(incident:Incident,action:ActionMetadat
   if(!incident.actions.includes(action))throw Error('invalid_employment_action');
   if(action.profile==='safe'&&!success)throw Error('guaranteed_action_failed');
   const failure=action.profile==='skilled'?incident.skilledFailure:incident.riskyFailure;
+  const narration=authoredNarration(incident);
+  const description=narration?(action.profile==='safe'?narration.safe:narration[action.profile][success?'success':'failure']):success?legacySuccess(action):failure.description;
   return Object.freeze({correctionRequired:!success&&failure.correctionRequired,
     lossPercentagePoints:!success&&action.profile==='risky'?incident.riskyFailure.irreversibleLossPercentagePoints:0,
-    description:incidentOutcomeNarration(incident,success?legacySuccess(action):failure.description)});
+    description});
 }
 /** Presentation receipt for a committed incident action. Units are exact storage
  * units; duration excludes decision waiting, breaks and productive work.

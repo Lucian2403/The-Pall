@@ -76,11 +76,11 @@ export async function runCoalBrowser(characterId,advance,audit){
   await selectLocation('Depot');await button('Walk there');await depotReady();
   await text('Request Work');
   if(audit){
-   let checked=0,networkGap=null;const configurations=new Set();
+   let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
-   for(let job=0;job<40&&(checked<2||configurations.size<3);job++){
+   for(let job=0;job<40&&(checked<2||configurations.size<3||ordinaryChecked===0);job++){
     await button('Request Work');await text('Accept Job');
     const offered=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     const options=offered.direct.equipmentOptions,selected=options.at(-1).id;
@@ -128,6 +128,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
     const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
+    if(selection.kind==='ordinary')ordinaryChecked++;
     await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
     const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
     if(seconds){await text('Resolving incident');advance(seconds*1000);}
@@ -140,7 +141,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
-   assert.ok(checked>=2,'Need two naturally selected incidents for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
+   assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
    console.log('PASS real Chromium two production-random incidents; automatic checkpoint, refresh, navigation and network interruption audit');
    return;
   }
