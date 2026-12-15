@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {developerToolsEnabled} from '../apps/api/src/developer-timing.ts';
 
 const root=resolve(import.meta.dirname,'..');
 const api=readFileSync(resolve(root,'apps/api/src/millhand-stage-rewind-routes.ts'),'utf8');
@@ -13,7 +14,14 @@ const ui=readFileSync(resolve(root,'apps/web/src/lib/TutorialShell.svelte'),'utf
 const index=readFileSync(resolve(root,'apps/api/src/index.ts'),'utf8');
 
 assert.ok(index.includes('registerMillhandStageRewindRoutes(api)'), 'API registration missing');
-assert.ok(api.includes("process.env.NODE_ENV==='production'||!loopback"), 'Developer endpoint must be unavailable in production and on public API hosts');
+const guard=api.indexOf('if(!developerToolsEnabled())return;');
+assert.ok(guard>=0&&guard<api.indexOf("app.get<{Params:Params}>('/api/characters/:id/dev/rewind-stage'")&&guard<api.indexOf("app.post<{Params:Params}>('/api/characters/:id/dev/rewind-stage'"),'Shared local-only guard must precede both registrations');
+for(const host of ['127.0.0.1','::1','localhost','0.0.0.0','::','example.invalid'])
+ assert.equal(developerToolsEnabled({NODE_ENV:'production',API_HOST:host}),false,'No production capability');
+for(const host of ['0.0.0.0','::','example.invalid'])
+ assert.equal(developerToolsEnabled({NODE_ENV:'development',API_HOST:host}),false,'No public API capability');
+for(const host of ['127.0.0.1','::1','localhost'])
+ assert.equal(developerToolsEnabled({NODE_ENV:'development',API_HOST:host}),true,'Loopback development only');
 assert.ok(api.includes("app.get<{Params:Params}>('/api/characters/:id/dev/rewind-stage'"),'Capability GET must exist');
 assert.ok(api.includes("app.post<{Params:Params}>('/api/characters/:id/dev/rewind-stage'"),'Protected rewind POST must exist');
 assert.ok(api.includes('session?.user.emailVerified'),'Rewind requires verified login');

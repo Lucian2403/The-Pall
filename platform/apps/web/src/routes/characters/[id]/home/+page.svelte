@@ -46,7 +46,7 @@
   function syncClock(saved:Home){
     const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
     if(homeClock?.serverNow!==serverNow)homeClock=sampleActivityClock(serverNow);
-    activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt);
+    activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt,saved.activity);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock,home?.activity));
@@ -168,7 +168,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home&&homeClock)sync.update(homeClock.serverNow,activityDeadline(home.activity),homeClock.receivedAt);
+    if(home&&homeClock)sync.update(homeClock.serverNow,activityDeadline(home.activity),homeClock.receivedAt,home.activity);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{

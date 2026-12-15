@@ -33,7 +33,7 @@
     if(!acceptsActivitySnapshot(activityStatus,snapshot))return;
     const clock=activityStatus?.serverNow===snapshot.serverNow?activityStatus.clock:sampleActivityClock(snapshot.serverNow);
     activityStatus={...snapshot,clock};
-    sync?.update(snapshot.serverNow,city?.journey?.arrivesAt??activityDeadline(snapshot.activity),clock.receivedAt);
+    sync?.update(snapshot.serverNow,city?.journey?.arrivesAt??activityDeadline(snapshot.activity),clock.receivedAt,snapshot.activity);
   }
   async function loadActivity(){
     if(!freePlay)return false;
@@ -62,7 +62,7 @@
 
   onMount(()=>{
     sync=createActivitySync(loadActivity);
-    if(activityStatus)sync.update(activityStatus.serverNow,city?.journey?.arrivesAt??activityDeadline(activityStatus.activity),activityStatus.clock.receivedAt);
+    if(activityStatus)sync.update(activityStatus.serverNow,city?.journey?.arrivesAt??activityDeadline(activityStatus.activity),activityStatus.clock.receivedAt,activityStatus.activity);
     return ()=>{sync?.dispose();sync=undefined;};
   });
   $effect(()=>{

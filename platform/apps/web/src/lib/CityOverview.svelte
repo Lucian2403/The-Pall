@@ -45,7 +45,7 @@
         activityTimeSample=clock;clockBase=Date.parse(serverNow);clockAt=clock.receivedAt;
         time=clockBase+Math.max(0,performance.now()-clockAt);
         onActivityStatus?.(snapshot);onCoins?.(coins);
-        activitySync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),snapshot.clock.receivedAt);
+        activitySync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),snapshot.clock.receivedAt,snapshot.activity);
     }
     // The owning shell requests one fresh city snapshot after Stop Rest.
     export function refreshActivity(){return load();}
@@ -123,7 +123,7 @@
         activityTimeSample=clock;
         time = clockBase+Math.max(0,performance.now()-clockAt);
         const deadline=snapshot.journey?.arrivesAt??activityDeadline(snapshot.activity);
-        activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt);
+        activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt,snapshot.activity);
         city = snapshot;
         onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer,employmentTask:snapshot.employmentTask});
         status = "ready";

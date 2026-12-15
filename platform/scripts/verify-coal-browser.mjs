@@ -255,9 +255,30 @@ export async function runCoalBrowser(characterId,advance,audit){
   await navigateLink('Character');await characterReady('Depot');
   await currentScene();await depotReady();await equalActions(['Take a Break','Abandon Work'],'active employment current scene');
   await delay(1600);assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
-  advance(10000);
-  await evalJS("window.dispatchEvent(new Event('focus'))");
+  // A genuinely hidden, permission-granted Chromium tab must reconcile
+  // the scheduled employment boundary without focus or a manual fetch.
+  // Observe the native constructor, not a simulated notification permission.
+  await navigateLink('Character');await characterReady('Depot');
+  await cmd('Browser.grantPermissions',{origin,permissions:['notifications']});
+  assert.equal(await evalJS('Notification.permission'),'granted');
+  await evalJS("(()=>{window.qaNotifications=[];const Native=window.Notification;window.Notification=new Proxy(Native,{construct(target,args){const notice=Reflect.construct(target,args);window.qaNotifications.push({title:args[0],tag:args[1]?.tag,hidden:document.hidden});return notice;}})})()");
+  const other=await cmd('Target.createTarget',{url:'about:blank'});
+  try{
+   await cmd('Target.activateTarget',{targetId:other.targetId});
+   await until(()=>evalJS('document.hidden'),'real hidden Chromium tab');
+   advance(10000);
+   await until(()=>evalJS("window.qaNotifications.some(n=>n.hidden&&n.tag?.startsWith('employment.incident:'))"),'native hidden-tab incident notification',30000);
+   assert.equal(await evalJS("window.qaNotifications.filter(n=>n.tag?.startsWith('employment.incident:')).length"),1);
+  }finally{
+   await cmd('Target.activateTarget',{targetId:tab.id});
+   await cmd('Target.closeTarget',{targetId:other.targetId});
+  }
+  await until(()=>evalJS('!document.hidden'),'visible Chromium tab restored');
+  await until(()=>evalJS("(()=>{const b=document.querySelector('.notification-center .service-trigger');if(!b)return false;b.click();return true})()"),'open persisted notification inbox');
+  await until(()=>evalJS("(()=>{const entry=[...document.querySelectorAll('.notification-panel article')].find(a=>a.textContent.includes('decision required'));const link=entry?.querySelector('a');if(!link)return false;link.click();return true})()"),'incident notification opens employment');
+  await depotReady();
   await text('unfamiliar marks');
+  console.log('PASS real hidden Chromium tab: granted native notification, one event, persisted link opens mandatory incident');
   await reload();await text('unfamiliar marks');
   assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
   console.log('PASS real browser: fresh Start Work one-shot, natural end, no resume/reload/navigation replay, incident silence');

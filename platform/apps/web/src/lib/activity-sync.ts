@@ -1,14 +1,18 @@
 /** One deadline request, not one request per countdown tick.
  * Call update after every successful snapshot; call dispose when leaving the page.
  * The server still decides whether the activity has completed. */
+import type {ActivityRun} from '@the-pall/game-core';
 export function createActivitySync(load:()=>Promise<boolean>){
  let timer:ReturnType<typeof setTimeout>|undefined;
  let deadline:number|null=null;
- let busy=false,disposed=false,lastRequest=-Infinity,confirmationPending=false;
+ let busy=false,disposed=false,lastRequest=-Infinity,confirmationPending=false,employment=false;
+ // An open hidden tab with explicit browser-alert permission may confirm a
+ // live employment deadline. No background polling for idle/rest/fixtures.
+ const canRead=()=>!document.hidden||(employment&&(deadline!==null||confirmationPending)&&typeof Notification!=='undefined'&&Notification.permission==='granted');
  const clear=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
  function schedule(retry=false){
   clear();
-  if(disposed||document.hidden||(deadline===null&&!confirmationPending))return;
+  if(disposed||!canRead()||(deadline===null&&!confirmationPending))return;
   // A compound snapshot may have reached a blocking boundary before its
   // interaction panel was confirmed. Retry that read, not gameplay or idle state.
   const remaining=deadline===null?0:deadline-performance.now();
@@ -16,7 +20,7 @@ export function createActivitySync(load:()=>Promise<boolean>){
   timer=setTimeout(()=>{timer=undefined;void refresh();},Math.min(wait,2147483647));
  }
  async function refresh(){
-  if(disposed||busy||document.hidden)return;
+  if(disposed||busy||!canRead())return;
   if(performance.now()-lastRequest<750){schedule();return;}
   clear();busy=true;lastRequest=performance.now();
   try{
@@ -32,7 +36,8 @@ export function createActivitySync(load:()=>Promise<boolean>){
    if(timer===undefined&&(deadline!==null||confirmationPending))schedule();
   }
  }
- function update(serverNow:string|undefined,endsAt:string|null|undefined,receivedAt=performance.now()){
+ function update(serverNow:string|undefined,endsAt:string|null|undefined,receivedAt=performance.now(),activity?:Pick<ActivityRun,'key'|'accountingPolicy'>|null){
+  employment=activity?.accountingPolicy==='productive_work'&&activity.key!=='work.fixture';
   const remaining=endsAt?Date.parse(endsAt)-Date.parse(serverNow??new Date().toISOString()):NaN;
   const next=Number.isFinite(remaining)?receivedAt+Math.max(0,remaining):null;
   const pending=confirmationPending;
@@ -47,7 +52,7 @@ export function createActivitySync(load:()=>Promise<boolean>){
   confirmationPending=true;
   schedule(true);
  }
- const resume=()=>{if(document.hidden)clear();else void refresh();};
+ const resume=()=>{if(document.hidden){if(canRead())schedule();else clear();}else void refresh();};
  window.addEventListener('focus',resume);
  window.addEventListener('online',resume);
  document.addEventListener('visibilitychange',resume);
