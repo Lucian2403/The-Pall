@@ -213,6 +213,19 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
    assert.deepEqual(incident.narration,{safe:find('safe','Success'),skilled:{success:find('skilled','Success'),failure:find('skilled','Failure')},risky:{success:find('risky','Success'),failure:find('risky','Failure')}});
    delete incident.narration;
   }
+  const pumpDef=amended['steam-pump-maintenance'];
+  assert.deepEqual(pumpDef.equipmentConfigurations,[{equipment:['basic-tools'],weight:60},{equipment:['basic-tools','maintenance-toolkit'],weight:40}]);
+  delete pumpDef.equipmentConfigurations;
+  const pumpCopy=rows(doc('steam-pump-maintenance-v0-1.md'),/^\| (Stubborn valve|Damaged tool|Unexpected pressure buildup) \| .+ \| (Success|Failure) \|/);
+  assert.equal(pumpCopy.length,16);
+  for(const incident of pumpDef.incidents){
+   const lines=pumpCopy.filter(r=>r[0]===incident.name);
+   const find=(profile,result)=>lines.find(r=>r[1]===incident.actions.find(a=>a.profile===profile).label&&r[2]===result)[3];
+   assert.deepEqual(incident.narration,{safe:find('safe','Success'),skilled:{success:find('skilled','Success'),failure:find('skilled','Failure')},risky:{success:find('risky','Success'),failure:find('risky','Failure')}});
+   if(incident.id==='stubborn-valve')assert.deepEqual(incident.riskyCorrection,{label:'Repair valve',description:lines.find(r=>r[1]==='Repair valve')[3]});
+   else assert.equal(incident.riskyCorrection,undefined);
+   delete incident.narration;delete incident.riskyCorrection;
+  }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
   const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
@@ -277,7 +290,7 @@ test('J3.1.1 immutable board/direct snapshots preserve all nine notices and cont
           incidentCatalogue:d.incidents, darkDescription:d.darkDescription,
         };
         const actual = snapshotContract(identity, c);
-        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue)delete incident.narration;
+        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue){delete incident.narration;delete incident.riskyCorrection;}
         assert.deepEqual(comparable, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
         assert.ok(Object.isFrozen(actual) && Object.isFrozen(actual.identity.source) &&
           Object.isFrozen(actual.requirements) && Object.isFrozen(actual.incidentCatalogue) &&

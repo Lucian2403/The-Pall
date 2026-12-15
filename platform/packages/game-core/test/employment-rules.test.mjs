@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {snapshotContract} from '../dist/jobs/contract-validation.js';
 import {REFERENCE_JOBS} from '../dist/jobs/reference-catalogue.js';
 import {CONDITION_UNITS_PER_POINT as U} from '../dist/character/condition.js';
-import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,recordIncidentFeedback,employmentWorkloadXp,employmentActionXp,employmentLearningPercent,employmentActionCost,evaluateCoalSettlement} from '../dist/jobs/employment-rules.js';
+import {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentCorrection,recordIncidentFeedback,employmentWorkloadXp,employmentActionXp,employmentLearningPercent,employmentActionCost,evaluateEmploymentSettlement} from '../dist/jobs/employment-rules.js';
 const condition=(fatigue=0,stress=0,stamina=100,composure=100)=>({stamina:stamina*U,composure:composure*U,fatigue:fatigue*U,stress:stress*U,fatigueRemainder:0,stressRemainder:0});
 const contract=(workload='medium',demand='standard',knownFacts={})=>snapshotContract({characterId:'character',contractId:'offer',source:{channel:'board',slot:1}},{family:'coal-unloading',workload,demand,condition:demand==='careful'?'damaged':'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts,notice:demand==='urgent'?'coal-urgent':demand==='careful'?'coal-damaged':'coal-standard'});
 const history={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
@@ -63,7 +63,7 @@ test('XP approved novice exact sampling and practice floors',()=>{
  assert.equal(number(employmentActionXp(risky,0,true)),0);
 });
 test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
- const c=contract(), evalAt=(p,elapsed,loss=0,abandoned=false)=>evaluateCoalSettlement(c,p,180000,elapsed,loss,abandoned);
+ const c=contract(), evalAt=(p,elapsed,loss=0,abandoned=false)=>evaluateEmploymentSettlement(c,p,180000,elapsed,loss,abandoned);
  assert.deepEqual(evalAt(180000,225000),{performance:'excellent',coins:33,usableWork:{numerator:'1',denominator:'1'}});
  assert.equal(evalAt(180000,240001).performance,'satisfactory');
  assert.equal(evalAt(180000,240001,10).coins,24);
@@ -71,14 +71,14 @@ test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
  assert.equal(evalAt(90000,100000).coins,8);
  assert.equal(evalAt(90000,100000,0,true).coins,0);
  const urgent=contract('medium','urgent',{shiftDeadlineRepresented:true});
- assert.equal(evaluateCoalSettlement(urgent,180000,180000,192000,0,false).performance,'excellent');
- assert.equal(evaluateCoalSettlement(urgent,180000,180000,300000,0,false).performance,'satisfactory');
- assert.equal(evaluateCoalSettlement(urgent,180000,180000,300001,0,false).performance,'poor');
- assert.equal(evaluateCoalSettlement(urgent,180000,180000,375000,0,false).performance,'poor');
- assert.equal(evaluateCoalSettlement(urgent,180000,180000,375001,0,false).performance,'failed');
+ assert.equal(evaluateEmploymentSettlement(urgent,180000,180000,192000,0,false).performance,'excellent');
+ assert.equal(evaluateEmploymentSettlement(urgent,180000,180000,300000,0,false).performance,'satisfactory');
+ assert.equal(evaluateEmploymentSettlement(urgent,180000,180000,300001,0,false).performance,'poor');
+ assert.equal(evaluateEmploymentSettlement(urgent,180000,180000,375000,0,false).performance,'poor');
+ assert.equal(evaluateEmploymentSettlement(urgent,180000,180000,375001,0,false).performance,'failed');
  const careful=contract('large','careful',{knownTornSacks:true});
- assert.equal(evaluateCoalSettlement(careful,360000,360000,900000,30,false).coins,14);
- assert.equal(evaluateCoalSettlement(careful,360000,360000,900000,0,false).performance,'excellent');
+ assert.equal(evaluateEmploymentSettlement(careful,360000,360000,900000,30,false).coins,14);
+ assert.equal(evaluateEmploymentSettlement(careful,360000,360000,900000,0,false).performance,'excellent');
 });
 
  test('Coal exact reference efficiency and medium safe-resolution settlement fixture',()=>{
@@ -86,7 +86,7 @@ test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
  assert.equal(p.durationMs,232650);assert.equal(p.costs.stamina,9024*U/1000);
  const base=quoteEmploymentPlan(c,'handcart','standard',0,condition(),true);
  assert.equal(base.durationMs+45000,225000);assert.equal(base.costs.stamina+2*U,14*U);
- assert.equal(evaluateCoalSettlement(c,base.durationMs,base.durationMs,225000,0,false).coins,33);
+ assert.equal(evaluateEmploymentSettlement(c,base.durationMs,base.durationMs,225000,0,false).coins,33);
  assert.equal(number(employmentWorkloadXp(c,base.durationMs,base.durationMs,0)),600);
  assert.equal(number(employmentActionXp(c.incidentCatalogue[0].actions[0],0,true)),25);
  });
@@ -190,12 +190,12 @@ test('SET usable fraction exact boundaries and overdue cannot improve worse outc
  // Incomplete progress or a deadline-only failure uses the same failed wage formula.
  for(const [progress,loss,wage] of [[p,0,15],[p/2,0,8],[0,0,0],[p*3/4,0,11],[p/2,100,0]]){
   const urgent={...c,objectives:{...c.objectives,deadlineSeconds:1,poorOverrunThroughSeconds:2}};
-  const result=evaluateCoalSettlement(urgent,progress,p,3000,loss,false);
+  const result=evaluateEmploymentSettlement(urgent,progress,p,3000,loss,false);
   assert.equal(result.performance,'failed');assert.equal(result.coins,wage);
  }
  const urgent=contract('medium','urgent',{shiftDeadlineRepresented:true});
- assert.equal(evaluateCoalSettlement(urgent,p,p,375001,10,false).performance,'failed');
- assert.equal(evaluateCoalSettlement(urgent,p,p,375001,30,true).performance,'abandoned');
+ assert.equal(evaluateEmploymentSettlement(urgent,p,p,375001,10,false).performance,'failed');
+ assert.equal(evaluateEmploymentSettlement(urgent,p,p,375001,30,true).performance,'abandoned');
 });
 
 test('INC all approved action metadata and outcome chance ceilings, with no extra condition cost',()=>{
@@ -218,4 +218,23 @@ test('INC all approved action metadata and outcome chance ceilings, with no extr
   assert.equal(number(employmentActionXp(action,action.recommendedMajor,true)),action.basePracticeXp);
   assert.equal(number(employmentActionXp(action,action.recommendedMajor,false)),action.basePracticeXp*.75);
  }
+});
+
+test('Pump objective predicates, approved equipment and distinct guaranteed correction',()=>{
+ const c=snapshotContract({characterId:'owner',contractId:'pump',source:{channel:'board',slot:2}},{family:'steam-pump-maintenance',workload:'medium',demand:'urgent',condition:'pressure-leak',availableEquipment:['basic-tools','maintenance-toolkit'],knownFacts:{reportedPressureLeak:true},notice:'pump-leak'});
+ const basic=quoteEmploymentPlan(c,'basic-tools','standard',0,condition(),true);
+ const kit=quoteEmploymentPlan(c,'maintenance-toolkit','standard',0,condition(),true);
+ assert.equal(basic.durationMs,360000);assert.equal(basic.costs.stamina,15*U);
+ assert.equal(kit.durationMs,288000);assert.equal(kit.costs.stamina,11.25*U);
+ const at=(ms,loss=0,abandoned=false)=>evaluateEmploymentSettlement(c,288000,288000,ms,loss,abandoned);
+ assert.equal(at(288000).performance,'excellent');
+ assert.equal(at(450000).performance,'satisfactory');
+ assert.equal(at(450001).performance,'poor');
+ assert.equal(at(562501).performance,'failed');
+ assert.deepEqual(at(288000,100),{performance:'failed',coins:0,usableWork:{numerator:'0',denominator:'1'}});
+ assert.equal(at(288000,0,true).coins,0);
+ const valve=c.incidentCatalogue[0];
+ assert.equal(employmentCorrection(valve,'skilled').label,'Request assistance');
+ assert.deepEqual(employmentCorrection(valve,'risky'),{label:'Repair valve',description:'The damaged valve has been repaired and is working properly again.'});
+ assert.equal(employmentCorrection(c.incidentCatalogue[1],'risky').label,'Request replacement');
 });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {drawBelow,drawIndex,generationContext} from '../apps/api/src/employment-store.ts';
-import {initialEmploymentOffers,issueCoalBoard,issueCoalDirect,validateCandidate,employmentIncidentDistribution,selectEmploymentIncident,snapshotContract,CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type IncidentHistory,type Condition,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
+import {initialEmploymentOffers,issueEmploymentBoard,issueEmploymentDirect,validateCandidate,employmentIncidentDistribution,selectEmploymentIncident,snapshotContract,CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type IncidentHistory,type Condition,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
 
 const equipment=['manual-carrying','wheelbarrow','handcart'] as const;
 const approaches=['careful','standard','rushed'] as const;
@@ -70,8 +70,8 @@ function equipmentStatistics(progression:any){
   for(let i=0;i<n;i++){
    const state=initialEmploymentOffers('equipment-audit');
    const allocate=()=>String(++serial);
-   const next=channel==='board'?issueCoalBoard(state,{id:'job-board',travelling:false},context,drawIndex,allocate):issueCoalDirect(state,{id:'depot',travelling:false},context,drawIndex,allocate);
-   const offer=channel==='board'?('offer' in next.board.slots[0]?next.board.slots[0].offer:null):next.direct;
+   const next=channel==='board'?issueEmploymentBoard(state,{id:'job-board',travelling:false},context,drawIndex,allocate):issueEmploymentDirect(state,{id:'depot',travelling:false},context,drawIndex,allocate);
+   const offer=channel==='board'?('offer' in next.board.slots[0]?next.board.slots[0].offer:null):next.directOffers['depot-foreman'];
    assert.ok(offer);
    const ids=offer.equipmentOptions.map(e=>e.id),index=ids.length-1;
    assert.deepEqual(ids,equipment.slice(0,index+1));assert.ok(index>=0&&index<3);counts[index]++;
