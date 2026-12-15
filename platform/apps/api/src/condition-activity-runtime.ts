@@ -3,7 +3,7 @@
  * publishing a snapshot or committing the command receipt. */
 import type pg from 'pg';
 import {activityRunning,requiresActivityConfirmation,requiresActivityNotification,
-  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,validateWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type RestActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
+  CONDITION_UNITS_PER_POINT as U,commitWorkPlan,validateWorkPlan,nextWorkBoundary,permittedWorkActions,PHYSICAL_ACTIONS,REFERENCE_JOBS,type ActiveEmploymentFamily,type WorkActivityRun,type WorkPlan,type WorkState,type WorkAction,type RestActivityRun,type ActivitySnapshot,type ActivityOffer} from '@the-pall/game-core';
 import {activityDefinition,advanceHomeActivityRevision} from './activity-definitions.js';
 import {addNotification} from './notification-store.js';
 import {loadPersistedWork,insertPersistedWork,savePersistedWork,type PersistedWork} from './productive-work-store.js';
@@ -104,7 +104,7 @@ export class ConditionActivityRuntime {
       state.phase==='resolving_incident'?state.resolution!.endsAtMs:null;
     const changed=saved.state.phase!==state.phase||saved.state.checkpointResolved!==state.checkpointResolved||
       JSON.stringify(saved.state.resolution)!==JSON.stringify(state.resolution);
-    return {id:saved.runId,key:saved.employment?'work.coal-unloading':'work.fixture',label:saved.employment?'Coal Unloading':'Synthetic work',accountingPolicy:'productive_work',
+    return {id:saved.runId,key:saved.employment?'work.'+saved.employment:'work.fixture',label:saved.employment?REFERENCE_JOBS[saved.employment].name:'Synthetic work',accountingPolicy:'productive_work',
       blockedActions:PHYSICAL_ACTIONS,startedAt:iso(saved.startedAtMs),endsAt:forecast===null?null:iso(forecast),
       completedAt:state.phase==='completed'?iso(state.terminalAtMs!):null,
       abandonedAt:state.phase==='abandoned'?iso(state.terminalAtMs!):null,
@@ -254,7 +254,7 @@ export class ConditionActivityRuntime {
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))return null;
     return commitWorkPlan(base,this.condition.condition);
   }
-  async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean,employment=false){
+  async startProductiveWork(runId:string,base:WorkPlan,checkpointId:string|null,offeredDurationMs:number,confirmed:boolean,employment:ActiveEmploymentFamily|false=false){
     if(!this.internalWork)throw Error('productive_work_runtime_inactive');
     if(this.flushed)throw Error('activity_runtime_flushed');
     if(activityRunning(this.run)||this.workState&&!workTerminal(this.workState))throw Error('activity_in_progress');

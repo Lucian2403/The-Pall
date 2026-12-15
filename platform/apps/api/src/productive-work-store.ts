@@ -3,7 +3,7 @@
  * condition row first, and supplies a committed server-authored work plan.
  * J2.3 must write condition and work together before any fixture activation. */
 import type pg from 'pg';
-import {startWorkState,validateWorkState,nextWorkBoundary,type WorkPlan,
+import {activeEmploymentFamily,startWorkState,type ActiveEmploymentFamily,validateWorkState,nextWorkBoundary,type WorkPlan,
   type WorkState,type WorkContext,type ResolutionContext,type ProductiveWorkPhase} from '@the-pall/game-core';
 
 type Row={
@@ -14,7 +14,7 @@ type Row={
   resolution_context:ResolutionContext|null;resolution_after:'correction'|null;work_revision:string;
 };
 export type PersistedWork=Readonly<{
-  runId:string;startedAtMs:number;plan:WorkPlan;checkpointId:string|null;employment?:true;
+  runId:string;startedAtMs:number;plan:WorkPlan;checkpointId:string|null;employment?:ActiveEmploymentFamily;
   state:WorkState;revision:string;
 }>;
 function integer(value:string|number){
@@ -69,7 +69,9 @@ function decode(row:Row):PersistedWork{
     (state.phase==='abandoned')!==(row.work_abandoned_at!==null)||
     (forecast(plan,state)?.getTime()??null)!==(row.ends_at?.getTime()??null))
     throw Error('invalid_persisted_work_slot');
-  return {runId:row.run_id,startedAtMs,plan,checkpointId:row.checkpoint_id,state,revision:row.work_revision,...(row.activity_key==='work.coal-unloading'?{employment:true as const}:{})};
+  const family=row.activity_key.slice(5);
+  if(row.activity_key!=='work.fixture'&&!activeEmploymentFamily(family))throw Error('invalid_persisted_work_key');
+  return {runId:row.run_id,startedAtMs,plan,checkpointId:row.checkpoint_id,state,revision:row.work_revision,...(activeEmploymentFamily(family)?{employment:family}:{})};
 }
 /** Read only the current slot. Missing detail is corruption, never passive rest. */
 export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<PersistedWork|null>{
@@ -89,7 +91,7 @@ export async function loadPersistedWork(db:pg.PoolClient,id:string):Promise<Pers
 }
 /** Storage-only creation for isolated tests. No route or public fixture start.
  * Initial cursor must already be reconciled in the shared condition row. */
-export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:string,plan:WorkPlan,checkpointId:string|null,nowMs:number,employment=false){
+export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:string,plan:WorkPlan,checkpointId:string|null,nowMs:number,employment:ActiveEmploymentFamily|false=false){
   await requireSchema(db);
   const state=startWorkState(plan,nowMs);
   validateChronology(plan,state,nowMs);
@@ -109,7 +111,7 @@ export async function insertPersistedWork(db:pg.PoolClient,id:string,runId:strin
       started_at=EXCLUDED.started_at,ends_at=EXCLUDED.ends_at,accounting_policy=EXCLUDED.accounting_policy,
       completed_at=NULL,stopped_at=NULL,work_abandoned_at=NULL
     WHERE player_character_activity.completed_at IS NOT NULL OR player_character_activity.stopped_at IS NOT NULL
-      OR player_character_activity.work_abandoned_at IS NOT NULL`,[id,runId,date(nowMs),forecast(plan,state),employment?'work.coal-unloading':'work.fixture']);
+      OR player_character_activity.work_abandoned_at IS NOT NULL`,[id,runId,date(nowMs),forecast(plan,state),employment?'work.'+employment:'work.fixture']);
   if(changed.rowCount!==1)throw Error('activity_slot_unavailable');
   await db.query(`INSERT INTO player_character_work_detail
     (character_id,run_id,plan_version,duration_ms,stamina_cost_units,composure_cost_units,work_context,

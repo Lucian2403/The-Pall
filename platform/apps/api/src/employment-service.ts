@@ -2,7 +2,7 @@
  * cannot supply contracts, work plans, random rolls, costs or rewards. */
 import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
-import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
+import {activityRunning,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
  exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
@@ -38,7 +38,7 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  if('runId' in c&&(typeof c.runId!=='string'||!uuid.test(c.runId)||typeof c.workRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.workRevision)))throw Error('invalid_employment_command');
  if('confirmed' in c&&c.confirmed!==true)throw Error('invalid_employment_command');
  if(c.kind==='start'&&(!Number.isSafeInteger(c.durationMs)||Number(c.durationMs)<=0||!Number.isSafeInteger(c.staminaUnits)||Number(c.staminaUnits)<0))throw Error('invalid_employment_command');
- if(c.kind==='prepare'&&(!['manual-carrying','wheelbarrow','handcart'].includes(String(c.equipment))||!['careful','standard','rushed'].includes(String(c.approach))))throw Error('invalid_employment_command');
+ if(c.kind==='prepare'&&(!ACTIVE_EMPLOYMENT_FAMILIES.some(f=>REFERENCE_JOBS[f].equipment.some(e=>e.id===c.equipment))||typeof c.approach!=='string'||!Object.hasOwn(APPROACHES,c.approach)))throw Error('invalid_employment_command');
  if(c.kind==='choose'&&(typeof c.choice!=='string'||!['safe','skilled','risky','examine','ignore','correct'].includes(c.choice)))throw Error('invalid_employment_command');
  return c as EmploymentCommand;
 }
@@ -46,9 +46,10 @@ function publicOffer(c:ImmutableContract,inspected=false){
  const {incidentCatalogue,darkDescription:_,condition,knownFacts,...visible}=c;
  // Authored capability only; do not expose secret incident selections,
  // eligibility, cooldowns, weights or descriptions through a preview.
+ const disclosed=c.notice.guard==='known-torn-sacks'?{knownTornSacks:true}:c.notice.guard==='known-blockage'?{knownBlockage:true}:c.notice.guard==='reported-pressure-leak'?{reportedPressureLeak:true}:c.notice.guard==='careful-seals'?{sealServiceInScope:true}:null;
  const ordinary=incidentCatalogue.filter(incident=>incident.baseWeight.numerator>0);
- return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'?{condition}:{}),
-  ...(inspected?{knownFacts}:c.notice.guard==='known-torn-sacks'?{knownFacts:{knownTornSacks:true}}:{}),incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
+ return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'||c.notice.guard==='known-blockage'?{condition}:{}),
+  ...(inspected?{knownFacts}:disclosed?{knownFacts:disclosed}:{}),incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
 }
 async function attributes(db:pg.PoolClient,id:string):Promise<Record<JobAttribute,number>>{
  const r=(await db.query<{str:number;dex:number;intel:number}>('SELECT str,dex,intel FROM player_characters WHERE id=$1',[id])).rows[0];
@@ -60,7 +61,7 @@ function choiceProjection(state:EmploymentState,runtime:ConditionActivityRuntime
  if(w.correctionPending){
   const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
   if(!incident||!active.correctionRequired)throw Error('employment_correction_missing');
-  return {description:active.feedback?null:active.outcome?incidentOutcomeNarration(incident,active.outcome):null,choices:[{id:'correct',label:incident.actions[0].label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
+  return {description:active.feedback?null:active.outcome?incidentOutcomeNarration(incident,active.outcome):null,choices:[{id:'correct',label:employmentCorrection(incident,active.correctionProfile).label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
  }
  if(active.selection.kind==='dark')return {description:a.contract.darkDescription,choices:[
   {id:'examine',label:'Examine markings',durationSeconds:STRANGE_MARKINGS.examine.durationSeconds,resource:'composure',costPoints:STRANGE_MARKINGS.examine.costPoints,successPercent:100},
@@ -109,8 +110,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(accepted)throw Error('employment_already_accepted');
    if(c.kind==='request-work'){
     if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
-    const offers=issueCoalDirect(state.offers,location,generationContext(progression),drawIndex,issueId);
-    const contractId=offers.direct?.identity.contractId??null;
+    const offers=issueEmploymentDirect(state.offers,location,generationContext(progression),drawIndex,issueId);
+    const contractId=offers.directOffers[site.employer]?.identity.contractId??null;
     if(!directConversationAt(state,site,location)||state.directConversation?.contractId!==contractId)
      state=say({...state,offers,directConversation:{...site,contractId},settlementDismissed:true},'Request work',true);
    }else{
@@ -119,15 +120,15 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    }
   }else if(c.kind==='accept'){
    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
-   const direct=state.offers.direct;
+   const direct=Object.values(state.offers.directOffers).find(o=>o.identity.contractId===c.contractId);
    if(direct?.identity.contractId===c.contractId&&(!site||!directConversationAt(state,site,location)||state.directConversation?.contractId!==c.contractId))
     throw Error('employment_request_required');
-   const offers=acceptCoalOffer(state.offers,location,c.contractId);
+   const offers=acceptEmploymentOffer(state.offers,location,c.contractId);
    state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null,acceptanceEpisode:c.requestId};
    const contract=offers.accepted!.contract;
    const atWorkplace=!location.travelling&&location.id===contract.workplace;
-   await addNotification(db,id,{id:'employment.accepted:'+c.requestId,kind:'employment.accepted',title:contract.name+' accepted',message:atWorkplace?'Ready to inspect.':'Go to '+contract.workplaceName+'.'},now);
-  }else if(c.kind==='cancel')state=say({...state,offers:cancelCoalOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null,acceptanceEpisode:null},'Cancel before starting');
+   await addNotification(db,id,{id:'employment.accepted:'+c.requestId,kind:'employment.accepted',title:contract.name+' accepted',message:atWorkplace?'Ready to inspect.':'Go to '+contract.workplaceName+'.',workplace:contract.workplace},now);
+  }else if(c.kind==='cancel')state=say({...state,offers:cancelEmploymentOffer(state.offers,c.contractId),settlementDismissed:true,directConversation:null,acceptanceEpisode:null},'Cancel before starting');
   else if(c.kind==='report'){
    // Legacy clients may retry a report already reconciled by arrival.
    // Still enforce owner, exact workplace and pre-inspection phase.
@@ -135,8 +136,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(location.travelling||location.id!==accepted.contract.workplace)throw Error('employment_wrong_location');
    state=reportEmploymentArrival(state,id,location);
   }
-  else if(c.kind==='inspect')state=say({...state,offers:inspectCoalOffer(state.offers,location,c.contractId),discoveredConditions:[...new Set([...(state.discoveredConditions??[]),c.contractId])]},'Inspect');
-  else if(c.kind==='prepare')state={...state,offers:prepareCoalOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
+  else if(c.kind==='inspect')state=say({...state,offers:inspectEmploymentOffer(state.offers,location,c.contractId),discoveredConditions:[...new Set([...(state.discoveredConditions??[]),c.contractId])]},'Inspect');
+  else if(c.kind==='prepare')state={...state,offers:prepareEmploymentOffer(state.offers,location,c.contractId,c.equipment,c.approach)};
   else if(c.kind==='start'){
    if(activityRunning(runtime.snapshot.activity)||!accepted?.preparation)throw Error('activity_in_progress');
    const {equipment,approach}=accepted.preparation;
@@ -148,14 +149,14 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    const selection=selectEmploymentIncident(distribution,entropy(distribution.total));
    const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
    const runId=randomUUID();
-   state=say({...state,offers:markCoalStarted(state.offers,location,c.contractId,runId),
+   state=say({...state,offers:markEmploymentStarted(state.offers,location,c.contractId,runId),
     active:{runId,selection,rawAtStart:raw,triggered:false,actionXp:exactXp(0n),loss:0,correctionRequired:false,outcome:null},lastResult:null,lastIncidentFeedback:null},'Start work');
    // Commit metadata before creating the slot; both writes are in this transaction.
    saved=await saveEmployment(db,id,saved,state);
-   await runtime.startProductiveWork(runId,plan,plan.checkpointMs===null?null:randomUUID(),c.durationMs,true,true);
+   await runtime.startProductiveWork(runId,plan,plan.checkpointMs===null?null:randomUUID(),c.durationMs,true,contract.family);
    runtime=await ConditionActivityRuntime.open(db,id,now,true);
   }else if('runId' in c){
-   if(location.travelling||location.id!=='depot'||!accepted||accepted.phase!=='started'||!work?.employment||work.runId!==c.runId||
+   if(location.travelling||!accepted||location.id!==accepted.contract.workplace||accepted.phase!=='started'||!work?.employment||work.runId!==c.runId||
      accepted.runId!==c.runId||!state.active||work.revision!==c.workRevision||!current)throw Error('employment_stale_run');
    if(c.kind==='choose'){
     if(work.state.phase!=='awaiting_decision'||current.phase!=='awaiting_decision')throw Error('employment_decision_not_ready');
@@ -166,9 +167,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
      if(c.choice!=='correct'||!run.correctionRequired)throw Error('employment_invalid_choice');
      action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:'physical',costs:{stamina:CORRECTION_PROFILE.costPoints*U,composure:0}};
      const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
-     const safe=incident?.actions.find(a=>a.profile==='safe');
-     if(!incident||!safe)throw Error('employment_correction_missing');
-     run={...run,correctionRequired:false,outcome:resolveEmploymentOrdinary(incident,safe,true).description};
+     if(!incident)throw Error('employment_correction_missing');
+     const correction=employmentCorrection(incident,run.correctionProfile);
+     const {correctionProfile:_,...rest}=run;
+     run={...rest,correctionRequired:false,outcome:correction.description};
     }else if(run.selection.kind==='dark'){
      if(c.choice!=='examine'&&c.choice!=='ignore')throw Error('employment_invalid_choice');
      action=c.choice==='examine'?{kind:'resolve',durationMs:STRANGE_MARKINGS.examine.durationSeconds*1000,context:'mental',costs:{stamina:0,composure:STRANGE_MARKINGS.examine.costPoints*U}}:
@@ -184,7 +186,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
      const success=draw<BigInt(chance.numerator);
      const result=resolveEmploymentOrdinary(incident,chosen,success);
      action={kind:'resolve',...employmentActionCost(chosen),...(result.correctionRequired?{after:'correction' as const}:{})};
-     run={...run,actionXp:sumXp(run.actionXp,employmentActionXp(chosen,progression.rawMajor[contract.major],success)),loss:run.loss+result.lossPercentagePoints,correctionRequired:result.correctionRequired,outcome:result.description};
+     run={...run,actionXp:sumXp(run.actionXp,employmentActionXp(chosen,progression.rawMajor[contract.major],success)),loss:run.loss+result.lossPercentagePoints,correctionRequired:result.correctionRequired,...(result.correctionRequired&&chosen.profile!=='safe'?{correctionProfile:chosen.profile}:{}),outcome:result.description};
     }
     // The same transaction commits the exact charge and this receipt. The
     // public projection below withholds it until the timed action is finished.
@@ -213,8 +215,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  let state=saved.state;
  const context=generationContext(progression);
  let offers=state.offers;
- if(!location.travelling&&location.id==='job-board')offers=issueCoalBoard(offers,location,context,drawIndex,issueId);
- if(!location.travelling&&location.id==='depot')offers=issueCoalDirect(offers,location,context,drawIndex,issueId);
+ if(!location.travelling&&location.id==='job-board')offers=issueEmploymentBoard(offers,location,context,drawIndex,issueId);
+ if(site)offers=issueEmploymentDirect(offers,location,context,drawIndex,issueId);
  if(offers!==state.offers){saved=await saveEmployment(db,id,saved,{...state,offers});state=saved.state;}
  // Reconcile stale conversation state if travel was settled outside this endpoint.
  if(state.directConversation&&(location.travelling||location.id!==state.directConversation.workplace)){
@@ -226,10 +228,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const reported=reportEmploymentArrival(state,id,location);
  if(reported!==state){saved=await saveEmployment(db,id,saved,reported);state=saved.state;}
  const a=state.offers.accepted;
- const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.direct?.identity.contractId??null));
- const direct=requested?state.offers.direct:null;
+ const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.directOffers[site.employer]?.identity.contractId??null));
+ const direct=requested&&site?state.offers.directOffers[site.employer]??null:null;
  const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
- const incident=choiceProjection(state,runtime,progression.rank.Hauling,stats);
+ const incident=choiceProjection(state,runtime,a?progression.rank[a.contract.specialization]:0,stats);
  const dialogue=a?EMPLOYER_DIALOGUE[a.contract.employer]:null;
  const employerLine=!dialogue||!a||location.travelling||location.id!==a.contract.workplace?null:
   a.phase==='reported'?dialogue.Report:a.phase==='inspected'||a.phase==='prepared'?
@@ -238,7 +240,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  const visible=(contract:ImmutableContract)=>publicOffer(contract,Boolean(state.discoveredConditions?.includes(contract.identity.contractId)||(a?.contract.identity.contractId===contract.identity.contractId&&['inspected','prepared','started'].includes(a.phase))));
- const showSettlement=Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling);
+ const showSettlement=Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id===(state.lastResult.workplace??'depot')&&!location.travelling);
  const completedAction=runtime.currentProductiveState;
  const selection=state.active?.selection;
  const selectedIncident=a?.contract.incidentCatalogue.find(i=>selection?.kind==='ordinary'&&i.id===selection.id);
