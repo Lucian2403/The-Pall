@@ -10,6 +10,8 @@ import pg from 'pg';
 import Fastify from 'fastify';
 import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
 import {registerCharacterRoutes} from '../apps/api/src/character-routes.ts';
+import {registerMillhandStageRewindRoutes} from '../apps/api/src/millhand-stage-rewind-routes.ts';
+import {developerToolsEnabled} from '../apps/api/src/developer-timing.ts';
 import {registerPersonalJournalRoutes} from '../apps/api/src/personal-journal-routes.ts';
 import {migrateEmployment} from '../apps/api/src/employment-migration.ts';
 import {migrateProgression} from '../apps/api/src/character-progression-migration.ts';
@@ -163,7 +165,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await tx(async db=>{
    await db.query('CREATE TABLE "user"(id TEXT PRIMARY KEY)');
    await db.query('INSERT INTO "user"(id) VALUES($1),($2)',[owner,stranger]);
-   for(const name of ['0002_characters.sql','0006_character_portraits.sql','0009_character_welcome.sql','0010_tutorial_home.sql','0022_personal_journal.sql','0024_free_play_entry.sql','0025_city_travel.sql','0026_starter_rent.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])await db.query(sql(name));
+   for(const name of ['0002_characters.sql','0006_character_portraits.sql','0008_millhand_clinic.sql','0009_character_welcome.sql','0010_tutorial_home.sql','0022_personal_journal.sql','0024_free_play_entry.sql','0025_city_travel.sql','0026_starter_rent.sql','0027_activity_engine.sql','0028_character_notifications.sql','0029_character_condition.sql'])await db.query(sql(name));
    await migrateConditionRuntime(db,sql('0029_character_condition.sql'),sql('0030_character_condition_runtime.sql'));
    await migrateWorkPersistence(db,sql('0031_productive_work_persistence.sql'));
    await migrateWorkAccounting(db,sql('0032_productive_work_accounting.sql'));
@@ -206,6 +208,12 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
   console.log('PASS local migration CLI: production/remote/ambiguous/unconfirmed refused, fresh/upgrade rollback, legacy preservation and isolated activation');
   const resolver=async(headers:any)=>headers['x-test-owner']==='unauthenticated'?null:{user:{id:String(headers['x-test-owner']??owner),emailVerified:true}};
+  // Register the real capability endpoint queried by TutorialShell, just as
+  // index.ts does. The completed QA character has no clinic visit to rewind.
+  // Never substitute an unconditional enabled response or weaken loopback gates.
+  if(process.env.COAL_BROWSER==='1'||process.env.COAL_INCIDENT_AUDIT==='1')
+   assert.ok(developerToolsEnabled(),'Coal browser requires local non-production API configuration');
+  registerMillhandStageRewindRoutes(app,{pool,resolveSession:resolver});
   if(process.env.COAL_INCIDENT_AUDIT==='1'){
    // The audit deliberately registers the ordinary RNG path: clock/auth are
    // test dependencies, but there is NO testEmploymentEntropy argument.
@@ -214,6 +222,9 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    registerCharacterRoutes(app,{pool,resolveSession:resolver});
    registerPersonalJournalRoutes(app,{pool,resolveSession:resolver});
    await app.ready();
+   const capability=await app.inject({url:'/api/characters/'+id+'/dev/rewind-stage',headers:{'x-test-owner':owner}});
+   assert.equal(capability.statusCode,200,capability.body);
+   assert.deepEqual(capability.json(),{enabled:true,canRewind:false,stage:8,targetStage:null});
    await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
    const browserId=await seed();
    await app.listen({host:'127.0.0.1',port:8788});
@@ -234,6 +245,15 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   registerCharacterRoutes(app,{pool,resolveSession:resolver});
   registerPersonalJournalRoutes(app,{pool,resolveSession:resolver});
   await app.ready();
+  if(process.env.COAL_BROWSER==='1'){
+   const url='/api/characters/'+id+'/dev/rewind-stage';
+   for(const [account,code] of [[owner,200],['unauthenticated',401],[stranger,404]] as const){
+    const capability=await app.inject({url,headers:{'x-test-owner':account}});
+    assert.equal(capability.statusCode,code,capability.body);
+    if(code===200)assert.deepEqual(capability.json(),{enabled:true,canRewind:false,stage:8,targetStage:null});
+   }
+   console.log('PASS real local developer capability; authenticated owner only, completed character with no rewind');
+  }
   await req(id,'/employment',undefined,'unauthenticated',401);
   await req(id,'/employment',undefined,stranger,404);
   let s=await req(id,'/employment');

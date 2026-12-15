@@ -14,6 +14,7 @@ on:
       - 'platform/apps/web/src/lib/WelcomeToThePall.svelte'
       - 'platform/scripts/verify-character-welcome.mjs'
       - 'platform/scripts/verify-audio-*.mjs'
+      - 'platform/scripts/verify-approved-intro-copy.mjs'
       - 'platform/scripts/verify-character-home.mjs'
       - 'platform/scripts/verify-workshop-hud-ambience.mjs'
       - 'platform/scripts/verify-council-ambience-asset.mjs'
@@ -57,11 +58,7 @@ jobs:
         run: npm run verify:workshop-hud-ambience
       - name: Executable playback/slider test
         run: npm run verify:audio-runtime
-      # The existing canonical-copy script currently flags Millhand stage
-      # dialogue drift unrelated to this HUD/audio PR. Report the issue but
-      # do not prevent the independent Svelte typecheck from running.
-      - name: Existing canonical dialogue copy (informational)
-        continue-on-error: true
+      - name: Canonical dialogue copy
         run: npm run verify:canonical-copy
       - name: Vite production compilation
         run: npm run build -w @the-pall/web

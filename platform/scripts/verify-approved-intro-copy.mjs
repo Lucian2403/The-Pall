@@ -157,7 +157,19 @@ const openingRoute = readFileSync(resolve(root,'apps/web/src/routes/characters/[
 
 assert.ok(npcUi.includes('{GUTHER_WORK_SKIP_LINE}'));
 assert.ok(npcUi.includes('skipToWork ?? close'), 'Optional NPC skip must close the conversation when no Stage 1 skip is supplied');
-assert.equal((npcUi.match(/class="work-skip"/g)??[]).length,2,'Guther skip must be available in topic menu and each reply');
+// CSS classes are a token list; inspect only the Millhand branch and require
+// both actual buttons to carry the approved text and the original callback.
+const gutherUi=npcUi.slice(npcUi.indexOf("{#if origin === 'Millhand'}"),npcUi.indexOf("{:else if origin === 'Stitcher'}"));
+const gutherSkips=[...gutherUi.matchAll(/<button\b[^>]*class="([^"]+)"[^>]*>[^]*?<\/button>/g)]
+  .filter(match=>match[1].split(/\s+/).includes('work-skip'));
+assert.equal(gutherSkips.length,2,'Guther skip must be available in topic menu and each reply');
+for(const [button] of gutherSkips){
+  assert.ok(button.includes('{GUTHER_WORK_SKIP_LINE}'),'Skip retains approved Guther line');
+  assert.ok(button.includes('(skipToWork ?? close)()'),'Skip retains Stage 1 handoff / Stage 2 close callback');
+}
+const replyBranch=gutherUi.slice(0,gutherUi.indexOf('{:else}'));
+const menuBranch=gutherUi.slice(gutherUi.indexOf('{:else}'));
+for(const branch of [replyBranch,menuBranch])assert.equal((branch.match(/\{GUTHER_WORK_SKIP_LINE\}/g)??[]).length,1);
 assert.ok(npcUi.includes('gutherExchange.followUp'),'Guther follow-up branches missing');
 assert.ok(workshopUi.includes('beat.kind !== \'handoff\''),'Skip action must disappear at the Stage 1 work handoff');
 assert.ok(workshopUi.includes('skipToWork();'),'Stage 1 skip must use the supplied parent callback');

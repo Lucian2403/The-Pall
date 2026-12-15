@@ -131,13 +131,19 @@ export async function runCoalBrowser(characterId,advance,audit){
    return;
   }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
+  const walletUrl='/api/characters/'+characterId;
+  const savedWallet=()=>evalJS(`fetch(${JSON.stringify(walletUrl)},{cache:'no-store'}).then(r=>r.json()).then(s=>s.character.coins)`);
+  const capability=await evalJS(`fetch(${JSON.stringify(walletUrl+'/dev/rewind-stage')},{cache:'no-store'}).then(r=>r.json())`);
+  assert.deepEqual(capability,{enabled:true,canRewind:false,stage:8,targetStage:null});
   const setCoins=async amount=>{
    await until(()=>evalJS("!!document.querySelector('.admin-mode .debug-coins input')"),'local coin control');
+   assert.equal(await evalJS("document.querySelector('.admin-mode').open"),false);
    await evalJS("document.querySelector('.admin-mode').open=true;document.querySelector('.debug-resources').open=true");
    await evalJS(`(()=>{const input=document.querySelector('.debug-coins input');input.value=${JSON.stringify(String(amount))};input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
    await button('Set Coins');
    await until(async()=>await coinBalance()===amount,'saved wallet '+amount);
    await reload();await until(async()=>await coinBalance()===amount,'reloaded wallet '+amount);
+   assert.equal(await savedWallet(),amount,'Authoritative wallet after reload');
   };
   await setCoins(0);await setCoins(1234);
   console.log('PASS real browser: set wallet to zero and increase it, persisted after refresh');
@@ -278,7 +284,10 @@ export async function runCoalBrowser(characterId,advance,audit){
   await reload();
   const result=await settlement();
   assert.match(result,/Wages\s+\d+ coins/);
-  assert.equal(await coinBalance(),1234+Number(result.match(/Wages\s+(\d+) coins/)[1]),'Employment adds real wages to the debug-set wallet');
+  const paid=1234+Number(result.match(/Wages\s+(\d+) coins/)[1]);
+  await until(async()=>await coinBalance()===paid,'settled wallet HUD');
+  assert.equal(await savedWallet(),paid,'Employment adds real wages to the persisted debug-set wallet');
+  console.log('PASS real browser: persisted debug wallet plus exactly the earned employment wage');
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);

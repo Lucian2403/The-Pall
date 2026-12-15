@@ -108,7 +108,7 @@ test('arrival introduces the passage before Dogman appears; one Continue reveals
 test('Dogman approved dialogue is preserved and actions are non-aggressive',()=>{
   const canon=readFileSync(new URL('../../docs/05-gameplay/onboarding/bellrunner/dogman-confrontation.md',
     import.meta.url),'utf8');
-  for(const line of [...DOGMAN_PAPERS,...DOGMAN_DEMAND,...DOGMAN_GATE,
+  for(const line of [DOGMAN_ARRIVAL,...DOGMAN_PAPERS,...DOGMAN_DEMAND,...DOGMAN_GATE,
     ...DOGMAN_ANSWERS.ask_orders,...DOGMAN_ANSWERS.keep_sheet,
     ...branches.flatMap(branch=>DOGMAN_ANSWERS.tell_him[branch])]){
     assert.ok(canon.includes(line.text),'Exact approved spoken/narrated beat missing from canon: '+line.text);
