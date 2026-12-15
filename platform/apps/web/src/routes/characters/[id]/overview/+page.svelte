@@ -78,7 +78,7 @@
     return ()=>{requestGeneration++;};
   });
 </script>
-<svelte:head><title>The Pall — {showJobs?'Job Board':showDepot?'Depot':'Grand Cylinder City'}</title></svelte:head>
+<svelte:head><title>The Pall — {showJobs?'Job Board':requestedWorkplace?employmentLocations[requestedWorkplace].name:'Grand Cylinder City'}</title></svelte:head>
 
 {#if status==='ready'&&character?.id===id&&access?.unlocked}
   <TutorialShell {character} activityStatus={access.announcementSeen?activityStatus:undefined} onActivityRefresh={access.announcementSeen?refreshActivity:undefined} activePage={visibleView==='board'?'jobs':'overview'} sceneLocation={visibleView==='board'?'Job Board':isEmploymentLocation(visibleView)?employmentLocations[visibleView].name:'City Map'} employmentContext={visibleView==='map'?null:visibleView} cityMap={{href:href+'/overview'}}>

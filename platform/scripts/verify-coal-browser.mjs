@@ -54,7 +54,8 @@ export async function runCoalBrowser(characterId,advance,audit){
    const {data}=await cmd('Page.captureScreenshot',{format:'jpeg',quality:85,clip:result.clip,captureBeyondViewport:true,fromSurface:true});
    for(let offset=0;offset<data.length;offset+=2000)console.log('TYPOGRAPHY_IMAGE '+label+' '+offset+' '+data.slice(offset,offset+2000));
   };
-  const depotReady=()=>until(()=>evalJS("!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()==='Depot'"),'Depot scene');
+  const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
+  const depotReady=()=>until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');
   const reload=async()=>{await cmd('Page.reload');await depotReady();};
   const navigateLink=(label)=>until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.nav-entry')].find(a=>a.querySelector('.nav-text')?.textContent.trim()===${JSON.stringify(label)});if(!a)return false;a.click();return true})()`),'navigate '+label);
   const currentScene=async()=>{
@@ -72,15 +73,15 @@ export async function runCoalBrowser(characterId,advance,audit){
   await cmd('Page.enable');await cmd('Runtime.enable');
   await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.sceneTransitions=0;const nativePush=history.pushState.bind(history);history.pushState=function(...args){if(String(args[2]).split('?')[0].endsWith('/scene'))window.sceneTransitions++;return nativePush(...args)};window.confirmCalls=[];window.confirm=(message)=>{window.confirmCalls.push(message);return true};document.cookie='pall_timed_actions=off; path=/';const NativeAudio=window.Audio;window.workTracks=[];window.Audio=function(...args){const audio=new NativeAudio(...args);if(String(args[0]).endsWith('/work/coal-unloading.mp3'))window.workTracks.push(audio);return audio};window.Audio.prototype=NativeAudio.prototype;"});
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-  await cmd('Page.navigate',{url:rootHref+'?view=depot'});
-  await selectLocation('Depot');await button('Walk there');await depotReady();
+  await cmd('Page.navigate',{url:rootHref+'?view='+workplace});
+  await selectLocation(workplaceName);await button('Walk there');await depotReady();
   await text('Request Work');
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
-   for(let job=0;job<40&&(checked<2||configurations.size<3||ordinaryChecked===0);job++){
+   for(let job=0;job<40&&(checked<2||configurations.size<expectedConfigurations||ordinaryChecked===0);job++){
     await button('Request Work');await text('Accept Job');
     const offered=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     const options=offered.direct.equipmentOptions,selected=options.at(-1).id;
@@ -89,7 +90,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     await cmd('Emulation.setDeviceMetricsOverride',{width:options.length===1?390:1440,height:options.length===1?844:1000,deviceScaleFactor:1,mobile:options.length===1});
     await button('Accept Job');await button('Inspect');
     await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
-    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
+    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
     if(options.length>1)await setSelect(selected);
     await setSelect('rushed');await button('Review');
     await text('Start Work');
@@ -125,7 +126,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.ok(shown.includes(authoritative.incident.description));
     assert.equal(authoritative.activity.work.state.progressMs,10000);
     await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
-    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
     const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
     if(selection.kind==='ordinary')ordinaryChecked++;
@@ -138,13 +139,13 @@ export async function runCoalBrowser(characterId,advance,audit){
     const completed=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     assert.equal(feedback,completed.incidentFeedback.description);
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
-    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
-   assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
-   console.log('PASS real Chromium all three generated equipment configurations, ordinary narration, checkpoint, refresh, navigation and network interruption audit');
+   assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,expectedConfigurations,'All generated equipment configurations completed in Chromium');
+   console.log('PASS real Chromium '+workplaceName+' all generated configurations, ordinary narration, checkpoint, refresh, navigation and network interruption audit');
    return;
   }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");

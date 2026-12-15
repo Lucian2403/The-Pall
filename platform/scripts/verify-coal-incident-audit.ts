@@ -4,29 +4,36 @@ import {randomUUID} from 'node:crypto';
 import {drawBelow,drawIndex,generationContext} from '../apps/api/src/employment-store.ts';
 import {initialEmploymentOffers,issueEmploymentBoard,issueEmploymentDirect,validateCandidate,employmentIncidentDistribution,selectEmploymentIncident,snapshotContract,CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type IncidentHistory,type Condition,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
 
-const equipment=['manual-carrying','wheelbarrow','handcart'] as const;
+const coalEquipment=['manual-carrying','wheelbarrow','handcart'] as const;
+const pumpEquipment=['basic-tools','maintenance-toolkit'] as const;
 const approaches=['careful','standard','rushed'] as const;
-const categories=['none','torn-sack','damaged-handcart','unstable-cargo','strange-markings'] as const;
+const coalCategories=['none','torn-sack','damaged-handcart','unstable-cargo','strange-markings'] as const;
+const pumpCategories=['none','stubborn-valve','damaged-tool','pressure-buildup','strange-markings'] as const;
 const fresh:IncidentHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
 const condition=(fatigue:number):Condition=>({stamina:100*U,composure:100*U,fatigue:fatigue*U,stress:0,fatigueRemainder:0,stressRemainder:0});
-const contract=snapshotContract({characterId:'audit',contractId:'audit',source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',availableEquipment:equipment,knownFacts:{},notice:'coal-standard'});
+const coalContract=snapshotContract({characterId:'audit',contractId:'audit',source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',availableEquipment:coalEquipment,knownFacts:{},notice:'coal-standard'});
+const pumpContract=snapshotContract({characterId:'audit',contractId:'audit-pump',source:{channel:'board',slot:2}},{family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',availableEquipment:pumpEquipment,knownFacts:{reportedPressureLeak:true},notice:'pump-leak'});
+const families=[{contract:coalContract,equipment:coalEquipment,categories:coalCategories,slot:0,workplace:'depot',employer:'depot-foreman',expected:[.25,.35,.40]},{contract:pumpContract,equipment:pumpEquipment,categories:pumpCategories,slot:1,workplace:'mechanical-yard',employer:'maintenance-foreman',expected:[.60,.40]}] as const;
+type Fixture=typeof families[number];
+const fixtureFor=(c:ImmutableContract)=>families.find(f=>f.contract.family===c.family)!;
 const ready=(history:IncidentHistory,last:number|null|undefined,days:number)=>last==null||history.completedJobs-last>=days;
 // Independent oracle, based on the approved numerical design, not runtime weights.
-function expected(e:EquipmentId,a:EmploymentApproach,rank:number,fatigue:number,h:IncidentHistory){
+function expected(c:ImmutableContract,e:EquipmentId,a:EmploymentApproach,rank:number,fatigue:number,h:IncidentHistory){
  const base=40/3/100;
- const torn=ready(h,h.lastOrdinary['torn-sack'],2)?base:0;
- const cart=e==='handcart'&&ready(h,h.lastOrdinary['damaged-handcart'],2)?base:0;
- const cargo=ready(h,h.lastOrdinary['unstable-cargo'],2)?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):0;
+ const fixture=fixtureFor(c),ids=fixture.categories;
+ const torn=ready(h,h.lastOrdinary[ids[1]],2)?base:0;
+ const cart=(c.family==='steam-pump-maintenance'||e==='handcart')&&ready(h,h.lastOrdinary[ids[2]],2)?base:0;
+ const cargo=ready(h,h.lastOrdinary[ids[3]],2)?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):0;
  const dark=ready(h,h.lastDark,5)&&ready(h,h.lastStrangeMarkings,30)?.05:0;
  return [1-torn-cart-cargo-dark,torn,cart,cargo,dark];
 }
-const category=(selection:{kind:string;id?:string})=>selection.kind==='none'?0:categories.indexOf(selection.id as typeof categories[number]);
+const category=(selection:{kind:string;id?:string},fixture:Fixture)=>selection.kind==='none'?0:(fixture.categories as readonly string[]).indexOf(selection.id??'');
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-10,`expected ${b}, got ${a}`);
 function verifyDistribution(c:ImmutableContract,e:EquipmentId,a:EmploymentApproach,rank:number,cond:Condition,h:IncidentHistory){
  const d=employmentIncidentDistribution(c,e,a,rank,cond,h);
- const p=expected(e,a,rank,(cond.fatigue+cond.fatigueRemainder/4)/U,h);
+ const p=expected(c,e,a,rank,(cond.fatigue+cond.fatigueRemainder/4)/U,h);
  assert.equal(d.entries.reduce((n,x)=>n+x.weight,0n),d.total);
- assert.deepEqual(d.entries.map(x=>category(x.selection)),[0,1,2,3,4]);
+ assert.deepEqual(d.entries.map(x=>category(x.selection,fixtureFor(c))),[0,1,2,3,4]);
  d.entries.forEach((x,i)=>near(Number(x.weight)/Number(d.total),p[i]));
  let boundary=0n;
  for(const entry of d.entries){if(entry.weight>0n){
@@ -35,18 +42,19 @@ function verifyDistribution(c:ImmutableContract,e:EquipmentId,a:EmploymentApproa
  }boundary+=entry.weight;}
  return {d,p};
 }
-function statistical(){
+function statistical(fixture:Fixture){
+ const {contract,equipment,categories}=fixture;
  const scenarios=[
   {name:'fresh-r0-f0',rank:0,condition:condition(0),history:fresh},
-  {name:'cooldowns-r1-f25',rank:1,condition:condition(25),history:{completedJobs:12,lastOrdinary:{'torn-sack':11,'damaged-handcart':10,'unstable-cargo':12},lastDark:10,lastStrangeMarkings:10}},
-  {name:'dark29-r3-f50',rank:3,condition:condition(50),history:{completedJobs:29,lastOrdinary:{'torn-sack':27,'damaged-handcart':28,'unstable-cargo':27},lastDark:24,lastStrangeMarkings:0}},
-  {name:'expired-r6-f100',rank:6,condition:condition(100),history:{completedJobs:30,lastOrdinary:{'torn-sack':28,'damaged-handcart':28,'unstable-cargo':28},lastDark:25,lastStrangeMarkings:0}},
+  {name:'cooldowns-r1-f25',rank:1,condition:condition(25),history:{completedJobs:12,lastOrdinary:{[categories[1]]:11,[categories[2]]:10,[categories[3]]:12},lastDark:10,lastStrangeMarkings:10}},
+  {name:'dark29-r3-f50',rank:3,condition:condition(50),history:{completedJobs:29,lastOrdinary:{[categories[1]]:27,[categories[2]]:28,[categories[3]]:27},lastDark:24,lastStrangeMarkings:0}},
+  {name:'expired-r6-f100',rank:6,condition:condition(100),history:{completedJobs:30,lastOrdinary:{[categories[1]]:28,[categories[2]]:28,[categories[3]]:28},lastDark:25,lastStrangeMarkings:0}},
  ];
  const n=10000,rows=[];
  for(const s of scenarios)for(const e of equipment)for(const a of approaches){
   const {d,p}=verifyDistribution(contract,e,a,s.rank,s.condition,s.history);
   const counts=[0,0,0,0,0];
-  for(let i=0;i<n;i++)counts[category(selectEmploymentIncident(d,drawBelow(d.total)))]++;
+  for(let i=0;i<n;i++)counts[category(selectEmploymentIncident(d,drawBelow(d.total)),fixture)]++;
   counts.forEach((count,i)=>{
    const mean=n*p[i],sigma=Math.sqrt(mean*(1-p[i]));
    if(!sigma)assert.equal(count,Math.round(mean));
@@ -54,58 +62,60 @@ function statistical(){
   });
   rows.push({scenario:s.name,equipment:e,approach:a,n,expected:p.map(x=>+(100*x).toFixed(6)),observed:counts.map(x=>100*x/n),counts});
  }
- console.log('INCIDENT_STATISTICS '+JSON.stringify({categories,total:n*rows.length,rows}));
+ console.log('INCIDENT_STATISTICS '+JSON.stringify({family:contract.family,categories,total:n*rows.length,rows}));
  for(const jobs of [0,1,2,4,5,29,30,31]){
-  const h={completedJobs:jobs,lastOrdinary:{'torn-sack':0,'damaged-handcart':0,'unstable-cargo':0},lastDark:0,lastStrangeMarkings:0};
-  verifyDistribution(contract,'handcart','rushed',0,condition(0),h);
+  const h={completedJobs:jobs,lastOrdinary:{[categories[1]]:0,[categories[2]]:0,[categories[3]]:0},lastDark:0,lastStrangeMarkings:0};
+  verifyDistribution(contract,equipment.at(-1)!,'rushed',0,condition(0),h);
  }
- console.log('PASS production drawBelow(randomBytes rejection sampling), 360000 selections, all approach/equipment/history cells, independent per-incident oracle and exact cooldown boundaries');
+ console.log('PASS '+contract.family+' '+n*rows.length+' production incident draws, independent oracle and exact cooldown boundaries');
 }
 /** Actual server context, issuer and cryptographic integer RNG; independent oracle. */
-function equipmentStatistics(progression:any){
- const context=generationContext(progression),n=100000,expected=[.25,.35,.40];
+function equipmentStatistics(progression:any,fixture:Fixture){
+ const {equipment,expected,slot,employer,workplace}=fixture;
+ const context=generationContext(progression),n=100000;
  for(const channel of ['board','direct'] as const){
-  const strata=new Map<string,number[]>(),counts=[0,0,0];
+  const strata=new Map<string,number[]>(),counts=expected.map(()=>0);
   let serial=0;
   for(let i=0;i<n;i++){
    const state=initialEmploymentOffers('equipment-audit');
    const allocate=()=>String(++serial);
-   const next=channel==='board'?issueEmploymentBoard(state,{id:'job-board',travelling:false},context,drawIndex,allocate):issueEmploymentDirect(state,{id:'depot',travelling:false},context,drawIndex,allocate);
-   const offer=channel==='board'?('offer' in next.board.slots[0]?next.board.slots[0].offer:null):next.directOffers['depot-foreman'];
+   const next=channel==='board'?issueEmploymentBoard(state,{id:'job-board',travelling:false},context,drawIndex,allocate):issueEmploymentDirect(state,{id:workplace,travelling:false},context,drawIndex,allocate);
+   const offer=channel==='board'?('offer' in next.board.slots[slot]?next.board.slots[slot].offer:null):next.directOffers[employer];
    assert.ok(offer);
    const ids=offer.equipmentOptions.map(e=>e.id),index=ids.length-1;
-   assert.deepEqual(ids,equipment.slice(0,index+1));assert.ok(index>=0&&index<3);counts[index]++;
+   assert.deepEqual(ids,equipment.slice(0,index+1));assert.ok(index>=0&&index<expected.length);counts[index]++;
    validateCandidate({family:offer.family,workload:offer.workload,demand:offer.demand,condition:offer.condition,knownFacts:offer.knownFacts,availableEquipment:ids,notice:offer.notice.id});
    for(const key of ['workload:'+offer.workload,'demand:'+offer.demand,'condition:'+offer.condition]){
-    const c=strata.get(key)??[0,0,0];c[index]++;strata.set(key,c);
+    const c=strata.get(key)??expected.map(()=>0);c[index]++;strata.set(key,c);
    }
   }
-  for(let j=0;j<3;j++)assert.ok(Math.abs(counts[j]/n-expected[j])<=.005,channel+' equipment '+j+': '+counts[j]);
+  for(let j=0;j<expected.length;j++)assert.ok(Math.abs(counts[j]/n-expected[j])<=.005,channel+' equipment '+j+': '+counts[j]);
   for(const [key,c] of strata){
    const size=c.reduce((a,b)=>a+b,0);
-   for(let j=0;j<3;j++)assert.ok(Math.abs(c[j]-size*expected[j])<=6*Math.sqrt(size*expected[j]*(1-expected[j])),channel+' '+key+' conditional equipment distribution');
+   for(let j=0;j<expected.length;j++)assert.ok(Math.abs(c[j]-size*expected[j])<=6*Math.sqrt(size*expected[j]*(1-expected[j])),channel+' '+key+' conditional equipment distribution');
   }
-  console.log('EQUIPMENT_STATISTICS '+JSON.stringify({channel,n,counts,strata:Object.fromEntries(strata)}));
+  console.log('EQUIPMENT_STATISTICS '+JSON.stringify({family:fixture.contract.family,channel,n,counts,strata:Object.fromEntries(strata)}));
  }
- console.log('PASS 200000 genuine board/direct issuance draws, exact compatible notices and independent condition/workload/demand distributions');
+ console.log('PASS '+fixture.contract.family+' 200000 genuine board/direct draws and independent condition/workload/demand distributions');
 }
 /** Separate real board fixtures use normal generation (no injected terms/entropy). */
-async function boardEquipmentLifecycles(f:any){
+async function boardEquipmentLifecycles(f:any,fixture:Fixture){
+ const {equipment,slot,workplace,contract}=fixture;
  const {pool,seed,req,travel,act,control,advance}=f;
  const covered=new Set<number>();
- for(let i=0;i<40&&covered.size<3;i++){
+ for(let i=0;i<40&&covered.size<equipment.length;i++){
   const id=await seed();await travel(id,'job-board');
   let s=await req(id,'/employment');
-  const offer=s.board[0].offer,options=offer.equipmentOptions;
+  const offer=s.board[slot].offer,options=offer.equipmentOptions;
   if(covered.has(options.length))continue;
   const contractId=offer.identity.contractId;
-  assert.deepEqual((await req(id,'/employment')).board[0].offer,offer);
+  assert.deepEqual((await req(id,'/employment')).board[slot].offer,offer);
   s=(await act(id,s,'accept',{},contractId)).s;
   assert.deepEqual(s.accepted.contract.equipmentOptions,options);
   s=(await act(id,s,'cancel')).s;
-  assert.deepEqual(s.board[0].offer,offer);
+  assert.deepEqual(s.board[slot].offer,offer);
   s=(await act(id,s,'accept',{},contractId)).s;
-  await travel(id,'depot');s=await req(id,'/employment');
+  await travel(id,workplace);s=await req(id,'/employment');
   assert.equal(s.accepted.phase,'reported');s=(await act(id,s,'inspect')).s;
   assert.deepEqual(s.accepted.contract.equipmentOptions,options);
   const unavailable=equipment.find(x=>!options.some((o:any)=>o.id===x));
@@ -122,22 +132,26 @@ async function boardEquipmentLifecycles(f:any){
   }
   advance(quote.durationMs-10000);s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
-  assert.equal(s.coins,coins+s.lastResult.coins);assert.equal(s.progression.rank.Hauling,1);
+  assert.equal(s.coins,coins+s.lastResult.coins);assert.equal(s.progression.rank[contract.specialization],1);
   const saved=(await pool.query('SELECT contract FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].contract;
   assert.deepEqual(saved.equipmentOptions,options);assert.equal(saved.identity.contractId,contractId);
-  const replacement=s.board[0].offer;
+  const replacement=s.board[slot].offer;
   assert.notEqual(replacement.identity.contractId,contractId);
-  await travel(id,'job-board');assert.deepEqual((await req(id,'/employment')).board[0].offer,replacement);
+  await travel(id,'job-board');assert.deepEqual((await req(id,'/employment')).board[slot].offer,replacement);
   covered.add(options.length);
  }
- assert.equal(covered.size,3,'Real board lifecycle for all three configurations');
- console.log('PASS three generated board equipment configurations: retained cancellation/refresh, validation, work, settlement and independent replacement');
+ assert.equal(covered.size,equipment.length,'Real board lifecycle for every configuration');
+ console.log('PASS '+contract.family+' generated board configurations: cancellation, refresh, validation, work, settlement, replacement');
 }
 export async function runRandomIncidentAudit(f:any){
- statistical();
+ for(const fixture of families)await runtimeAudit(f,fixture);
+}
+async function runtimeAudit(f:any,fixture:Fixture){
+ const {equipment,categories,workplace,contract}=fixture;
+ statistical(fixture);
  const {pool,seed,req,travel,act,request,control,advance,now}=f;
  const id=await seed();
- await travel(id,'depot');
+ await travel(id,workplace);
  const state=async()=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
  const work=async()=>(await pool.query('SELECT * FROM player_character_work_detail WHERE character_id=$1',[id])).rows[0];
  const reserve=async():Promise<Condition>=>{
@@ -149,7 +163,7 @@ export async function runRandomIncidentAudit(f:any){
  const selectedCounts=[0,0,0,0,0];const performances:Record<string,number>={};
  const runIds=new Set(),contractIds=new Set();let blocked=0,breaks=0,abandonedProbe=false,offlineProbe=false;
  let s=await req(id,'/employment');
- equipmentStatistics(s.progression);
+ equipmentStatistics(s.progression,fixture);
  const availability=new Set<number>();
  for(let i=0;i<120;i++){
   s=(await request(id,s)).s;
@@ -163,7 +177,7 @@ export async function runRandomIncidentAudit(f:any){
    s=(await act(id,s,'cancel')).s;s=(await request(id,s)).s;
    assert.deepEqual(s.direct,issued);
   }
-  const e=available.includes(equipment[i%3])?equipment[i%3]:available.at(-1),a=approaches[Math.floor(i/3)%3],key=e+'/'+a;
+  const e=available.includes(equipment[i%equipment.length])?equipment[i%equipment.length]:available.at(-1),a=approaches[Math.floor(i/equipment.length)%3],key=e+'/'+a;
   let group=groups.get(key);if(!group){group={equipment:e,approach:a,n:0,expected:[0,0,0,0,0],observed:[0,0,0,0,0]};groups.set(key,group);}
   const contractId=s.direct.identity.contractId;
   assert.ok(!contractIds.has(contractId));contractIds.add(contractId);
@@ -175,7 +189,7 @@ export async function runRandomIncidentAudit(f:any){
   s=(await act(id,s,'prepare',{equipment:e,approach:a})).s;
   assert.deepEqual(s.accepted.preparation,{equipment:e,approach:a});
   s=await req(id,'/employment');assert.deepEqual(s.accepted.preparation,{equipment:e,approach:a});
-  const before=await state(),rank=s.progression.rank.Hauling;
+  const before=await state(),rank=s.progression.rank[contract.specialization];
   assert.deepEqual(before.offers.accepted.preparation,{equipment:e,approach:a});
   const q=s.quote,startedAt=now();
   const start=await act(id,s,'start',{durationMs:q.durationMs,staminaUnits:q.costs.stamina,confirmed:true});
@@ -183,7 +197,7 @@ export async function runRandomIncidentAudit(f:any){
   assert.ok(!runIds.has(runId));runIds.add(runId);
   assert.deepEqual(await req(id,'/employment',start.command),s);
   const persisted=await state(),detail=await work(),selection=persisted.active.selection;
-  const c=category(selection);assert.ok(c>=0);
+  const c=category(selection,fixture);assert.ok(c>=0);
   const {p:probs}=verifyDistribution(persisted.offers.accepted.contract,e,a,rank,await reserve(),before.history);
   assert.ok(probs[c]>0,`impossible selection ${JSON.stringify(selection)}`);
   group.n++;probs.forEach((x,j)=>group!.expected[j]+=x);group.observed[c]++;selectedCounts[c]++;
@@ -257,12 +271,12 @@ export async function runRandomIncidentAudit(f:any){
   if(c!==0)assert.ok((await notices(runId))[0].resolved_at);
   assert.deepEqual((await req(id,'/employment')).lastResult,s.lastResult);
  }
- assert.equal(availability.size,3,'All three real generated direct configurations');
+ assert.equal(availability.size,equipment.length,'All generated direct configurations');
  assert.equal(runIds.size,120);assert.equal(contractIds.size,120);
  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].n,120);
  assert.ok(blocked>0&&abandonedProbe&&offlineProbe);
  const final=await state();
- console.log('INCIDENT_LIFECYCLES '+JSON.stringify({n:120,categories,selectedCounts,blocked,breaks,performances,completedJobs:final.history.completedJobs,finalHistory:final.history,groups:[...groups.values()]}));
+ console.log('INCIDENT_LIFECYCLES '+JSON.stringify({family:contract.family,n:120,categories,selectedCounts,blocked,breaks,performances,completedJobs:final.history.completedJobs,finalHistory:final.history,groups:[...groups.values()]}));
  console.log('PASS 120 consecutive API/persistence lifecycles, actual random selection, replay, checkpoints at 9999/10000ms, breaks, offline blocking, resolution, settlement and cooldown ordinals');
- await boardEquipmentLifecycles(f);
+ await boardEquipmentLifecycles(f,fixture);
 }

@@ -228,13 +228,15 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.equal(capability.statusCode,200,capability.body);
    assert.deepEqual(capability.json(),{enabled:true,canRewind:false,stage:8,targetStage:null});
    await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
-   const browserId=await seed();
    await app.listen({host:'127.0.0.1',port:8788});
-   await runCoalBrowser(browserId,advance,{readActive:async()=>{
+   for(const workplace of ['depot','mechanical-yard'] as const){
+   const browserId=await seed();
+   await runCoalBrowser(browserId,advance,{workplace,workplaceName:workplace==='depot'?'Depot':'Mechanical Yard',configurations:workplace==='depot'?3:2,readActive:async()=>{
     const state=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[browserId])).rows[0].state;
     const work=(await pool.query('SELECT phase,progress_ms,checkpoint_ms FROM player_character_work_detail WHERE character_id=$1',[browserId])).rows[0];
     return {active:state.active,preparation:state.offers.accepted?.preparation,work};
    }});
+   }
    return;
   }
   registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now),testEmploymentEntropy:upper=>{
