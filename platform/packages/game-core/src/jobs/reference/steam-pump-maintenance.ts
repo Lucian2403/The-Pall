@@ -27,6 +27,12 @@ export const STEAM_PUMP_MAINTENANCE = {
     large: {durationSeconds: 480, resourcePoints: 20, baseCoins: BASE_WAGES.large},
   },
   conditions: ["pressure-leak", "blocked-valve", "loose-connection", "worn-seal"],
+  generationCircumstances: [
+    {condition:'pressure-leak',knownFacts:{reportedPressureLeak:true}},
+    {condition:'blocked-valve',knownFacts:{knownBlockage:true}},
+    {condition:'loose-connection',knownFacts:{reportedPressureLeak:true}},
+    {condition:'worn-seal',knownFacts:{sealServiceInScope:true},demands:['careful']},
+  ],
   equipment: [
     {id: "basic-tools", label: "Basic tools", durationPercent: 100, costPercent: 100},
     {id: "maintenance-toolkit", label: "Maintenance toolkit", durationPercent: 80, costPercent: 75},

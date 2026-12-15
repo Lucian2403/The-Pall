@@ -203,6 +203,8 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   const coalDef=amended['coal-unloading'];
   assert.deepEqual(coalDef.equipmentConfigurations,[{equipment:['manual-carrying'],weight:25},{equipment:['manual-carrying','wheelbarrow'],weight:35},{equipment:['manual-carrying','wheelbarrow','handcart'],weight:40}]);
   delete coalDef.equipmentConfigurations;
+  assert.deepEqual(coalDef.generationCircumstances,[{condition:'intact',knownFacts:{}},{condition:'damaged',knownFacts:{knownTornSacks:true}},{condition:'poorly-secured',knownFacts:{}}]);
+  delete coalDef.generationCircumstances;
   assert.deepEqual(coalDef.notices.filter(n=>['coal-manual','coal-wheelbarrow'].includes(n.id)).map(n=>[n.id,n.guard]),[['coal-manual','manual-only'],['coal-wheelbarrow','wheelbarrow-only']]);
   coalDef.notices=coalDef.notices.filter(n=>!['coal-manual','coal-wheelbarrow'].includes(n.id));
   const copy=rows(doc('coal-unloading-v0-1.md'),/^\| (Torn sack|Damaged handcart|Unstable cargo) \| (Repack coal|Patch sack|Continue carrying|Request replacement|Repair wheel|Continue using cart|Unload and restack|Secure cargo|Move unsecured load) \| (Success|Failure) \|/);
@@ -216,6 +218,8 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   const pumpDef=amended['steam-pump-maintenance'];
   assert.deepEqual(pumpDef.equipmentConfigurations,[{equipment:['basic-tools'],weight:60},{equipment:['basic-tools','maintenance-toolkit'],weight:40}]);
   delete pumpDef.equipmentConfigurations;
+  assert.deepEqual(pumpDef.generationCircumstances,[{condition:'pressure-leak',knownFacts:{reportedPressureLeak:true}},{condition:'blocked-valve',knownFacts:{knownBlockage:true}},{condition:'loose-connection',knownFacts:{reportedPressureLeak:true}},{condition:'worn-seal',knownFacts:{sealServiceInScope:true},demands:['careful']}]);
+  delete pumpDef.generationCircumstances;
   const pumpCopy=rows(doc('steam-pump-maintenance-v0-1.md'),/^\| (Stubborn valve|Damaged tool|Unexpected pressure buildup) \| .+ \| (Success|Failure) \|/);
   assert.equal(pumpCopy.length,16);
   for(const incident of pumpDef.incidents){

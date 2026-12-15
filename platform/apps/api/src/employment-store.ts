@@ -5,7 +5,7 @@ import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {EMPLOYMENT_SITES,WORKLOADS,DEMANDS,REFERENCE_JOBS,employmentGenerationContext,initialEmploymentOffers,replaceSettledEmploymentOffer,reportEmploymentOffer,
   progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
-  type Performance,type ImmutableContract,type KnownFacts,type ConditionId,ACTIVE_EMPLOYMENT_FAMILIES,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
+  type Performance,type ImmutableContract,ACTIVE_EMPLOYMENT_FAMILIES,type Definition,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
 import {addNotification} from './notification-store.js';
 import type {PersistedWork} from './productive-work-store.js';
@@ -45,14 +45,13 @@ export function drawBelow(n:bigint):bigint{
  * generic notice is compatible with urgent terms when the deadline is shown. */
 export function generationContext(progression:ProgressionLevels){
  const circumstances:ReferenceCircumstance[]=ACTIVE_EMPLOYMENT_FAMILIES.flatMap(family=>{
-  const definition=REFERENCE_JOBS[family];
+  const definition:Definition=REFERENCE_JOBS[family];
   const availableEquipment=definition.equipment.map(e=>e.id);
-  return WORKLOADS.flatMap(workload=>DEMANDS.flatMap(demand=>{
-   const conditions:readonly (readonly [ConditionId,KnownFacts])[]=family==='coal-unloading'?
-    [['intact',{}],['damaged',{knownTornSacks:true}],['poorly-secured',{}]]:
-    [['pressure-leak',{reportedPressureLeak:true}],['blocked-valve',{knownBlockage:true}],['loose-connection',{reportedPressureLeak:true}],...(demand==='careful'?[['worn-seal',{sealServiceInScope:true}] as const]:[])];
-   return conditions.map(([condition,knownFacts])=>({family,workload,demand,condition,availableEquipment,knownFacts}));
-  }));
+  const conditions=definition.generationCircumstances;
+  if(!conditions)throw Error('employment_generation_circumstances_missing');
+  return WORKLOADS.flatMap(workload=>DEMANDS.flatMap(demand=>conditions
+   .filter(c=>!c.demands||c.demands.includes(demand))
+   .map(({condition,knownFacts})=>({family,workload,demand,condition,availableEquipment,knownFacts}))));
  });
  return employmentGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},EMPLOYMENT_SITES,true);
 }

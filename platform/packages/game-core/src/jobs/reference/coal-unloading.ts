@@ -27,6 +27,11 @@ export const COAL_UNLOADING = {
     large: {durationSeconds: 360, resourcePoints: 30, baseCoins: BASE_WAGES.large},
   },
   conditions: ["intact", "damaged", "poorly-secured"],
+  generationCircumstances: [
+    {condition:'intact',knownFacts:{}},
+    {condition:'damaged',knownFacts:{knownTornSacks:true}},
+    {condition:'poorly-secured',knownFacts:{}},
+  ],
   equipment: [
     {id: "manual-carrying", label: "Manual carrying", durationPercent: 100, costPercent: 100},
     {id: "wheelbarrow", label: "Wheelbarrow", durationPercent: 85, costPercent: 75},

@@ -50,6 +50,8 @@ export type Definition=Readonly<{
  difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
  resource:JobResource; requirements:Requirements;
  workloads:Readonly<Record<Workload,WorkloadTerms>>; conditions:readonly ConditionId[];
+ /** Authored compatible employer knowledge for genuine procedural issuance. */
+ generationCircumstances?:readonly Readonly<{condition:ConditionId;knownFacts:KnownFacts;demands?:readonly Demand[]}>[];
  equipment:readonly Equipment[]; equipmentConfigurations?:readonly EquipmentConfiguration[]; notices:readonly Notice[];
  objectives:Readonly<{standardPrimary:Objective; carefulPrimary:Objective; carefulBonus:Objective}>;
  incidents:readonly Incident[];

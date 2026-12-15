@@ -236,7 +236,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const dialogue=a?EMPLOYER_DIALOGUE[a.contract.employer]:null;
  const employerLine=!dialogue||!a||location.travelling||location.id!==a.contract.workplace?null:
   a.phase==='reported'?dialogue.Report:a.phase==='inspected'||a.phase==='prepared'?
-  a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id==='handcart')?
+  a.contract.equipmentOptions.some(e=>e.id==='manual-carrying')&&!a.contract.equipmentOptions.some(e=>e.id==='handcart')?
   a.contract.equipmentOptions.some(e=>e.id==='wheelbarrow')?EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly:EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
   a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
