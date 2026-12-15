@@ -32,12 +32,19 @@ export const COAL_UNLOADING = {
     {id: "wheelbarrow", label: "Wheelbarrow", durationPercent: 85, costPercent: 75},
     {id: "handcart", label: "Handcart", durationPercent: 75, costPercent: 60},
   ],
+  equipmentConfigurations: [
+    {equipment: ['manual-carrying'], weight: 25},
+    {equipment: ['manual-carrying','wheelbarrow'], weight: 35},
+    {equipment: ['manual-carrying','wheelbarrow','handcart'], weight: 40},
+  ],
   notices: [
     {
       id: "coal-standard",
       text: "Labourer wanted to unload coal and carry it to the bunker. Handcart provided.",
       guard: "handcart-available",
     },
+    {id: "coal-manual", text: "Labourer wanted to unload coal and carry it to the bunker. Hand carrying only.", guard: "manual-only"},
+    {id: "coal-wheelbarrow", text: "Labourer wanted to unload coal and carry it to the bunker. Wheelbarrow provided.", guard: "wheelbarrow-only"},
     {
       id: "coal-urgent",
       text: "Need someone to unload coal before the next shift.",
@@ -57,6 +64,11 @@ export const COAL_UNLOADING = {
   incidents: [
     {
       id: "torn-sack",
+      narration: {
+        safe: "You transfer the coal into another sack and continue carrying it to the bunker.",
+        skilled: {success: "You patch the torn section. The sack holds when you lift it again.", failure: "The patch comes loose as you lift the sack. You'll have to repack the coal."},
+        risky: {success: "Despite the tear, you manage to carry the sack without losing any more coal.", failure: "Some of the coal spills along the way. There's no recovering it now, and you'll be paid less for the job."},
+      },
       name: "Torn sack",
       description: "The side of a coal sack has split. The coal is starting to come through.",
       classification: "external",
@@ -92,6 +104,11 @@ export const COAL_UNLOADING = {
     },
     {
       id: "damaged-handcart",
+      narration: {
+        safe: "You get another handcart and transfer the load before returning to work.",
+        skilled: {success: "You manage to repair the wheel. It turns freely when you move the cart.", failure: "Even after the repair attempt, the wheel won't turn properly. You'll need another handcart."},
+        risky: {success: "The damaged wheel slows you down, but you manage to move the coal without further trouble.", failure: "The wheel breaks while you're moving the load. You'll have to get another cart."},
+      },
       name: "Damaged handcart",
       description: "Something's wrong with one of the handcart wheels. It isn't turning properly.",
       classification: "external",
@@ -128,6 +145,11 @@ export const COAL_UNLOADING = {
     },
     {
       id: "unstable-cargo",
+      narration: {
+        safe: "You unload the coal and arrange the sacks more securely before moving them again.",
+        skilled: {success: "You secure the sacks without having to unload them. They remain in place as you move the load.", failure: "The sacks shift again when you try to move them. You'll have to unload and restack the coal."},
+        risky: {success: "The sacks shift a little, but you manage to move the load without losing any coal.", failure: "Several sacks fall and spill their contents. Too much coal has been lost to fulfil the agreement."},
+      },
       name: "Unstable cargo",
       description: "The load has shifted. Move it as it is and some of the coal could fall.",
       classification: "avoidable",
@@ -179,3 +201,5 @@ export const COAL_UNLOADING_EMPLOYER_DIALOGUE = {
 
 export const COAL_UNLOADING_LATE_DIALOGUE = "You're late. I'll have to cut the pay.";
 export const COAL_MANUAL_ONLY_DIALOGUE = "You'll have to carry it by hand.";
+
+export const COAL_WHEELBARROW_DIALOGUE = "There's a wheelbarrow you can use. Carry it by hand if you'd rather.";

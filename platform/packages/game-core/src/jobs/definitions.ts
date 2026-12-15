@@ -14,10 +14,11 @@ export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk';
 export type Workplace='depot'|'mechanical-yard';
 export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger';
 export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent';
-export type NoticeId='coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent';
-export type NoticeGuard='handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection';
+export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent';
+export type NoticeGuard='manual-only'|'wheelbarrow-only'|'handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection';
 export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies';
 export type Requirements=Readonly<{minimumMajor:0;recommendedMajor:5;minimumRank:0}>;
+export type EquipmentConfiguration=Readonly<{equipment:readonly EquipmentId[];weight:number}>;
 export type Equipment=Readonly<{id:EquipmentId;label:string;durationPercent:number;costPercent:number}>;
 export type WorkloadTerms=Readonly<{durationSeconds:number;resourcePoints:number;baseCoins:number}>;
 export type Notice=Readonly<{id:NoticeId;text:string;guard:NoticeGuard}>;
@@ -33,6 +34,8 @@ export type Incident=Readonly<{
  baseWeight:Readonly<{numerator:number;denominator:number}>;
  requiresEquipment?:EquipmentId; apparentDiscrepancyOnly?:true;
  actions:readonly ActionMetadata[];
+ /** Authored post-decision copy, independent of mechanical consequences. */
+ narration?:Readonly<{safe:string;skilled:Readonly<{success:string;failure:string}>;risky:Readonly<{success:string;failure:string}>}>;
  skilledFailure:Readonly<{description:string;correctionRequired:true}>;
  riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;
@@ -41,7 +44,7 @@ export type Definition=Readonly<{
  difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
  resource:JobResource; requirements:Requirements;
  workloads:Readonly<Record<Workload,WorkloadTerms>>; conditions:readonly ConditionId[];
- equipment:readonly Equipment[]; notices:readonly Notice[];
+ equipment:readonly Equipment[]; equipmentConfigurations?:readonly EquipmentConfiguration[]; notices:readonly Notice[];
  objectives:Readonly<{standardPrimary:Objective; carefulPrimary:Objective; carefulBonus:Objective}>;
  incidents:readonly Incident[];
  darkDescription:string;

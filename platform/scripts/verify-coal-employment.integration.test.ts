@@ -156,7 +156,7 @@ async function prepare(id:string,s:any,contractId:string){
  assert.equal(legacy.s.revision,revision);assert.equal(legacy.s.playerLine,line);
  s=legacy.s;
  s=(await act(id,s,'inspect')).s;
- s=(await act(id,s,'prepare',{equipment:'handcart',approach:'standard'})).s;
+ s=(await act(id,s,'prepare',{equipment:s.accepted.contract.equipmentOptions.at(-1).id,approach:'standard'})).s;
  return s;
 }
 
@@ -264,6 +264,13 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await req(id,'/employment',{kind:'request-work',requestId:randomUUID(),revision:s.revision,employerId:'depot-foreman'},owner,409);
   await travel(id,'job-board');
   s=await req(id,'/employment');
+  // The existing exact handcart incident/rollback fixture models a retained legacy contract.
+  // Independently generated offers are tested in the production RNG audit.
+  const original=s.board[0].offer;
+  const legacyBoardContractFixture=snapshotContract(original.identity,{family:'coal-unloading',workload:original.workload,demand:original.demand,condition:'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts:{},notice:'coal-standard'});
+  const legacyTerms=JSON.parse(JSON.stringify(legacyBoardContractFixture));for(const incident of legacyTerms.incidentCatalogue)delete incident.narration;
+  await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,'{offers,board,slots,0,offer}',$2::jsonb) WHERE character_id=$1",[id,JSON.stringify(legacyTerms)]);
+  s=await req(id,'/employment');
   const offer=s.board[0].offer;
   assert.equal(offer.family,'coal-unloading');
   assert.equal(s.board.filter((x:any)=>x.offer).length,1);
@@ -342,7 +349,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(s.incident.choices.length,1);
   assert.equal(s.incident.choices[0].id,'correct');
   const firstFeedback=s.incidentFeedback;
-  assert.equal(firstFeedback.description,'Repacking required');
+  assert.equal(firstFeedback.description,"The patch comes loose as you lift the sack. You'll have to repack the coal.");
   assert.equal(firstFeedback.durationMs,25000);
   assert.deepEqual(firstFeedback.spent,{stamina:5*U,composure:0});
   assert.equal(firstFeedback.correctionRequired,true);
@@ -365,7 +372,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=await req(id,'/employment');
   assert.equal(s.accepted,null);assert.equal(s.activity.work.state.phase,'completed');
   assert.equal(s.lastResult.runId,runId);assert.equal(s.showSettlement,true);
-  assert.equal(s.incidentFeedback.description,'The required correction is complete.');
+  assert.equal(s.incidentFeedback.description,'You transfer the coal into another sack and continue carrying it to the bunker.');
   assert.equal(s.incidentFeedback.durationMs,70000);
   assert.deepEqual(s.incidentFeedback.spent,{stamina:7*U,composure:0});
   assert.deepEqual(s.incidentFeedback.unmet,{stamina:0,composure:0});
@@ -578,7 +585,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.equal(feedback.durationMs,elapsed);assert.equal(feedback.lossPercentagePoints,loss);
    assert.equal(feedback.spent[resource],meta.costPoints*U);
    assert.equal(feedback.correctionRequired,Boolean(failure?.correctionRequired));
-   assert.equal(feedback.description,failure?failure.description:ordinary?'You successfully '+authored!.label.charAt(0).toLowerCase()+authored!.label.slice(1)+'.':scenario.choice==='examine'?'You examine the markings.':'You ignore the markings.');
+   assert.equal(feedback.description,ordinary?(scenario.choice==='safe'?ordinary.narration.safe:ordinary.narration[scenario.choice as 'skilled'|'risky'][scenario.success?'success':'failure']):scenario.choice==='examine'?'You examine the markings.':'You ignore the markings.');
+   assert.deepEqual((await req(probe,'/employment')).incidentFeedback,feedback);
    let correctionMs=0;
    if(failure?.correctionRequired){
     assert.equal(snap.activity.work.state.correctionPending,true);
@@ -590,7 +598,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(snap.incidentFeedback.durationMs,elapsed+45000);
     assert.equal(snap.incidentFeedback.spent.stamina,(meta.costPoints+2)*U);
     assert.equal(snap.incidentFeedback.lossPercentagePoints,0);
-    assert.equal(snap.incidentFeedback.corrected,true);assert.equal(snap.incidentFeedback.correctionRequired,false);
+    assert.equal(snap.incidentFeedback.corrected,true);
+    assert.equal(snap.incidentFeedback.description,ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
     correctedPaths++;
    }
    assert.equal(snap.activity.work.state.phase,'working');

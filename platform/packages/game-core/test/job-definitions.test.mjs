@@ -60,12 +60,12 @@ test('SET-01 / SET-04 / REF-02.04 all wages and objective terms fixed from unmod
  assert.deepEqual(PERFORMANCE_WAGE_PERCENT,{excellent:110,satisfactory:100,poor:80,failedMaximum:50,abandoned:0});
 });
 
-test('REF-02.01 all nine locked notices equal reconciled source verbatim',()=>{
+test('REF-02.01 all eleven locked notices equal reconciled source verbatim',()=>{
  const files=['coal-unloading-v0-1.md','steam-pump-maintenance-v0-1.md','checking-delivery-records-v0-1.md'];
  for(const [i,d] of defs.entries()){
   const text=doc(files[i]).split('## Approved Job Board advertisement example')[1];
   const expected=[...text.matchAll(/^- \*\*[^*]+:\*\* (.+)$/gm)].map(m=>m[1].trimEnd());
-  assert.equal(expected.length,3);
+  assert.equal(expected.length,i===0?5:3);
   assert.deepEqual(d.notices.map(n=>n.text),expected);
  }
 });
@@ -79,7 +79,8 @@ test('GEN-01.02 / R-09 each notice requires truthful compatible circumstances',(
  records,{...records,condition:'incomplete',knownFacts:{knownMissingEntries:true},notice:'records-incomplete'},
  {...records,demand:'urgent',knownFacts:{collectionDeadlineRepresented:true},notice:'records-urgent'},
  ];
- assert.equal(new Set(good.map(c=>c.notice)).size,9);
+ good.push({...coal,availableEquipment:['manual-carrying'],notice:'coal-manual'}, {...coal,availableEquipment:['manual-carrying','wheelbarrow'],notice:'coal-wheelbarrow'});
+ assert.equal(new Set(good.map(c=>c.notice)).size,11);
  for(const c of good){
   assert.equal(validateCandidate(c).notice,c.notice);assert.ok(compatible(c).includes(c.notice));
  }
@@ -94,7 +95,10 @@ test('GEN-01.02 / R-09 each notice requires truthful compatible circumstances',(
  {...good[8],knownFacts:{}},{...good[8],demand:'careful'},
  ];
  for(const c of bad)assert.throws(()=>validateCandidate(c),/incompatible_job_/);
- assert.deepEqual(compatible({...coal,availableEquipment:['manual-carrying']}),[]);
+ assert.deepEqual(compatible({...coal,availableEquipment:['manual-carrying']}),['coal-manual']);
+ assert.deepEqual(compatible({...coal,availableEquipment:['manual-carrying','wheelbarrow']}),['coal-wheelbarrow']);
+ assert.throws(()=>validateCandidate({...coal,notice:'coal-manual'}),/incompatible_job_notice/);
+ assert.throws(()=>validateCandidate({...coal,notice:'coal-wheelbarrow'}),/incompatible_job_notice/);
  assert.deepEqual(compatible({...coal,demand:'urgent',knownFacts:{}}),['coal-standard']);
  assert.deepEqual(compatible({...pump,condition:'loose-connection'}),['pump-leak']);
  assert.deepEqual(compatible({...records,condition:'incomplete'}),['records-standard']);
@@ -182,7 +186,7 @@ test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus conte
  for(const [i,d] of defs.entries())assert.deepEqual(EMPLOYER_DIALOGUE[d.employer],Object.fromEntries(employer.map(r=>[r[0],r[i+1]])));
  assert.equal(Object.values(PLAYER_DIALOGUE).flat().length,27);
  assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,24);
- for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,...Object.values(EMPLOYER_CONTEXT_VARIANTS.late)])assert.ok(R.includes('“'+s+'”'));
+ for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.values(EMPLOYER_CONTEXT_VARIANTS.late)])assert.ok(R.includes('“'+s+'”'));
 });
 
 
@@ -193,7 +197,25 @@ const baseline = JSON.parse(readFileSync(new URL('./fixtures/j3-1-reference-base
 test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () => {
   assert.equal(baseline.baseline, 'dc1f12a04f8a4b6536e954815dead084bf6802a5');
   assert.equal(baseline.sourceBlob, 'a1ce68850afe53c988ea723adf09f13cc3ad7eb4');
-  const actual = {REFERENCE_JOBS, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS};
+  // Keep the historical fixture immutable. Compare approved amendments independently
+  // to the owner-authored documentation, then compare every unchanged field.
+  const amended=clone(REFERENCE_JOBS);
+  const coalDef=amended['coal-unloading'];
+  assert.deepEqual(coalDef.equipmentConfigurations,[{equipment:['manual-carrying'],weight:25},{equipment:['manual-carrying','wheelbarrow'],weight:35},{equipment:['manual-carrying','wheelbarrow','handcart'],weight:40}]);
+  delete coalDef.equipmentConfigurations;
+  assert.deepEqual(coalDef.notices.filter(n=>['coal-manual','coal-wheelbarrow'].includes(n.id)).map(n=>[n.id,n.guard]),[['coal-manual','manual-only'],['coal-wheelbarrow','wheelbarrow-only']]);
+  coalDef.notices=coalDef.notices.filter(n=>!['coal-manual','coal-wheelbarrow'].includes(n.id));
+  const copy=rows(doc('coal-unloading-v0-1.md'),/^\| (Torn sack|Damaged handcart|Unstable cargo) \| (Repack coal|Patch sack|Continue carrying|Request replacement|Repair wheel|Continue using cart|Unload and restack|Secure cargo|Move unsecured load) \| (Success|Failure) \|/);
+  assert.equal(copy.length,15);
+  for(const incident of coalDef.incidents){
+   const lines=copy.filter(r=>r[0]===incident.name);
+   const find=(profile,result)=>lines.find(r=>r[1]===incident.actions.find(a=>a.profile===profile).label&&r[2]===result)[3];
+   assert.deepEqual(incident.narration,{safe:find('safe','Success'),skilled:{success:find('skilled','Success'),failure:find('skilled','Failure')},risky:{success:find('risky','Success'),failure:find('risky','Failure')}});
+   delete incident.narration;
+  }
+  assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
+  const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
+  const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
   function assertDeeplyFrozen(value) {
     if (value !== null && typeof value === 'object') {
       assert.ok(Object.isFrozen(value));
@@ -203,7 +225,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   for (const [key, value] of Object.entries(actual)) {
     assert.deepEqual(value, baseline[key], key);
     assert.deepEqual(Object.keys(value), Object.keys(baseline[key]), key + ' order');
-    assertDeeplyFrozen(value);
+    assertDeeplyFrozen(({REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS})[key]);
   }
 });
 
@@ -255,7 +277,8 @@ test('J3.1.1 immutable board/direct snapshots preserve all nine notices and cont
           incidentCatalogue:d.incidents, darkDescription:d.darkDescription,
         };
         const actual = snapshotContract(identity, c);
-        assert.deepEqual(actual, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
+        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue)delete incident.narration;
+        assert.deepEqual(comparable, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
         assert.ok(Object.isFrozen(actual) && Object.isFrozen(actual.identity.source) &&
           Object.isFrozen(actual.requirements) && Object.isFrozen(actual.incidentCatalogue) &&
           Object.isFrozen(actual.objectives) && Object.isFrozen(actual.notice));
@@ -291,7 +314,8 @@ test('J3.1.1 both compatibility boundaries retain exact errors and false/absent 
     }
   }
   assert.throws(()=>validateCandidate({...coal, knownFacts:{knownTornSacks:'true'}}), exactError('invalid_job_known_facts'));
-  assert.deepEqual(compatible({...coal, availableEquipment:['manual-carrying']}), []);
+  assert.deepEqual(compatible({...coal, availableEquipment:['manual-carrying']}), ['coal-manual']);
+  assert.throws(()=>validateCandidate({...coal,availableEquipment:['manual-carrying']}),exactError('incompatible_job_notice'));
   assert.deepEqual(compatible({...pump, condition:'loose-connection'}), ['pump-leak']);
 });
 

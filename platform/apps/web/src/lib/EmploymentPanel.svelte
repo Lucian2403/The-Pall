@@ -166,7 +166,6 @@
      <blockquote class="npc-speech">“{snapshot.lastResult.dialogue}”</blockquote>
      <ActivityFacts items={rewardFacts(snapshot.lastResult)} layout="metrics"/>
      {#if snapshot.lastResult.rankGained}<p class="rank-award">{snapshot.lastResult.specialization} I acquired.</p>{/if}
-     {#if snapshot.incidentFeedback}<ActivityIncidentOutcome feedback={snapshot.incidentFeedback} settled/>{/if}
     </section>
    {/if}
    {#if accepted}
@@ -185,8 +184,8 @@
        onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
-      {#if snapshot.incidentFeedback}<ActivityIncidentOutcome feedback={snapshot.incidentFeedback}/>
-      {:else if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<p class="activity-explanation" role="status">{snapshot.actionOutcome}</p>{/if}
+      {#if snapshot.incidentFeedback}<ActivityIncidentOutcome description={snapshot.incidentFeedback.description}/>
+      {:else if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<ActivityIncidentOutcome description={snapshot.actionOutcome}/>{/if}
       {#if snapshot.incident}
        <section class="activity-decision" aria-label="Required decision">
         {#if run.work.state.correctionPending&&!snapshot.incidentFeedback}<strong>Correction required</strong>{/if}

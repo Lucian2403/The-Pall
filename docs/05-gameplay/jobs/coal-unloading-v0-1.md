@@ -1,6 +1,6 @@
 # Coal Unloading — Procedural Job Family v0.1
 
-**Source precedence — 2026-12-09:** See [Master Development Handoff](../../05-gameplay/jobs/master-development-handoff-v0-1.md). The later approved Framework sections on workload/equipment, wages/objectives, incident weights and fixed novice timing, the Initial Incident Catalogue and Reference Job Content Review supersede conflicting historical timing, rank, injury, XP, incident and balance examples below. Preserve the three locked notice strings.
+**Source precedence — 2026-12-09:** See [Master Development Handoff](../../05-gameplay/jobs/master-development-handoff-v0-1.md). The later approved Framework sections on workload/equipment, wages/objectives, incident weights and fixed novice timing, the Initial Incident Catalogue and Reference Job Content Review supersede conflicting historical timing, rank, injury, XP, incident and balance examples below. Preserve all five locked notice strings.
 
 **Status (2026-11-30):** Procedural variables, preparation/work mechanics, incident rules, character influence and objective-based performance evaluation approved by the owner in design chat. Calculations/balancing, detailed outcomes and final E2E specification remain pending. Documentation only; not authorization to implement the framework.
 
@@ -198,7 +198,34 @@ See [Jobs and Time System](jobs-and-time.md) and [Skills and Progression](../../
 **Coal Unloading — Depot / Foreman**
 
 - **Standard:** Labourer wanted to unload coal and carry it to the bunker. Handcart provided.
+- **Manual:** Labourer wanted to unload coal and carry it to the bunker. Hand carrying only.
+- **Wheelbarrow:** Labourer wanted to unload coal and carry it to the bunker. Wheelbarrow provided.
 - **Urgent:** Need someone to unload coal before the next shift.
 - **Damaged cargo:** Some of the coal sacks are torn. Need someone to unload them without spilling more coal.
 
-All three wordings are owner-approved and locked. Select only a compatible notice: handcart available, actual deadline before the next shift, or known torn sacks, respectively. Other circumstances require compatible handcrafted variants following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). Do not promise unavailable equipment or disclose hidden incidents.
+All five wordings are owner-approved and locked. Select only a compatible notice: handcart available, actual deadline before the next shift, or known torn sacks, respectively. Other circumstances require compatible handcrafted variants following the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01). Do not promise unavailable equipment or disclose hidden incidents.
+
+
+## Owner-approved equipment availability and incident narration (2026-12-15)
+
+New contracts draw independent equipment configurations at issuance: manual only 25%, manual + wheelbarrow 35%, all three 40% (provisional). Equipment and compatible notice remain immutable through all pre-start transitions, refresh and settlement. Existing contracts are unchanged. Wheelbarrow preparation: “There's a wheelbarrow you can use. Carry it by hand if you'd rather.” Manual-only uses the existing approved line; handcart wording remains unchanged.
+
+Before a decision, show mechanics; after a decision, show consequences. These outcomes supersede technical reports; corrective completion uses the corresponding Safe success narration. No mechanical changes or invented consequences.
+
+| Incident | Choice | Result | Approved narration |
+| --- | --- | --- | --- |
+| Torn sack | Repack coal | Success | You transfer the coal into another sack and continue carrying it to the bunker. |
+| Torn sack | Patch sack | Success | You patch the torn section. The sack holds when you lift it again. |
+| Torn sack | Patch sack | Failure | The patch comes loose as you lift the sack. You'll have to repack the coal. |
+| Torn sack | Continue carrying | Success | Despite the tear, you manage to carry the sack without losing any more coal. |
+| Torn sack | Continue carrying | Failure | Some of the coal spills along the way. There's no recovering it now, and you'll be paid less for the job. |
+| Damaged handcart | Request replacement | Success | You get another handcart and transfer the load before returning to work. |
+| Damaged handcart | Repair wheel | Success | You manage to repair the wheel. It turns freely when you move the cart. |
+| Damaged handcart | Repair wheel | Failure | Even after the repair attempt, the wheel won't turn properly. You'll need another handcart. |
+| Damaged handcart | Continue using cart | Success | The damaged wheel slows you down, but you manage to move the coal without further trouble. |
+| Damaged handcart | Continue using cart | Failure | The wheel breaks while you're moving the load. You'll have to get another cart. |
+| Unstable cargo | Unload and restack | Success | You unload the coal and arrange the sacks more securely before moving them again. |
+| Unstable cargo | Secure cargo | Success | You secure the sacks without having to unload them. They remain in place as you move the load. |
+| Unstable cargo | Secure cargo | Failure | The sacks shift again when you try to move them. You'll have to unload and restack the coal. |
+| Unstable cargo | Move unsecured load | Success | The sacks shift a little, but you manage to move the load without losing any coal. |
+| Unstable cargo | Move unsecured load | Failure | Several sacks fall and spill their contents. Too much coal has been lost to fulfil the agreement. |

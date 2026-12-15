@@ -1,6 +1,6 @@
 /** Initial approved version-1 reference registry. Content, not a generator. */
 import {deepFreeze, type Definition, type JobFamily} from './definitions.js';
-import {COAL_UNLOADING, COAL_UNLOADING_EMPLOYER_DIALOGUE, COAL_UNLOADING_LATE_DIALOGUE, COAL_MANUAL_ONLY_DIALOGUE} from './reference/coal-unloading.js';
+import {COAL_UNLOADING, COAL_UNLOADING_EMPLOYER_DIALOGUE, COAL_UNLOADING_LATE_DIALOGUE, COAL_MANUAL_ONLY_DIALOGUE, COAL_WHEELBARROW_DIALOGUE} from './reference/coal-unloading.js';
 import {STEAM_PUMP_MAINTENANCE, STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE, STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE} from './reference/steam-pump-maintenance.js';
 import {CHECKING_DELIVERY_RECORDS, CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE, CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE} from './reference/checking-delivery-records.js';
 
@@ -66,6 +66,7 @@ export const EMPLOYER_DIALOGUE = deepFreeze({
 
 export const EMPLOYER_CONTEXT_VARIANTS = deepFreeze({
   manualOnly: COAL_MANUAL_ONLY_DIALOGUE,
+  wheelbarrowOnly: COAL_WHEELBARROW_DIALOGUE,
   late: {
     'depot-foreman': COAL_UNLOADING_LATE_DIALOGUE,
     'maintenance-foreman': STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE,

@@ -2,7 +2,7 @@
  * All writes require the owner lock and enclosing transaction. No clocks or routes. */
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
-import {COAL_SITE,WORKLOADS,DEMANDS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,reportCoalOffer,
+import {COAL_SITE,WORKLOADS,DEMANDS,REFERENCE_JOBS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,reportCoalOffer,
   progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance,type ImmutableContract,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
@@ -44,15 +44,16 @@ export function drawBelow(n:bigint):bigint{
  * circumstances, not global inventory. No represented shift exists; the
  * generic notice is compatible with urgent terms when the deadline is shown. */
 export function generationContext(progression:ProgressionLevels){
+ const availableEquipment=REFERENCE_JOBS['coal-unloading'].equipment.map(e=>e.id);
  const circumstances:ReferenceCircumstance[]=WORKLOADS.flatMap(workload=>DEMANDS.flatMap(demand=>[
   {family:'coal-unloading' as const,workload,demand,condition:'intact' as const,
-    availableEquipment:['manual-carrying','wheelbarrow','handcart'] as const,knownFacts:{}},
+    availableEquipment,knownFacts:{}},
   {family:'coal-unloading' as const,workload,demand,condition:'damaged' as const,
-    availableEquipment:['manual-carrying','wheelbarrow','handcart'] as const,knownFacts:{knownTornSacks:true}},
+    availableEquipment,knownFacts:{knownTornSacks:true}},
   {family:'coal-unloading' as const,workload,demand,condition:'poorly-secured' as const,
-    availableEquipment:['manual-carrying','wheelbarrow','handcart'] as const,knownFacts:{}}
+    availableEquipment,knownFacts:{}}
  ]));
- return coalGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},[COAL_SITE]);
+ return coalGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},[COAL_SITE],true);
 }
 export async function employmentReady(db:pg.PoolClient){
  const r=await db.query<{ready:boolean}>(`SELECT to_regclass('player_character_employment') IS NOT NULL

@@ -1,10 +1,10 @@
 /** Pure retained-offer and pre-start lifecycle. Database adapter must perform
  * all transitions under the authenticated character lock, using authoritative
  * location/progression and a server-only entropy/identity provider. */
-import {APPROACHES,type CandidateInput,type EquipmentId,type ImmutableContract} from './definitions.js';
+import {APPROACHES,type EquipmentId,type ImmutableContract} from './definitions.js';
 import {emptyBoard,generateBoard,generateDirectOffer,replaceBoardOffer,replaceDirectOffer,type BoardState,type GenerationSource} from './generator.js';
-import {enumerateReferenceCandidates,referenceOfferIssuer,type ReferenceCircumstance} from './reference-generator.js';
-import type {DrawIndex,GenerationContext,GenerationProgression,EmployerSite} from './generator-selection.js';
+import {enumerateReferenceCandidates,referenceOfferIssuer,type ReferenceCircumstance,type ReferenceGenerationContext} from './reference-generator.js';
+import type {DrawIndex,GenerationProgression,EmployerSite} from './generator-selection.js';
 import type {EmploymentApproach} from './employment-rules.js';
 
 export const COAL_SITE:EmployerSite=Object.freeze({employer:'depot-foreman',workplace:'depot'});
@@ -23,24 +23,24 @@ export function initialEmploymentOffers(characterId:string):EmploymentOffers{
 /** Only approved compatible tuples are admitted. Site/available equipment and
  * any real represented shift must be provided by an authoritative caller.
  * No fake shift deadline or implied stock subsystem is generated here. */
-export function coalGenerationContext(circumstances:readonly ReferenceCircumstance[],progression:GenerationProgression,availableSites:readonly EmployerSite[]):GenerationContext<CandidateInput>{
+export function coalGenerationContext(circumstances:readonly ReferenceCircumstance[],progression:GenerationProgression,availableSites:readonly EmployerSite[],proceduralEquipment?:true):ReferenceGenerationContext{
  if(circumstances.some(c=>c.family!=='coal-unloading'))throw Error('employment_family_gated');
- return {candidates:enumerateReferenceCandidates(circumstances),progression,availableSites:availableSites.filter(s=>s.employer===COAL_SITE.employer&&s.workplace===COAL_SITE.workplace)};
+ return {candidates:enumerateReferenceCandidates(circumstances),progression,proceduralEquipment,availableSites:availableSites.filter(s=>s.employer===COAL_SITE.employer&&s.workplace===COAL_SITE.workplace)};
 }
-function coalOnly(context:GenerationContext<CandidateInput>){
+function coalOnly(context:ReferenceGenerationContext){
  if(context.candidates.some(c=>c.family!=='coal-unloading'||c.terms.family!=='coal-unloading'))throw Error('employment_family_gated');
 }
 function at(location:EmploymentLocation,id:string){
  if(location.travelling||location.id!==id)throw Error('employment_wrong_location');
 }
-export function issueCoalBoard(state:EmploymentOffers,location:EmploymentLocation,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
+export function issueCoalBoard(state:EmploymentOffers,location:EmploymentLocation,context:ReferenceGenerationContext,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
  coalOnly(context);at(location,'job-board');
- const board=generateBoard(state.board,context,draw,referenceOfferIssuer(state.board.characterId,allocate));
+ const board=generateBoard(state.board,context,draw,referenceOfferIssuer(state.board.characterId,allocate,context.proceduralEquipment?draw:undefined));
  return board===state.board?state:Object.freeze({...state,board});
 }
-export function issueCoalDirect(state:EmploymentOffers,location:EmploymentLocation,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
+export function issueCoalDirect(state:EmploymentOffers,location:EmploymentLocation,context:ReferenceGenerationContext,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
  coalOnly(context);at(location,COAL_SITE.workplace);
- const direct=generateDirectOffer(state.board.characterId,COAL_SITE,state.direct,context,draw,referenceOfferIssuer(state.board.characterId,allocate));
+ const direct=generateDirectOffer(state.board.characterId,COAL_SITE,state.direct,context,draw,referenceOfferIssuer(state.board.characterId,allocate,context.proceduralEquipment?draw:undefined));
  return direct===state.direct?state:Object.freeze({...state,direct});
 }
 export function acceptCoalOffer(state:EmploymentOffers,location:EmploymentLocation,contractId:string):EmploymentOffers{
@@ -90,10 +90,10 @@ export function cancelCoalOffer(state:EmploymentOffers,id:string):EmploymentOffe
 }
 /** Call exactly once in the transaction that verifies terminal engine state
  * and pays wages/XP. Replacement only targets the consumed source. */
-export function replaceSettledCoalOffer(state:EmploymentOffers,id:string,runId:string,context:GenerationContext<CandidateInput>,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
+export function replaceSettledCoalOffer(state:EmploymentOffers,id:string,runId:string,context:ReferenceGenerationContext,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
  coalOnly(context);const accepted=requireAccepted(state,id,'started');
  if(accepted.runId!==runId)throw Error('employment_stale_run');
- const source=accepted.contract.identity.source,issue=referenceOfferIssuer(state.board.characterId,allocate);
+ const source=accepted.contract.identity.source,issue=referenceOfferIssuer(state.board.characterId,allocate,context.proceduralEquipment?draw:undefined);
  if(source.channel==='board'){
   const slot=state.board.slots[source.slot-1];
   if(!slot||slot.status!=='reserved'||!('offer' in slot)||slot.offer.identity.contractId!==id)throw Error('employment_reservation_missing');

@@ -20,13 +20,14 @@ export function contractFacts(offer:Offer,accepted=false):ActivityFact[]{
  return [
   {label:'Difficulty',value:[offer.difficulty,offer.workload,offer.demand].filter(Boolean).map(titleCase).join(' · ')},
   ...(!accepted?[{label:'Requirements',value:r.minimumMajor===0&&r.minimumRank===0?'No prior experience':[r.minimumMajor?offer.major+' '+r.minimumMajor:'',r.minimumRank?offer.specialization+' rank '+r.minimumRank:''].filter(Boolean).join(' · ')},...(offer.incidentRules?.possible?[{label:'Risk',value:'Incidents possible'}]:[])]:[]),
+  ...(offer.equipmentOptions.length?[{label:'Equipment',value:offer.equipmentOptions.map(e=>e.label).join(', ')}]:[]),
   {label:'Primary objective',value:objectiveText(o.primary)+(o.deadlineSeconds!==null?' within '+formatDuration(o.deadlineSeconds):''),emphasis:true},
   ...(o.bonusWithinSeconds!==null?[{label:'Bonus objective',value:'Finish within '+formatDuration(o.bonusWithinSeconds),emphasis:true}]:o.qualityBonus?[{label:'Bonus objective',value:objectiveText(o.qualityBonus),emphasis:true}]:[])
  ];
 }
 export function preparationFields(offer:Offer,equipment:string,approach:string):PreparationField[]{
  return [
-  ...(offer.equipmentOptions.length?[{id:'equipment',label:'Equipment',value:equipment,options:offer.equipmentOptions.map(item=>({value:item.id,label:item.label}))}]:[]),
+  ...(offer.equipmentOptions.length>1?[{id:'equipment',label:'Equipment',value:equipment,options:offer.equipmentOptions.map(item=>({value:item.id,label:item.label}))}]:[]),
   ...(Object.keys(offer.approaches).length?[{id:'approach',label:'Approach',value:approach,options:Object.keys(offer.approaches).map(id=>({value:id,label:titleCase(id)}))}]:[])
  ];
 }

@@ -495,3 +495,8 @@ The Start Work control itself confirms the reviewed estimate. Submit existing co
 ### Final owner acceptance amendment
 
 Supersedes the earlier working-loop instruction: the Coal work-start effect is a one-shot immersive event, triggered only by a genuinely new successful Start Work command, not by scene or activity-state reconstruction. No replay on refresh, navigation, reconnect, receipt retry or productive resume. Current Scene resolves authoritative travel/location through implemented Home, Job Board and workplace routes; unknown/unavailable destinations or travel use City Map. Completed-introduction Character is a neutral management sheet, preserving identity, portrait, attributes, condition and progression; introductory notices/work orders and Personal notices remain onboarding-only. Journal remains independent.
+
+
+### Contract equipment and incident presentation — owner-approved 2026-12-15
+
+Draw authored weighted equipment configurations independently at genuine issuance. Choose compatible advertisements; retain existing immutable contracts. No employer inventory, reservation or durability subsystem. See Coal reference for its provisional 25/35/40 distribution. Before decisions display duration, cost, success probability and potential consequences. After decisions display contextual second-person narration, not accounting totals, loss percentages or bookkeeping. Retain all underlying receipts and calculations. Settlement displays approved employer dialogue, performance, wages, XP and qualification, without duplicate incident reports.

@@ -4,13 +4,40 @@
  * shift, tool, fault or employer availability. Not a player-facing route.
  */
 import type {ProfessionIdentity} from '../character/progression-identities.js';
-import {type CandidateInput, type ImmutableContract} from './definitions.js';
+import {type CandidateInput, type ImmutableContract, type Definition} from './definitions.js';
 import {compatibleNotices, validateCandidate, snapshotContract} from './contract-validation.js';
 import {REFERENCE_JOBS} from './reference-catalogue.js';
-import type {SelectionCandidate} from './generator-selection.js';
+import type {SelectionCandidate, DrawIndex, GenerationContext} from './generator-selection.js';
 import type {IssueOffer, GenerationSource} from './generator.js';
 
 export type ReferenceCircumstance = Omit<CandidateInput, 'notice'>;
+/** Explicit contexts retain authored terms; procedural contexts draw at issuance. */
+export type ReferenceGenerationContext=GenerationContext<CandidateInput>&Readonly<{proceduralEquipment?:true}>;
+function drawTerms(terms:CandidateInput,definition:Definition,draw:DrawIndex):CandidateInput{
+ const configurations=definition.equipmentConfigurations;
+ if(!configurations)return terms;
+ const {notice,...circumstances}=terms;
+ // Fail closed, never renormalize weights due to incompatible advertisements.
+ const options=configurations.map(({equipment,weight})=>{
+  if(!Number.isSafeInteger(weight)||weight<=0)throw Error('invalid_equipment_weight');
+  const c={...circumstances,availableEquipment:equipment};
+  const notices=compatibleNotices(c);
+  if(!notices.length)throw Error('equipment_configuration_without_notice');
+  return {c,notices,weight};
+ });
+ const total=options.reduce((sum,o)=>sum+o.weight,0);
+ if(!Number.isSafeInteger(total)||total<=0)throw Error('invalid_equipment_weight');
+ let index=draw(total);
+ if(!Number.isSafeInteger(index)||index<0||index>=total)throw Error('invalid_equipment_draw');
+ for(const option of options){
+  if(index>=option.weight){index-=option.weight;continue;}
+  const compatible=option.notices.find(n=>n.id===notice);
+  const selected=compatible??option.notices[option.notices.length===1?0:draw(option.notices.length)];
+  if(!selected)throw Error('invalid_notice_draw');
+  return validateCandidate({...option.c,notice:selected.id});
+ }
+ throw Error('invalid_equipment_draw');
+}
 
 /** Identity contains all normalized authored terms, not a seed or a guess
  * about the selected incident. Equivalent property/equipment orders dedupe.
@@ -60,7 +87,7 @@ export function enumerateReferenceCandidates(
  * injected; the future owner-locked service commits the result and history.
  */
 export function referenceOfferIssuer(
-  characterId: string, allocateContractId: (source: GenerationSource) => string,
+  characterId: string, allocateContractId: (source: GenerationSource) => string, drawEquipment?:DrawIndex,
 ): IssueOffer<CandidateInput, ImmutableContract> {
   return (candidate, source) => {
     // Re-derive candidate authority from the approved data before snapshotting.
@@ -74,6 +101,6 @@ export function referenceOfferIssuer(
         candidate.minimumRank !== definition.requirements.minimumRank ||
         candidate.minimumGapException !== undefined || candidate.otherRequirementsMet !== true)
       throw Error('invalid_reference_generation_candidate');
-    return snapshotContract({contractId: allocateContractId(source), characterId, source}, terms);
+    return snapshotContract({contractId: allocateContractId(source), characterId, source}, drawEquipment?drawTerms(terms,definition,drawEquipment):terms);
   };
 }
