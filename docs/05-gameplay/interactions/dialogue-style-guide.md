@@ -183,3 +183,6 @@ The **user's rules and restrained-friction calibration above are LOCKED**. **Gut
 **LORE**  
 **PLAYER CHOICE:** “Do the records explain what caused the Plume?”  
 **ERWIN BURO:** “I've heard several explanations. None that I'd care to enter in a proper record without proof. We don't copy rumours here.”
+
+
+**Employment incident feedback (owner-approved 2026-12-15):** Before a decision, show mechanics. After a decision, show consequences in literal second-person narration. Permanent losses and mandatory corrections must be clear; numerical incident expenditure, additional time and internal accounting are not player-facing outcomes. Settlement retains employer dialogue, performance, wages, XP and qualifications.

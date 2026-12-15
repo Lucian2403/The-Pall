@@ -58,3 +58,6 @@ Keep the approved action labels and mechanical outcomes from the catalogue. For 
 ## D. Handoff boundary
 
 Use the approved batch alongside the approved incident metadata, notice strings, lifecycle and all exact balance tables. Remaining technical work is source-level compatibility, migration preflight, precise time/XP accounting and exhaustive test traceability, not additional gameplay calibration. Any unsupported circumstance, objective branch or dialogue assertion must fail content validation or remain unavailable, not silently be invented. No runtime implementation authorized by this content approval.
+
+
+**2026-12-15 owner-approved amendment:** See [Coal Unloading](coal-unloading-v0-1.md#owner-approved-equipment-availability-and-incident-narration-2026-12-15) for the two additional exact notices, the wheelbarrow-only preparation line (“There's a wheelbarrow you can use. Carry it by hand if you'd rather.”) and all 15 ordinary outcome narrations. Existing mechanical failure descriptions remain pre-decision consequence previews, not post-resolution reports.
