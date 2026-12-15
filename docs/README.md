@@ -4,6 +4,8 @@ This directory is the **design source of truth**. Approved decisions are disting
 
 ## Begin here
 
+- [Mandatory UI/UX principles (DRY and KISS)](00-vision/design-pillars.md#mandatory-uiux-principles--dry-and-kiss-owner-approved)
+
 1. [The Pall — approved world introduction](05-gameplay/onboarding/world-introduction.md)
 2. [The Plume and geographical progression](02-world/the-plume-and-regions.md)
 3. [Choose Your Background — approved character-creation copy](05-gameplay/onboarding/background-selection-introduction.md)

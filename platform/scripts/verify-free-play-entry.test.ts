@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {cityWalkingSeconds,startCityJourney,settleCityJourney,type CityCatalogue} from '@the-pall/game-core';
 import {CITY_OVERVIEW} from '../apps/api/src/city-poi-catalogue.ts';
+import {formatDuration} from '../apps/web/src/lib/format-duration.ts';
 
 const root=resolve(import.meta.dirname,'..');
 const source=(path:string)=>readFileSync(resolve(root,path),'utf8');
@@ -82,7 +84,7 @@ test('Completed characters enter a new overview without changing the physical re
  const profile=source('apps/web/src/lib/CharacterHome.svelte');
  assert.ok(overview.includes("fetch(base+'/free-play',{cache:'no-store'})"));
  assert.ok(overview.includes('status=\'locked\''));
- assert.ok(overview.includes("activePage={showJobs?'jobs':'overview'}"));
+ assert.ok(overview.includes("activePage={visibleView==='board'?'jobs':'overview'}"));
  assert.ok(!overview.includes('Your life within the walls'));
  assert.ok(!overview.includes('free-play-entry'));
  assert.ok(overview.includes('access.announcementSeen===true'));
@@ -100,7 +102,7 @@ test('Completed characters enter a new overview without changing the physical re
  assert.ok(shell.includes("'/home'"));
  assert.ok(roster.includes("finished(character)?'/overview':''"));
  assert.ok(roster.includes("finished(character)?'Enter Free Play':'Select character'"));
- assert.ok(profile.includes("href:base+'/overview'"));
+ assert.ok(profile.includes('if(freePlay)return null;')&&sheet.includes("cityMap={character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'")&&shell.includes("href={detail+'/overview'}"),'Free Play uses shared map navigation, not a tutorial work order');
  assert.ok(profile.includes("href:base+'/home'"));
  assert.ok(sheet.includes('<CharacterHome {character} {activityStatus}/>'));
 });
@@ -267,7 +269,7 @@ test('Job Board is one read-only Free Play preview at an enabled travel destinat
  const shell=source('apps/web/src/lib/TutorialShell.svelte');
  const city=source('apps/web/src/lib/CityOverview.svelte');
  const data=source('apps/web/src/lib/job-board-preview.ts');
- assert.ok(shell.includes('href={jobsHref}')&&city.includes('return jobBoardHref(characterId)')&&city.includes('city?.currentLocationId==="job-board"&&!city.journey'));
+ assert.ok(shell.includes('href={jobsHref}')&&city.includes('return cityLocationHref(characterId,p)')&&city.includes('city?.currentLocationId==="job-board"&&!city.journey'));
  assert.ok(data.includes("'/overview?view=jobs'"));
  assert.ok(board.includes('visiblePreviewJobs(filters)')&&board.includes('onAccept={()=>acceptPreview(job)}'));
  const card=source('apps/web/src/lib/JobNoticeCard.svelte');
@@ -286,3 +288,78 @@ test('Debug time preference is local-development only and defaults to real time'
  assert.equal(instantTimedActions('pall_timed_actions=off',{NODE_ENV:'development',API_HOST:'0.0.0.0'}),false);
  assert.equal(instantTimedActions('pall_timed_actions=on',{NODE_ENV:'development'}),false);
 });
+
+test('Player-facing durations are human readable without changing underlying time',()=>{
+ assert.equal(formatDuration(0),'0 sec');
+ assert.equal(formatDuration(7),'7 sec');
+ assert.equal(formatDuration(60),'1 min');
+ assert.equal(formatDuration(132),'2 min 12 sec');
+ assert.equal(formatDuration(240),'4 min');
+ assert.equal(formatDuration(450),'7 min 30 sec');
+ assert.equal(formatDuration(132.125),'2 min 12.125 sec');
+});
+
+ test('Activity presentation supports actual physical, mental and combined cost shapes',async()=>{
+ const {workPreview,employmentWarnings,contractFacts,preparationFields}=await import('../apps/web/src/lib/employment-presentation.ts');
+ const {displayNumber,displayChance}=await import('../apps/web/src/lib/activity-presentation.ts');
+ const {CONDITION_UNITS_PER_POINT:U}=await import('@the-pall/game-core');
+ const mentalPlan={durationMs:132125,context:'mental' as const,costs:{stamina:0,composure:7*U},checkpointMs:null};
+ const mental=workPreview(mentalPlan,employmentWarnings(mentalPlan,{possible:false,avoidable:false},75));
+ assert.deepEqual(mental.metrics,[{label:'Work time',value:'2 min 13 sec',emphasis:true,icon:'time'},{label:'Composure cost',value:'7 points',emphasis:true}]);
+ assert.deepEqual(mental.warnings,['Low Composure can cause Stress.']);
+ assert.equal(workPreview(mentalPlan).warnings,undefined);
+ assert.deepEqual(workPreview(mentalPlan,['Consult the reference ledger.']).warnings,['Consult the reference ledger.']);
+ assert.ok(employmentWarnings(mentalPlan,{possible:true,avoidable:true},75).some(w=>w.includes('reduces avoidable risk')));
+ assert.ok(!employmentWarnings(mentalPlan,{possible:true,avoidable:false},75).some(w=>w.includes('avoidable risk')));
+ const mixed=workPreview({durationMs:240000,context:'combined',costs:{stamina:2*U,composure:3*U},checkpointMs:null});
+ assert.deepEqual(mixed.metrics.map(m=>m.label),['Work time','Stamina cost','Composure cost']);
+ assert.deepEqual(mixed.metrics.map(m=>m.icon),['time','stamina',undefined]);
+ assert.equal(displayNumber(7.00001),'7');assert.equal(displayChance(99.99),'<100%');
+ const offer={difficulty:'novice',workload:'small',demand:'careful',major:'Mechanics',specialization:'Pressure Systems',requirements:{minimumMajor:0,minimumRank:0,recommendedMajor:5},objectives:{primary:'restore-without-additional-damage',qualityBonus:'resolve-all-existing-defects',deadlineSeconds:null,bonusWithinSeconds:null,poorOverrunThroughSeconds:null},equipmentOptions:[],approaches:{},incidentRules:{possible:false,avoidable:false}} as unknown as Parameters<typeof contractFacts>[0];
+ assert.equal(contractFacts(offer,true).find(f=>f.label==='Primary objective')?.value,'Restore without additional damage');
+ assert.deepEqual(preparationFields(offer,'',''),[]);
+ assert.ok(!contractFacts(offer).some(f=>f.label==='Risk'));
+ assert.ok(contractFacts({...offer,incidentRules:{possible:true,avoidable:false}}).some(f=>f.label==='Risk'));
+ assert.equal(contractFacts(offer,true).find(f=>f.label==='Primary objective')?.emphasis,true);
+ });
+
+ test('Supplied shared UI art retains its original WebP bytes and transparency',async()=>{
+ const {uiAssets}=await import('../apps/web/src/lib/ui-assets.ts');
+ const expected:Record<string,string>={
+  "/ui-kit/buttons/accept-frame-light.webp": "941a61ad52e6bb5aaeeaae77b033b083b768a7e6",
+  "/ui-kit/buttons/accept-frame-dark.webp": "8a9b1b32ed772c6be7a2cd7ccb2244eecfd7c53d",
+  "/ui-kit/icons/location-pin.webp": "5c1c3f398cd3fcf2317a13b3b9185fa7026ed8da",
+  "/ui-kit/icons/pay-pouch.webp": "4d10517ada3f9141ec2a11e3057966fee2b3e0f7",
+  "/ui-kit/icons/stamina-cost.webp": "10f04ae30407f888d252b64e66b4550a5d1c0c68",
+  "/ui-kit/icons/work-time.webp": "256d6ea88c46a220a8f019678185b54784c9b3ce",
+  "/ui-kit/icons/work-hammer.webp": "255980308bd39a7267a85663b33b1d34fed373ad",
+  "/ui-kit/icons/pay-coins.webp": "25437a57011365af1ce2a6439049e71002ca728d",
+  "/ui-kit/icons/walking-distance.webp": "7141e4c345922897da6df794ed1b23dff2458f6c"
+};
+ const paths=[...Object.values(uiAssets.icons).map(icon=>icon.src),...Object.values(uiAssets.frames)];
+ assert.deepEqual([...paths].sort(),Object.keys(expected).sort());
+ for(const path of paths){
+  const bytes=readFileSync(resolve(root,'apps/web/static'+path));
+  assert.equal(bytes.toString('ascii',0,4),'RIFF');
+  assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  assert.equal(bytes.toString('ascii',12,16),'VP8X');
+  assert.ok(bytes[20]&0x10,'Alpha channel: '+path);
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),expected[path],path);
+ }
+ });
+
+ test('Current scene resolves only implemented physical routes and respects travel',async()=>{
+ const {currentSceneHref,cityLocationHref,cityLocationLabel}=await import('../apps/web/src/lib/city-scene.ts');
+ const root='/characters/qa';
+ const points=CITY_OVERVIEW.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p);
+ const state={...CITY_OVERVIEW,pointsOfInterest:points,currentLocationId:points[0].id,revision:0,journey:null,serverNow:new Date(0).toISOString(),arrived:false};
+ assert.equal(currentSceneHref('qa',state),root+'/home');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'job-board'}),root+'/overview?view=jobs');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'depot'}),root+'/overview?view=depot');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'clinic'}),root+'/overview');
+ assert.equal(cityLocationHref('qa',{...points[0],availability:'available',destination:'nonexistent'}),null);
+ const travelling={...state,journey:{originId:state.currentLocationId,destinationId:'depot',startedAt:state.serverNow,arrivesAt:new Date(1000).toISOString()}};
+ assert.equal(currentSceneHref('qa',travelling),root+'/overview');
+ assert.equal(cityLocationLabel(travelling),'Travelling to Depot');
+ assert.equal(cityLocationLabel({...state,currentLocationId:'depot'}),'Depot');
+ });

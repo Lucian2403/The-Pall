@@ -17,6 +17,9 @@ import {createHash} from 'node:crypto';
 import {developerToolsEnabled,instantTimedActions} from './developer-timing.js';
 import {activityStatus,readNotifications} from './notification-store.js';
 import {executeWorkCommand,quoteWorkFixtures,type WorkCommand} from './productive-work-accounting.js';
+import {employmentReady,dismissEmploymentInteraction,reconcileEmploymentArrival} from './employment-store.js';
+import {progressionActive} from './character-progression-store.js';
+import {employmentSnapshot,parseEmploymentCommand,type EmploymentCommand} from './employment-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -42,7 +45,9 @@ const schemaMissing=(error:unknown)=>['42P01','42703'].includes(
  (error as {code?:string})?.code??'');
 
 export function registerFreePlayRoutes(app:FastifyInstance,options:{
- pool?:pg.Pool;resolveSession?:Resolver;cityCatalogue?:CityCatalogue
+ pool?:pg.Pool;resolveSession?:Resolver;cityCatalogue?:CityCatalogue;
+ /** In-process isolated test dependencies; production registration supplies none. */
+ testClock?:()=>Date;testEmploymentEntropy?:(upper:bigint)=>bigint
 }={}){
  const pool=getGameplayPool(app,options.pool);
  const resolveSession=options.resolveSession??(async (headers:IncomingHttpHeaders)=>
@@ -101,14 +106,22 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(found.rows[0].free_play_intro_seen_at===null){
     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'free_play_announcement_required'});
    }
-   const activity=await settleActivity(db,req.params.id);
+   const activity=await settleActivity(db,req.params.id,options.testClock?.());
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
-   const snapshot=await citySnapshot(db,req.params.id,options.cityCatalogue??CITY_OVERVIEW,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
+   const employmentEnabled=await employmentReady(db)&&await progressionActive(db)&&await runtimeConditionActive(db,req.params.id);
+   const catalogue=options.cityCatalogue??CITY_OVERVIEW;
+   const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p)}:catalogue;
+   const snapshot=await citySnapshot(db,req.params.id,liveCatalogue,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
+   if(employmentEnabled){
+    const location={id:snapshot.currentLocationId,travelling:Boolean(snapshot.journey)};
+    if(command)await dismissEmploymentInteraction(db,req.params.id,location);
+    await reconcileEmploymentArrival(db,req.params.id,location);
+   }
    const status=await activityStatus(db,req.params.id,activity);
    await db.query('COMMIT');open=false;
-   return {...snapshot,...status};
+   return {...snapshot,...status,...(employmentEnabled?{employmentEnabled:true}:{})};
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* Preserve original */}}
    if(error instanceof CityTravelConflict)return reply.code(409).send({error:error.message});
@@ -117,6 +130,37 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    throw error;
   }finally{db.release();}
  }});
+ }
+ // One authenticated, character-scoped employment boundary, using the same
+ // owner lock, condition runtime and clock as other Free Play routes.
+ for(const method of ['GET','POST'] as const){
+  app.route<{Params:{id:string}}>({method,url:base+'/employment',handler:async(req,reply)=>{
+   reply.header('Cache-Control','no-store');
+   const owner=await identity(req.headers);
+   if(!owner)return reply.code(401).send({error:'unauthorized'});
+   if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+   let command:EmploymentCommand|undefined;
+   if(method==='POST'){
+    if(req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))return reply.code(403).send({error:'invalid_origin'});
+    if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))return reply.code(415).send({error:'json_required'});
+    try{command=parseEmploymentCommand(req.body);}catch{return reply.code(400).send({error:'invalid_employment_command'});}
+   }
+   const db=await pool.connect();let open=false;
+   try{
+    await db.query('BEGIN');open=true;
+    const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
+    if(!found.rowCount)return reply.code(404).send({error:'not_found'});
+    if(!unlocked(found.rows[0])||found.rows[0].free_play_intro_seen_at===null)return reply.code(409).send({error:'free_play_not_unlocked'});
+    const result=await employmentSnapshot(db,req.params.id,command,options.testClock?.(),options.testEmploymentEntropy);
+    await db.query('COMMIT');open=false;return result;
+   }catch(error){
+    const message=(error as Error).message;
+    if(schemaMissing(error)||message==='employment_schema_missing'||message==='progression_not_activated'||message==='condition_runtime_not_activated'||message==='work_persistence_schema_missing'||message==='work_accounting_schema_missing')
+     return reply.code(503).send({error:'employment_schema_missing'});
+    if(/^(employment_|stale_work_|invalid_work_transition|activity_in_progress|work_confirmation_required|idempotency_key_reuse)/.test(message))return reply.code(409).send({error:message});
+    throw error;
+   }finally{try{if(open)await db.query('ROLLBACK');}finally{db.release();}}
+  }});
  }
  // Read-only screens use this status endpoint when they do not already own a Home/city snapshot.
  // Marking notifications read changes only inbox metadata, never gameplay.
@@ -139,7 +183,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
    // Mark existing notifications first, so an activity finishing in this transaction remains unread.
    if(method==='POST')await readNotifications(db,req.params.id);
-   const result=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id));
+   const result=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id,options.testClock?.()));
    await db.query('COMMIT');open=false;
    return result;
   }catch(error){
@@ -151,7 +195,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
   }
  }});
  }
- // Local QA only. Fixed resource targets, owner lock and existing durable receipts.
+ // Local QA only. Validated resource targets, owner lock and existing durable receipts.
  if(developerToolsEnabled())app.post<{Params:{id:string}}>('/api/characters/:id/dev/condition',async(req,reply)=>{
    reply.header('Cache-Control','no-store');
    if(!developerToolsEnabled())return reply.code(404).send({error:'not_found'});
@@ -163,12 +207,15 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))
      return reply.code(415).send({error:'json_required'});
    const body=req.body as Record<string,unknown>|null;
-   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='action,requestId'||
+   if(!body||typeof body!=='object'||Array.isArray(body)||
      typeof body.requestId!=='string'||!UUID.test(body.requestId)||
-     !['stamina','composure','health','restore_health'].includes(String(body.action))||typeof body.action!=='string')
+     typeof body.action!=='string'||!['stamina','composure','health','restore_health','set_coins'].includes(body.action))
      return reply.code(400).send({error:'invalid_body'});
-   const action=body.action,requestId=body.requestId,id=req.params.id;
-   const hash=createHash('sha256').update(JSON.stringify({kind:'debug_condition',action,requestId})).digest('hex');
+   const action=body.action,requestId=body.requestId,id=req.params.id,coins=body.coins;
+   if(Object.keys(body).sort().join(',')!==(action==='set_coins'?'action,coins,requestId':'action,requestId')||
+     (action==='set_coins'&&(typeof coins!=='number'||!Number.isSafeInteger(coins)||coins<0||coins>1_000_000_000)))
+     return reply.code(400).send({error:'invalid_body'});
+   const hash=createHash('sha256').update(JSON.stringify({kind:'debug_condition',action,requestId,...(action==='set_coins'?{coins}:{})})).digest('hex');
    const db=await pool.connect();let open=false;
    try{
      await db.query('BEGIN');open=true;
@@ -185,11 +232,15 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
      else if(action==='health'){
        // Nonlethal; do not apply combat damage or alter clinic records.
        await db.query('UPDATE player_characters SET current_health=LEAST(current_health,GREATEST(1,FLOOR(max_health/2.0)::integer)) WHERE id=$1',[id]);
-     }else{
+     }else if(action==='restore_health'){
        await db.query('UPDATE player_characters SET current_health=max_health WHERE id=$1',[id]);
      }
      await runtime.flush();
-     const result={ok:true,action};
+     // Reconcile any due settlement first, then set the real wallet under the
+     // same character lock. Never modify wages, inventory or settlement records.
+     const savedCoins=action==='set_coins'?Number((await db.query<{coins:string}>(
+       'UPDATE player_characters SET coins=$2 WHERE id=$1 RETURNING coins',[id,coins])).rows[0].coins):null;
+     const result={ok:true,action,...(savedCoins===null?{}:{coins:savedCoins})};
      await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
        [id,requestId,hash,JSON.stringify(result)]);
      await db.query('COMMIT');open=false;

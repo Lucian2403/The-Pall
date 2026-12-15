@@ -103,7 +103,8 @@ for(const scene of [opening,work,missing,depot,home]){
   assert.ok(!scene.includes('claimSmithingWorkshopAmbience'),
     'Independent scene owners can leak ambience into other backgrounds');
 }
-assert.ok(characterPage.includes("smithingBackdrop={character.origin==='Millhand'}") &&
+assert.ok(characterPage.includes("smithingBackdrop={!freePlay&&character.origin==='Millhand'}")&&
+  characterPage.includes('compactBanner={freePlay}') &&
   openingPage.includes("smithingBackdrop={character.origin==='Millhand'}") &&
   workPage.includes('smithingBackdrop={true}') &&
   missingPage.includes('smithingBackdrop={true}') &&

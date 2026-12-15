@@ -114,6 +114,7 @@
     "verify:stage-seven": "node --import tsx --test scripts/verify-stage-seven.test.ts",
     "verify:stage-eight": "node --import tsx --test scripts/verify-stage-eight.test.ts",
     "verify:stitcher-ward-items": "node --import tsx --test scripts/verify-stitcher-ward-items.test.ts",
+    "employment:migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/employment-migrate.ts",
     "progression:migrate": "npm run build:packages && node --env-file=.env --import tsx scripts/progression-migrate.ts"
   }
 }

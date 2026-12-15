@@ -1,0 +1,32 @@
+<script lang="ts">
+ import type {ActivityFact} from './activity-presentation';
+ import UiAssetIcon from './UiAssetIcon.svelte';
+ let {items,layout='terms'}:{items:readonly ActivityFact[];layout?:'terms'|'metrics'}=$props();
+</script>
+{#if items.length}
+ <dl class="activity-facts" class:metrics={layout==='metrics'}>
+  {#each items as item (item.label)}
+   <div class="activity-fact" class:emphasized={item.emphasis} class:icon-row={Boolean(item.icon)}>
+    <dt>{item.label}</dt>
+    <dd class:with-icon={Boolean(item.icon)}>{#if item.icon}<UiAssetIcon name={item.icon}/>{/if}<span>{item.value}</span></dd>
+   </div>
+  {/each}
+ </dl>
+{/if}
+<style>
+ .activity-facts{margin:0 0 16px;padding:4px 11px;border:1px solid #94704460;border-radius:6px;background:#b58a432b;color:var(--activity-ink,#20140c);font:400 16px/1.42 var(--pall-font-reading,Georgia,serif)}
+ .activity-fact{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;padding:8px 2px;align-items:baseline;border-bottom:1px solid #94704455}
+ .activity-fact:last-child{border-bottom:0}
+ .activity-fact.icon-row{align-items:center}
+ dt{color:var(--activity-label-ink,#49301b);overflow-wrap:anywhere}
+ dd{margin:0;color:var(--activity-ink,#20140c);min-width:0;overflow-wrap:anywhere}
+ dd.with-icon{display:flex;align-items:center;gap:6px;--ui-icon-size:28px}
+ dd.with-icon>span{min-width:0;overflow-wrap:anywhere}
+ .emphasized dd{font-size:18px;font-weight:700;line-height:1.25}
+ .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px;padding:10px 12px;margin-bottom:10px}
+ .metrics .activity-fact{display:flex;flex-direction:column;gap:3px;align-items:start;border:0;padding:3px 4px}
+ .metrics dt{font-size:14px}
+ .metrics dd{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
+ .metrics .emphasized dd{font-size:clamp(19px,4.4cqw,25px)}
+ @container activity-panel (max-width:340px){.activity-fact{grid-template-columns:1fr;gap:2px;padding:6px 0}}
+</style>

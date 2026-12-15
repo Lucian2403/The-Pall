@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type {ProgressionView} from '@the-pall/game-core';
+  import {activityRunning,type ProgressionView} from '@the-pall/game-core';
   import {onMount} from 'svelte';
   import CharacterAvatar from '$lib/CharacterAvatar.svelte';
   import {originVisual} from '$lib/origin-visuals';
@@ -24,7 +24,8 @@
   };
   type WorkAction={title:string;description:string;label:string;href:string};
   let {character,activityStatus}:{character:SavedCharacter;activityStatus?:TimedActivityStatus|null}=$props();
-  const projected=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED'?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock,activityStatus?.activity):undefined);
+  const freePlay=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED');
+  const projected=$derived(freePlay?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock,activityStatus?.activity):undefined);
 
   const base=$derived('/characters/'+encodeURIComponent(character.id));
   const newArrival=$derived(character.tutorial.stage===1&&character.tutorial.status==='NOT_STARTED');
@@ -84,13 +85,7 @@
       label:'Continue clinic visit',
       href:clinicHref(character.id,character.origin)
     };
-    if(isFinaleOrigin(character.origin)&&character.tutorial.stage===8&&
-       character.tutorial.status==='COMPLETED')return {
-      title:'City overview',
-      description:'Open the city overview to find available destinations.',
-      label:'Enter Free Play',
-      href:base+'/overview'
-    };
+    if(freePlay)return null;
     if(isFinaleOrigin(character.origin)&&character.tutorial.stage===8) return {
       title:'Return Home',
       description:'Your examination is complete. Return to the shared rented room to read the rent notice.',
@@ -166,14 +161,21 @@
     {id:'stage',label:'Onboarding',value:character.tutorial.stage+' / 8',known:true}
   ]);
 
-  const resources=$derived(projected?[
+  const resources=$derived((projected?[
     tutorialResources[0],
     {id:'stamina',label:'Stamina',value:formatted(conditionMeasurement(projected,'stamina')),known:true,provisional:false},
     {id:'composure',label:'Composure',value:formatted(conditionMeasurement(projected,'composure')),known:true,provisional:false},
     {id:'fatigue',label:'Fatigue',value:formatted(conditionMeasurement(projected,'fatigue')),known:true,provisional:false},
     {id:'stress',label:'Stress',value:formatted(conditionMeasurement(projected,'stress')),known:true,provisional:false},
     ...tutorialResources.slice(3)
-  ]:tutorialResources);
+  ]:freePlay?[
+    tutorialResources[0],
+    {id:'stamina',label:'Stamina',value:formatted(character.stamina),known:isMeasured(character.stamina),provisional:false},
+    {id:'composure',label:'Composure',value:'—',known:false,provisional:false},
+    {id:'fatigue',label:'Fatigue',value:formatted(character.fatigue),known:isMeasured(character.fatigue),provisional:false},
+    {id:'stress',label:'Stress',value:'—',known:false,provisional:false},
+    tutorialResources[4]
+  ]:tutorialResources).filter(resource=>!freePlay||!['stage','focus'].includes(resource.id)));
 
   // Approved, short versions of docs/01-player/character-system.md.
   const attributes=[
@@ -185,18 +187,19 @@
 </script>
 
 <div class="arrival-home">
-  <section class="character-arrival" aria-label="Your character"
-    style={'background-image:linear-gradient(270deg,#120e0bdd 0%,#120e0b77 28%,transparent 55%),linear-gradient(90deg,#17130feb 0%,#17130fba 42%,#17130f45 80%),linear-gradient(0deg,#17130fcc,transparent 65%),url("'+artwork.src+'")'}>
+  <section class="character-arrival" class:management={freePlay} aria-label="Your character"
+    style={freePlay?undefined:'background-image:linear-gradient(270deg,#120e0bdd 0%,#120e0b77 28%,transparent 55%),linear-gradient(90deg,#17130feb 0%,#17130fba 42%,#17130f45 80%),linear-gradient(0deg,#17130fcc,transparent 65%),url("'+artwork.src+'")'}>
     <div class="arrival-layout">
       <div class="arrival-heading">
-        <h1>{newArrival?'Another day within the walls.':'Your life within the walls.'}</h1>
-        <p class="arrival-subtitle">{artwork.name} · Introduction, Stage {character.tutorial.stage} of 8</p>
+        <h1>{freePlay?'Character Sheet':newArrival?'Another day within the walls.':'Your life within the walls.'}</h1>
+        {#if !freePlay}<p class="arrival-subtitle">{artwork.name} · Introduction, Stage {character.tutorial.stage} of 8</p>{/if}
         <div class="identity-row">
           <div class="hero-portrait"><CharacterAvatar name={character.name} avatarId={character.avatarId??null}/></div>
           <div class="identity-copy">
             <h2>{character.name}</h2>
             <p>{character.sex} · {character.origin}</p>
-            <p>{character.startingLocation}</p>
+            {#if !freePlay}<p>{character.startingLocation}</p>{/if}
+            {#if freePlay&&activityStatus?.employmentTask&&!activityRunning(activityStatus.activity)}<p>Accepted contract: {activityStatus.employmentTask.title}</p>{/if}
           </div>
         </div>
         <ul class="resource-grid" aria-label="Character condition and progression">
@@ -216,7 +219,7 @@
         </ul>
       </div>
 
-      <aside class="personal-notices" aria-label="Personal notices">
+      {#if !freePlay}<aside class="personal-notices" aria-label="Personal notices">
         <h2>Personal notices</h2>
         {#if newArrival}
           {#if showArrival}
@@ -248,11 +251,11 @@
         {:else}
           <p>No new personal notices. Your saved chapter work is available below.</p>
         {/if}
-      </aside>
+      </aside>{/if}
     </div>
   </section>
 
-  {#if !newArrival}
+  {#if !freePlay}{#if !newArrival}
     <section class="work-notice" aria-label="Your current work">
       <h2>Current work</h2>
       {#if work}
@@ -263,7 +266,7 @@
         <strong>Your saved introduction is at Stage {character.tutorial.stage} of 8. No further action is available from this page at present.</strong>
       {/if}
     </section>
-  {/if}
+  {/if}{/if}
 
   <section class="character-record" aria-labelledby="character-record-title">
     <div class="record-intro">
@@ -316,6 +319,10 @@
     grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);
     gap:clamp(20px,2vw,33px);align-items:start;
   }
+  .character-arrival.management{min-height:0;background:#201c18;box-shadow:none}
+  .management .arrival-layout{grid-template-columns:minmax(0,1fr)}
+  .management .arrival-heading{padding-top:0;text-shadow:none}
+  .management .identity-row{margin-top:18px}
   .arrival-heading{min-width:0;padding:14px 0 0;text-shadow:0 2px 7px #000b}
   .arrival-heading h1{
     margin:0 0 9px;font:600 clamp(29px,3.2vw,43px)/1.12 var(--pall-font-reading,Georgia,serif);

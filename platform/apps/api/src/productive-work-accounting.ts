@@ -73,6 +73,8 @@ export async function executeWorkCommand(db:pg.PoolClient,id:string,account:stri
   if(replay)return replay; // never reconcile, advance or reapply a historical response
   const now=testNow??await serverTime(db);
   const runtime=await ConditionActivityRuntime.open(db,id,now,true);
+  if(runtime.persistedProductiveWork?.employment&&runtime.currentProductiveState?.phase!=='completed'&&runtime.currentProductiveState?.phase!=='abandoned')throw Error('employment_run_not_fixture');
+  if(command.kind!=='start'&&runtime.persistedProductiveWork?.employment)throw Error('employment_run_not_fixture');
   let outcome:WorkOutcome;
   if(command.kind==='start'){
     // Do not start over an active journey. Do not settle or change the travel
@@ -95,6 +97,7 @@ export async function executeWorkCommand(db:pg.PoolClient,id:string,account:stri
 export async function reconcileWorkAccounting(db:pg.PoolClient,id:string,account:string,testNow?:Date):Promise<WorkOutcome>{
   await lockOwner(db,id,account);
   const runtime=await ConditionActivityRuntime.open(db,id,testNow??await serverTime(db),true);
+  if(runtime.persistedProductiveWork?.employment)throw Error('employment_run_not_fixture');
   return runtime.flushProductiveWork();
 }
 

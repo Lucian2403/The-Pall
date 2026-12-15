@@ -44,6 +44,58 @@ const councilOfficeAmbienceFile='contracts-scholarship-ambience.mp3';
 const nightAlleyAmbienceFile='night-alley-ambience.mp3';
 const depotAmbienceFile='depot-ambience.mp3';
 const medicalClinicAmbienceFile='medical-clinic-ambience.mp3';
+// Job-specific event cues, separate from scene-driven ambience.
+const workEffects:Readonly<Record<string,{file:string;gain:number;delayMs:number}>>={
+ 'work.coal-unloading':{file:'work/coal-unloading.mp3',gain:.8,delayMs:1500}
+};
+// An event cue is never reconstructed from a scene or activity snapshot.
+let workEffect:{id:string;key:string}|null=null;
+let workTrack:HTMLAudioElement|null=null;
+let workTimer:ReturnType<typeof setTimeout>|null=null;
+let lastWorkCueId:string|null=null;
+function stopWorkEffect(){
+ if(workTimer!==null){clearTimeout(workTimer);workTimer=null;}
+ const track=workTrack;
+ workEffect=null;workTrack=null;
+ track?.pause();
+}
+function canPlayWorkEffect(){
+ return typeof document!=='undefined'&&!document.hidden&&sceneActive&&unlocked&&settings.enabled&&settings.sfxVolume>0;
+}
+function updateWorkEffect(){
+ if(!workEffect)return;
+ if(!canPlayWorkEffect()){stopWorkEffect();return;}
+ if(workTrack)workTrack.volume=clamp(settings.sfxVolume*workEffects[workEffect.key].gain,0,1);
+}
+/** Only a fresh successful Start Work command calls this. Interruption or
+ * silence consumes the cue; no later gesture, snapshot or resume replays it. */
+export function playEmploymentStartCue(run:{id:string;key:string}){
+ const config=workEffects[run.key];
+ if(!config||lastWorkCueId===run.id)return;
+ lastWorkCueId=run.id;
+ stopWorkEffect();
+ if(!canPlayWorkEffect())return;
+ workEffect=run;
+ const track=new Audio(base+config.file);
+ track.loop=false;track.preload='auto';
+ workTrack=track;
+ track.volume=clamp(settings.sfxVolume*config.gain,0,1);
+ track.addEventListener('error',()=>{if(workTrack===track)stopWorkEffect();});
+ track.addEventListener('ended',()=>{if(workTrack===track)stopWorkEffect();});
+ track.load();
+ if(workTrack!==track)return;
+ workTimer=setTimeout(()=>{
+  workTimer=null;
+  if(workTrack!==track||!canPlayWorkEffect()){if(workTrack===track)stopWorkEffect();return;}
+  void track.play().then(()=>{if(workTrack!==track||!canPlayWorkEffect())track.pause();})
+   .catch(()=>{if(workTrack===track)stopWorkEffect();});
+ },config.delayMs);
+}
+/** Server projections can cancel an event cue, never start or resume one. */
+export function syncEmploymentAudio(run:{id:string;key:string;working:boolean}|null){
+ if(workEffect&&(!run?.working||run.id!==workEffect.id||run.key!==workEffect.key))stopWorkEffect();
+}
+
 const FADE_IN=4;
 const FADE_OUT=5;
 const MUSIC_PAUSE_MIN_MS=30_000;
@@ -723,6 +775,7 @@ function unlock(){
   updateAlleyAmbience();
   updateDepotAmbience();
     updateMedicalClinicAmbience();
+  updateWorkEffect();
   publishPlayback();
 }
 export function activatePallAudio(){
@@ -908,6 +961,7 @@ export function setPallAudioSettings(next:Partial<PallAudioSettings>){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 export function setPallAudioScene(active:boolean){
@@ -923,6 +977,7 @@ export function setPallAudioScene(active:boolean){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }else{
+    syncEmploymentAudio(null);
     stopMusic();
     // The incoming stage may render the same painted forge background.
     // Preserve the ambient loop until its new shell can declare the scene.
@@ -932,6 +987,7 @@ export function setPallAudioScene(active:boolean){
     deferDepotDeparture();
     stopSoundEffects();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 // Unlock at the start of a genuine user gesture, including when dragging a
@@ -978,6 +1034,7 @@ function visible(){
     updateDepotAmbience();
     updateMedicalClinicAmbience();
   }
+  updateWorkEffect();
   publishPlayback();
 }
 /** Install once in SvelteKit's root layout; persists across client navigation. */
@@ -1039,6 +1096,7 @@ export function connectPallAudio(){
     alleyAmbienceBlocked=false;
     depotAmbienceBlocked=false;
     clinicAmbienceBlocked=false;
+    syncEmploymentAudio(null);
     stopSoundEffects();
     sfxBuffers.clear();
     sfxLoading.clear();

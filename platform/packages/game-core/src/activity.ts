@@ -63,7 +63,7 @@ export function activityDeadline(run:ActivityRun|null|undefined):string|null{
 function productiveProgress(run:WorkActivityRun,now:number){
   const {plan,state}=run.work;
   if(state.phase!=='working')return state.progressMs;
-  const boundary=nextWorkBoundary(plan,state)!;
+  const boundary=run.work.nextBoundaryAt===null?nextWorkBoundary(plan,state)!:Date.parse(run.work.nextBoundaryAt);
   return Math.min(plan.durationMs,state.progressMs+Math.max(0,Math.floor(Math.min(now,boundary)-state.cursorMs)));
 }
 export function activityRemainingSeconds(run: ActivityRun, now: number): number {
@@ -98,10 +98,11 @@ export function requiresActivityNotification(seconds:number):boolean {
   return seconds > ACTIVITY_NOTIFICATION_SECONDS;
 }
 export type GameNotification = Readonly<{
-  id:string; kind:string; title:string; message:string; createdAt:string; readAt:string|null;
+  id:string; kind:string; title:string; message:string; createdAt:string; readAt:string|null; href?:string; resolvedAt?:string|null;
 }>;
 export type NotificationInbox = Readonly<{items:readonly GameNotification[]; unread:number}>;
 export type ActivityStatusSnapshot = ActivitySnapshot & Readonly<{
   notifications?:NotificationInbox|null;
   stamina?:number;
+  employmentTask?:Readonly<{title:string;entries:readonly string[]}>|null;
 }>;

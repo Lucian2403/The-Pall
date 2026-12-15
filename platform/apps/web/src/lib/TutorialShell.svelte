@@ -20,7 +20,7 @@
   import ShellServiceControl,{type ShellService} from '$lib/ShellServiceControl.svelte';
   import WelcomeToThePall from '$lib/WelcomeToThePall.svelte';
   import PersonalJournal from '$lib/PersonalJournal.svelte';
-  import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx} from '$lib/pall-audio';
+  import {setPallAudioScene,claimSmithingWorkshopAmbience,stopSmithingWorkshopAmbience,claimCouncilOfficeAmbience,stopCouncilOfficeAmbience,claimNightAlleyAmbience,stopNightAlleyAmbience,claimDepotAmbience,stopDepotAmbience,claimMedicalClinicAmbience,stopMedicalClinicAmbience,playCoinTransactionSfx,syncEmploymentAudio} from '$lib/pall-audio';
 
   type SavedCharacter = {
     id: string;
@@ -46,7 +46,7 @@
     industrialCourtyardBackdrop = false,clinicBackdrop = false,
     combatStamina,sceneStage,backToStageFive,backStageBusy = false,backStageError = '',
     cityMap,travelLocked = false,activityStatus,services = {},dock,journalController,journalContent,
-    onStorageClosed,onStorageOpened,onActivityRefresh
+    onStorageClosed,onStorageOpened,onActivityRefresh,employmentContext=null
   }:{
     character:SavedCharacter;
     children:Snippet;
@@ -77,6 +77,8 @@
     /** Home/map supply their existing snapshots; other Free Play pages use one deadline sync. */
     activityStatus?:TimedActivityStatus|null;
     onActivityRefresh?:()=>Promise<boolean>;
+    /** The visible employment scene owns its progress; the HUD owns it elsewhere. */
+    employmentContext?:'board'|'depot'|null;
     /** Live Notifications / Chat services. Omitted ones show an honest unavailable state. */
     services?:{notifications?:ShellService;chat?:ShellService};
     /** Future chat/messages dock. It takes its own grid column and reflows the
@@ -110,7 +112,8 @@
   // server-confirmed introduction is complete, travel is not locked by the
   // current activity, AND a real map route has been supplied.
   const tutorialComplete=$derived(character.tutorial.stage>=8&&character.tutorial.status==='COMPLETED');
-  const freePlayView=$derived(activePage==='overview'||activePage==='jobs');
+  const freePlayCharacter=$derived(tutorialComplete&&activePage==='character');
+  const freePlayView=$derived(activePage==='overview'||activePage==='jobs'||freePlayCharacter);
   let fallbackStatus=$state<TimedActivityStatus|null>(null);
   let fallbackRefresh:(()=>Promise<boolean>)|undefined;
   let stopPending=$state(false),stopMessage=$state('');
@@ -118,6 +121,10 @@
   const managedStatus=$derived(activityStatus!==undefined);
   const currentStatus=$derived(managedStatus?activityStatus??null:fallbackStatus);
   const currentActivity=$derived(currentStatus?.activity??null);
+  $effect(()=>{
+    const run=currentActivity;
+    syncEmploymentAudio(run?.accountingPolicy==='productive_work'?{id:run.id,key:run.key,working:run.work.state.phase==='working'}:null);
+  });
   $effect(()=>{
     const id=rewindCharacterId;
     const completed=tutorialComplete;
@@ -138,7 +145,7 @@
         }else{
           fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
         }
-        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt);
+        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt,snapshot.activity);
         return true;
       }catch{return false;}
     };
@@ -263,15 +270,18 @@
   let canDebugTime=$state(false);
   let debugResourcePending=$state(false);
   let debugResourceMessage=$state('');
-  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health';
+  let debugCoins=$state<number|undefined>(undefined);
+  const validDebugCoins=$derived(typeof debugCoins==='number'&&Number.isSafeInteger(debugCoins)&&debugCoins>=0&&debugCoins<=1_000_000_000);
+  $effect(()=>{const id=character.id;untrack(()=>{debugCoins=undefined;});});
+  type DebugResourceAction='stamina'|'composure'|'health'|'restore_health'|'set_coins';
   async function changeDebugResource(action:DebugResourceAction){
-    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending)return;
+    if(!canDebugTime||!tutorialComplete||!currentStatus?.conditionSample||activityRunning(currentActivity)||debugResourcePending||(action==='set_coins'&&!validDebugCoins))return;
     const id=character.id;
     debugResourcePending=true;debugResourceMessage='';
     try{
       const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/dev/condition',{
         method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({action,requestId:crypto.randomUUID()})
+        body:JSON.stringify({action,requestId:crypto.randomUUID(),...(action==='set_coins'?{coins:debugCoins}:{})})
       });
       if(character.id!==id)return;
       if(!response.ok){
@@ -297,7 +307,7 @@
   // Every playable scene shares one permanent upper-right journal control.
   // Scene components register their already-existing journals through context.
   let sceneJournal=$state<SceneJournalRecord|null>(null);
-  const activeSceneJournal=$derived(journalController??journalContent??sceneJournal);
+  const activeSceneJournal=$derived(currentStatus?.employmentTask??journalController??journalContent??sceneJournal);
   let journalVisible=$state(false);
   const journalExpanded=$derived(journalController?journalController.open:journalVisible);
   const registerJournal:SceneJournalRegistrar=(controller)=>{sceneJournal=controller;};
@@ -589,13 +599,13 @@
             <img src="/ui-kit/icons/character-coins.svg" alt="" aria-hidden="true" width="25" height="25"/>
             <span><small>Coins</small><strong>{character.coins}</strong></span>
           </div>
-          <div class="stat stage">
+          {#if !freePlayCharacter}<div class="stat stage">
             <span><small>Introduction</small><strong>{freePlayView?'Completed':introStage+' / VIII'}</strong></span>
-          </div>
+          </div>{/if}
         </div>
         <div class="top-tools" role="group" aria-label="Notifications, chat, sound and account">
           {#if tutorialComplete&&currentStatus?.notifications}
-            <NotificationCenter characterId={rewindCharacterId} inbox={currentStatus.notifications}/>
+            <NotificationCenter characterId={rewindCharacterId} inbox={currentStatus.notifications} {employmentContext}/>
           {:else}
             <ShellServiceControl kind="notifications" service={services.notifications}/>
           {/if}
@@ -654,7 +664,7 @@
       {#if (character.origin==='Millhand'||character.origin==='Bellrunner') && character.tutorial.stage===6 && backToStageFive && backStageError}
         <span class="back-stage-error" role="alert">{backStageError}</span>
       {/if}
-      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus}
+      {#if currentActivity&&activityRunning(currentActivity)&&currentStatus&&!(employmentContext==='depot'&&currentActivity.key==='work.coal-unloading')}
         <div class="hud-activity" aria-label="Current activity">
           <div class="activity-readout">
             <span><small>CURRENT ACTIVITY</small><strong>{currentActivity.label}{currentActivity.location?' · '+currentActivity.location:''}</strong></span>
@@ -695,6 +705,10 @@
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('composure');}}>Drain Composure to 40</button>
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('health');}}>Drain Health to 50%</button>
                      <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)} onclick={()=>{void changeDebugResource('restore_health');}}>Restore Health</button>
+                     <label class="debug-coins">Coin balance
+                       <input type="number" min="0" max="1000000000" step="1" placeholder={String(character.coins)} bind:value={debugCoins} disabled={debugResourcePending||activityRunning(currentActivity)}/>
+                     </label>
+                     <button type="button" class="rewind-button" disabled={debugResourcePending||activityRunning(currentActivity)||!validDebugCoins} onclick={()=>{void changeDebugResource('set_coins');}}>Set Coins</button>
                    </div>
                    {#if activityRunning(currentActivity)}<small>Finish the current activity before changing resources.</small>{/if}
                    {#if debugResourceMessage}<small role="status">{debugResourceMessage}</small>{/if}
@@ -721,7 +735,7 @@
       {/key}
     {/if}
 
-    <footer class="onboarding-footer">{freePlayView?'FREE PLAY ENTRY · City travel and paid work are still in development.':'GUIDED CHAPTER · Other game systems are still in development.'}</footer>
+    <footer class="onboarding-footer">{freePlayView?'FREE PLAY · City travel and employment':'GUIDED CHAPTER · Other game systems are still in development.'}</footer>
   </div>
 
   {#if dock}
@@ -1044,6 +1058,8 @@
   .debug-resources summary{cursor:pointer;padding:7px 10px;border:1px solid #aa7841;background:#3a2a1b}
   .debug-resource-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
   .debug-resource-buttons button{min-height:36px;white-space:normal}
+  .debug-coins{display:flex;flex-direction:column;gap:2px;max-width:100%}
+  .debug-coins input{box-sizing:border-box;width:130px;max-width:100%;min-height:30px;padding:4px 6px;border:1px solid #aa7841;border-radius:3px;background:#27221c;color:#eed1aa}
   .debug-resources small{display:block;overflow-wrap:anywhere}
   .admin-mode{min-width:0;max-width:100%;color:#c1aa8d;font:12px/1.4 sans-serif}
   .admin-mode summary{cursor:pointer;padding:7px 10px;border:1px dashed #82613b;background:#27221c;color:#d7be99}

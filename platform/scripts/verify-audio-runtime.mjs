@@ -49,7 +49,7 @@ class MockAudio{
   addEventListener(name,fn){this.listeners.set(name,fn);}
   emit(name){this.listeners.get(name)?.();}
   load(){this.loadCount++;}
-  play(){this.paused=false;this.emit('playing');return Promise.resolve();}
+  play(){this.playCount=(this.playCount??0)+1;this.paused=false;this.emit('playing');return Promise.resolve();}
   pause(){this.paused=true;this.emit('pause');}
 }
 const contexts=[];
@@ -340,6 +340,37 @@ assert.equal(clinic.paused,true,'Leaving the clinic stops ambient playback immed
 assert.equal(clinic.currentTime,0,'Leaving the clinic resets the ambient loop.');
 assert.equal(status().ambience,'Only in an illustrated environment');
 
+// An activity projection can only cancel a cue, never create one.
+const work={id:'coal-1',key:'work.coal-unloading',working:true};
+const tracks=()=>players.filter(p=>p.src.endsWith('work/coal-unloading.mp3'));
+engine.syncEmploymentAudio(work);
+assert.equal(tracks().length,0);
+engine.playEmploymentStartCue(work);
+const interrupted=tracks()[0];assert.ok(interrupted&&!interrupted.loop);assert.equal(interrupted.paused,true);
+engine.syncEmploymentAudio({...work,working:false});
+await new Promise(resolve=>setTimeout(resolve,1600));
+engine.syncEmploymentAudio(work);engine.playEmploymentStartCue(work);
+assert.equal(interrupted.playCount??0,0);assert.equal(tracks().length,1);
+const next={...work,id:'coal-2'};
+engine.playEmploymentStartCue(next);engine.playEmploymentStartCue(next);engine.syncEmploymentAudio(next);
+const cue=tracks()[1];assert.equal(cue.paused,true);
+await new Promise(resolve=>setTimeout(resolve,1600));await flush();
+assert.equal(cue.playCount,1);assert.equal(cue.loop,false);assert.equal(cue.volume,.4);
+engine.setPallAudioSettings({sfxVolume:.25});assert.equal(cue.volume,.2);
+cue.emit('ended');
+engine.syncEmploymentAudio(next);engine.playEmploymentStartCue(next);
+assert.equal(cue.playCount,1);assert.equal(tracks().length,2);
+engine.playEmploymentStartCue({...work,id:'coal-3'});
+const muted=tracks().at(-1);engine.setPallAudioSettings({enabled:false});engine.setPallAudioSettings({enabled:true});
+await new Promise(resolve=>setTimeout(resolve,1600));assert.equal(muted.playCount??0,0);
+engine.syncEmploymentAudio({...work,id:'coal-3'});assert.equal(tracks().length,3);
+engine.playEmploymentStartCue({...work,id:'coal-4'});const hidden=tracks().at(-1);
+document.hidden=true;document.dispatch('visibilitychange');document.hidden=false;document.dispatch('visibilitychange');
+await new Promise(resolve=>setTimeout(resolve,1600));assert.equal(hidden.playCount??0,0);
+engine.playEmploymentStartCue({...work,id:'coal-5'});const failed=tracks().at(-1);failed.emit('error');
+await new Promise(resolve=>setTimeout(resolve,1600));assert.equal(failed.playCount??0,0);
+engine.syncEmploymentAudio(null);
+console.log('PASS one-shot job SFX: fresh event only, delay, interruption, duplicate, end, mute, volume, visibility and missing-file silence');
 engine.setPallAudioScene(false);
 const inactiveCount=contexts[0].started;
 engine.playCoinTransactionSfx();

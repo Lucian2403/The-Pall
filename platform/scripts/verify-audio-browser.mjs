@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {resolve} from 'node:path';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -10,8 +10,8 @@ import {join} from 'node:path';
 // TutorialShell scene ownership, browser media players and cached Web Audio
 // sources that players use. No API or saved characters are required.
 const root=resolve(import.meta.dirname,'..');
-const chrome=['google-chrome','chromium','chromium-browser'].find(bin=>
-  spawnSync('which',[bin],{stdio:'ignore'}).status===0);
+const chrome=[process.env.CHROME_PATH,'google-chrome','chromium','chromium-browser'].filter(Boolean).find(bin=>
+  /[\\/]/.test(bin)?existsSync(bin):spawnSync('which',[bin],{stdio:'ignore'}).status===0);
 if(!chrome)throw new Error('Chromium or Google Chrome is required for browser audio QA.');
 const profile=mkdtempSync(join(tmpdir(),'pall-audio-qa-'));
 let phase='initializing';
@@ -56,10 +56,13 @@ try{
     '--no-first-run','--no-default-browser-check',
     '--autoplay-policy=user-gesture-required',
     '--remote-allow-origins=*',
-    '--remote-debugging-port=9229','--user-data-dir='+profile,'about:blank'
-  ],{stdio:'ignore'});
+    '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'
+  ],{stdio:['ignore','ignore','pipe']});
+  let chromeOutput='';browser.stderr.on('data',b=>{chromeOutput=(chromeOutput+String(b)).slice(-3000);});
   const target=await waitUntil(async()=>{
-    const res=await fetch('http://127.0.0.1:9229/json');
+    if(browser.exitCode!==null)throw Error('Chromium exited '+browser.exitCode+': '+chromeOutput);
+    const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
+    const res=await fetch('http://127.0.0.1:'+port+'/json');
     const tabs=await res.json();
     return tabs.find(tab=>tab.type==='page'&&tab.webSocketDebuggerUrl);
   },20000,'Chromium DevTools target');

@@ -91,17 +91,17 @@ The remaining lifecycle transitions and the treatment of accepted offers in the 
 
 ### Approved reporting principle (2026-12-01)
 
-Arrival at the workplace does not automatically start work. Report to the employer, inspect the task, select applicable equipment and working approach, then explicitly confirm Start Work. Only then begin the productive work timer and workload resource consumption. Preserve the accepted contract and free pre-start cancellation. The acceptance notification, first-person Journal entry and Character page task follow the approved presentation conventions; the Coal Unloading example illustrates these, without requiring identical text across contracts. The following universal reporting sequence is owner-approved:
+Arrival at the correct workplace automatically reconciles the accepted contract's reporting transition on the server, once per contract. Direct acceptance at the workplace follows the same rule. Present the existing employer dialogue without an intermediate Report for work action. This does not inspect, prepare or start productive work. Inspect the task where required, select applicable equipment and working approach, then explicitly confirm Start Work. Only then begin the productive work timer and workload resource consumption. Preserve the accepted contract and free pre-start cancellation. The acceptance notification, first-person Journal entry and Character page task follow the approved presentation conventions; the Coal Unloading example illustrates these, without requiring identical text across contracts. The following universal reporting sequence is owner-approved:
 
 1. Arrive at workplace.
-2. Speak to employer.
-3. Inspect the task.
+2. Report automatically and present the employer's dialogue; no additional confirmation.
+3. Inspect the task, where required, by explicit player action.
 4. Select equipment, if applicable.
 5. Select working approach, where applicable.
 6. Review duration, costs and objectives.
 7. Explicitly confirm Start Work.
 
-Keep repeatable employer dialogue brief. Inspection and preparation must have a meaningful purpose; skip irrelevant equipment selection rather than require empty clicks. Profession-specific dialogue, visual presentation and Character page task transitions remain subject to review.
+Keep repeatable employer dialogue brief. Every interaction must supply new information, a meaningful decision or a necessary action. Inspection and preparation must have a meaningful purpose; omit irrelevant steps according to authored requirements rather than require empty clicks. Reporting is location- and owner-validated, persistent and idempotent on refresh/reconnect. It does not advance inspection, preparation or productive work. Profession-specific dialogue, visual presentation and Character page task transitions remain subject to review.
 
 ### Approved active work states (2026-12-01)
 
@@ -487,3 +487,11 @@ All ten initial Skilled actions use Focus. Of the ten initial Risky actions, onl
 5. Outcome resolution.
 
 Architecture review and staged development prompt follow these approvals. Existing initial Coal tuning remains intact; exact incident costs, numerical balance, other family workload/equipment values, progression, wage scale, detailed outcome branches, and unresolved lifecycle/generator questions are not settled here.
+
+## Coal closure amendment
+
+The Start Work control itself confirms the reviewed estimate. Submit existing confirmed command immediately; retain exact duration/cost validation, revision/receipt checks and review on changed estimate. Abandonment confirmation remains. Routine employment exists only in Current; terminal rewards and qualification are immutable history independent of Origins/Chronicle. Play job-specific working SFX through the centralized effects configuration only on a server-confirmed working phase, with approximately 1.5-second initial delay, cancellation of pending playback on interruption, one loop per current run, and mute/volume/visibility handling. Pause during breaks/decisions/resolution, resume on productive work, stop at settlement/abandonment. Missing audio is silent. Other professions remain gated.
+
+### Final owner acceptance amendment
+
+Supersedes the earlier working-loop instruction: the Coal work-start effect is a one-shot immersive event, triggered only by a genuinely new successful Start Work command, not by scene or activity-state reconstruction. No replay on refresh, navigation, reconnect, receipt retry or productive resume. Current Scene resolves authoritative travel/location through implemented Home, Job Board and workplace routes; unknown/unavailable destinations or travel use City Map. Completed-introduction Character is a neutral management sheet, preserving identity, portrait, attributes, condition and progression; introductory notices/work orders and Personal notices remain onboarding-only. Journal remains independent.

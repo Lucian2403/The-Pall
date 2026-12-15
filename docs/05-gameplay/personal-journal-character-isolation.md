@@ -47,3 +47,7 @@ To demonstrate archived reading after completing the eight-stage introduction: o
 ## Limits
 
 No new Stitcher Stage VII or Stage VIII gameplay is synthesized. The table and UI support future tasks through stable identities, not a fixed eight-task schema. The backfill records only what existing saved states can substantiate; there is no fabricated substitute text for lost or unavailable history.
+
+## Employment closure amendment
+
+Current is the one live task projection, updated from the authoritative contract and activity phase. Remove it on cancellation or terminal settlement; do not archive acceptance, routine work, or settlement as narrative. Existing `employment.*` and `employment:*` rows are retained unchanged but excluded before archive pagination. Origins contains completed onboarding chapters with the original prose and existing character ownership/cursor/rewind semantics. Chronicle is reserved; no narrative generator or new narrative entries. Contract settlement data belongs to the separate employment ledger, not Journal.

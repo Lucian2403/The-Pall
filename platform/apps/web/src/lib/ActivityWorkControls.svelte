@@ -10,7 +10,7 @@
   let offers=$state<Offer[]>([]),selected=$state<Offer|null>(null),confirmAbandon=$state(false);
   let busy=$state(false),message=$state(''),attempt=$state<Command|null>(null);
   const active=$derived(activityRunning(activity));
-  const work=$derived(activity?.accountingPolicy==='productive_work'?activity:null);
+  const work=$derived(activity?.accountingPolicy==='productive_work'&&activity.key==='work.fixture'?activity:null);
   const endpoint=$derived('/api/characters/'+encodeURIComponent(characterId)+'/dev/work');
   const labels:Record<Fixture,string>={physical:'Physical',mental:'Mental',combined:'Combined'};
   const controls:Record<WorkControl,string>={break:'Take break',resume:'Resume work',resolve:'Resolve incident',abandon:'Abandon work'};
