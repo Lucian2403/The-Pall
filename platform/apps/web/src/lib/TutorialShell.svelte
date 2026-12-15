@@ -1069,7 +1069,7 @@
   .admin-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;min-width:0;max-width:100%}
   .admin-controls .chapter-meta{border:0;padding:0;font-size:13px}
   .hud-activity{display:flex;gap:5px;align-items:center;min-width:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap}
-  .activity-readout{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0;max-width:100%;box-sizing:border-box;cursor:default;font-weight:400}
+  .activity-readout{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0;max-width:100%;box-sizing:border-box;cursor:default;font-weight:700}
   .activity-readout span{display:grid;gap:2px;min-width:0}
   .activity-readout small{font:700 9px/1.1 var(--pall-font-reading,Georgia,serif);letter-spacing:.08em;color:#503820}
   .activity-readout strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}

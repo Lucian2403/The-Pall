@@ -1,11 +1,11 @@
 /* Shared reading hierarchy for activities; existing owner frame and button art.
    The data adapter supplies content; these rules never encode a profession. */
-.activity-reading{--activity-ink:#20140c;--activity-label-ink:#49301b;--activity-rule:#9c754b;min-width:0;color:var(--activity-ink);font:400 16px/1.48 var(--pall-font-reading,Georgia,serif);text-shadow:none}
+.activity-reading{--activity-ink:#20140c;--activity-label-ink:#49301b;--activity-rule:#9c754b;min-width:0;color:var(--activity-ink);font:700 16px/1.48 var(--pall-font-reading,Georgia,serif);text-shadow:none}
 .activity-reading p{overflow-wrap:anywhere}
 /* New Standard has only a regular face. Moderate reading emphasis below
    keeps the regular glyphs rather than synthesizing a heavier font. */
 .activity-reading :is(.player-speech,.npc-speech){
- margin:12px 0;color:#1b0e06;font:400 17px/1.5 var(--pall-font-reading,Georgia,serif);
+ margin:12px 0;color:#1b0e06;font:700 17px/1.5 var(--pall-font-reading,Georgia,serif);
  overflow-wrap:anywhere;
 }
 .activity-reading .player-speech span{
@@ -28,7 +28,7 @@
  position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
  gap:3px;width:100%;min-height:52px;min-width:0;max-width:100%;margin:9px 0 0;padding:10px 20px;
  color:#211309;background:#e4cfaa;border:1px solid #80603f;border-radius:5px;
- font:400 17px/1.3 var(--pall-font-reading,Georgia,serif);text-shadow:none;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere;
+ font:700 17px/1.3 var(--pall-font-reading,Georgia,serif);text-shadow:none;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere;
 }
 /* Nine-slice each original frame, compensating for its own transparent margins.
    Both action roles share the same geometry; artwork and weight identify priority. */
@@ -53,7 +53,7 @@
 .activity-reading .activity-action:focus-visible{outline:2px solid #795021;outline-offset:3px}
 .activity-reading .activity-action:disabled{opacity:.55;cursor:default}
 .activity-reading .activity-action.activity-choice{align-items:start;text-align:left;gap:5px}
-.activity-reading .activity-choice small{font:400 14px/1.35 var(--pall-font-reading,Georgia,serif);color:#28190f}
+.activity-reading .activity-choice small{font:700 14px/1.35 var(--pall-font-reading,Georgia,serif);color:#28190f}
 .activity-reading .activity-choice .choice-consequence{color:#722c19}
 .activity-reading .activity-progress p{font-weight:700;color:#28170d}
 .activity-reading .activity-progress progress{height:16px;accent-color:#8b5b27}
@@ -63,7 +63,7 @@
    This small, same-ink stroke does not change font metrics or layout. */
 .activity-reading :is(.player-speech,.npc-speech,.activity-action,.preparation-field>span,.preparation-field select,.activity-warning-copy,.activity-decision>p,.activity-explanation),
 .employment .notice :is(.description,.ui-framed-action){
- font-weight:400;
+ font-weight:700;
  font-synthesis:style;
  -webkit-text-stroke:0.12px currentColor;
 }

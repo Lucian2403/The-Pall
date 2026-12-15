@@ -455,7 +455,7 @@
   .charge-slip dl{margin:0}
   .charge-slip dl>div{display:flex;justify-content:space-between;align-items:baseline;
     gap:12px;margin:6px 0}
-  .charge-slip dt{font-weight:400;flex:0 1 auto}
+  .charge-slip dt{font-weight:700;flex:0 1 auto}
   .charge-slip dd{margin:0;text-align:right;font-weight:700;
     flex:0 1 54%;font-variant-numeric:tabular-nums}
   @container activity-panel (max-width:420px){.charge-slip dl>div{flex-wrap:wrap;gap:2px}.charge-slip dd{flex:1 1 100%;text-align:left}}

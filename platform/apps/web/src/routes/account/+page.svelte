@@ -313,7 +313,7 @@
   .account-page .account-panel p,
   .account-page .account-aside p{
     color:#352519;
-    font:400 16px/1.55 Georgia,'Times New Roman',serif;
+    font:700 16px/1.55 Georgia,'Times New Roman',serif;
     overflow-wrap:anywhere;
   }
   .account-page .account-panel .entry-eyebrow,
@@ -364,7 +364,7 @@
     color:#352215;
     font:600 15px/1.4 var(--pall-font-reading,Georgia,serif);
   }
-  .account-page form label span{font-weight:400;color:#644b37}
+  .account-page form label span{font-weight:700;color:#644b37}
   .account-page form input{
     display:block;
     width:100%;
