@@ -202,8 +202,8 @@ assert.ok((home.match(/class="section-prose landing-parchment"/g)||[]).length===
   (home.match(/class="landing-parchment"/g)||[]).length===3,
   'Seven explanatory text areas must be framed, while their headings stay outside');
 assert.ok(home.includes(".landing .landing-parchment p{") &&
-  home.includes("font:400 clamp(17px,1.38vw,19px)/1.65 Georgia") &&
-  home.includes("font:400 clamp(18px,1.5vw,20px)/1.6 Georgia") &&
+  home.includes("font:700 clamp(17px,1.38vw,19px)/1.65 Georgia") &&
+  home.includes("font:700 clamp(18px,1.5vw,20px)/1.6 Georgia") &&
   home.includes('color:#27190f') &&
   home.includes('.landing .landing-parchment strong{'),
   'Landing body paragraphs should use high-contrast Georgia for readability');

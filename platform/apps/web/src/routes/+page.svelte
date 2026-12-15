@@ -273,7 +273,7 @@
   h1{margin:10px 0 18px;font:600 clamp(37px,4vw,60px)/1.12 var(--pall-font-reading,Georgia,serif);
     letter-spacing:-.024em;color:#f7e5cd;text-shadow:0 2px 7px #0009}
   .hero-intro{max-width:680px;margin:0;color:#f0dfc6;
-    font:400 clamp(18px,1.5vw,20px)/1.6 Georgia,'Times New Roman',serif}
+    font:700 clamp(18px,1.5vw,20px)/1.6 Georgia,'Times New Roman',serif}
   .hero-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:22px}
   .entry-button.primary{background:#705037;border-color:#c39c65;color:#fff0d7}
   .entry-button.primary:hover{background:#866044}
@@ -440,7 +440,7 @@
      button typography remain in the existing owner-approved fonts. */
   .landing .landing-parchment p{
     margin:0 0 13px;
-    font:400 clamp(17px,1.38vw,19px)/1.65 Georgia,'Times New Roman',serif;
+    font:700 clamp(17px,1.38vw,19px)/1.65 Georgia,'Times New Roman',serif;
     letter-spacing:0;
     color:#27190f;
     text-shadow:none;
