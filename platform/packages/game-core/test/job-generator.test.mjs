@@ -282,7 +282,7 @@ test('GEN-01.02 / GEN-04.03 enumerate only approved compatible notice tuples, st
   const two={...one,knownFacts:{shiftDeadlineRepresented:true,knownTornSacks:true}};
   assert.deepEqual(enumerateReferenceCandidates([one,two]).map(x=>x.candidateId),enumerateReferenceCandidates([one]).map(x=>x.candidateId));
   assert.deepEqual(enumerateReferenceCandidates([pump,records,coal]).map(x=>x.candidateId),referencePool.map(x=>x.candidateId));
-  assert.deepEqual(enumerateReferenceCandidates([{...coal,availableEquipment:['manual-carrying']}]),[]);
+  assert.deepEqual(enumerateReferenceCandidates([{...coal,availableEquipment:['manual-carrying']}]).map(x=>x.terms.notice),['coal-manual']);
   assert.deepEqual(enumerateReferenceCandidates([{...coal,demand:'urgent',knownFacts:{}}]).map(x=>x.terms.notice),['coal-standard']);
   assert.throws(()=>enumerateReferenceCandidates([{...coal,knownFacts:{knownTornSacks:true}}]),/incompatible_job_known_facts/);
   assert.throws(()=>enumerateReferenceCandidates([{...coal,family:'carry-crates'}]),/invalid_job_circumstances/);

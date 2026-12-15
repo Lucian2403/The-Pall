@@ -76,20 +76,29 @@ export async function runCoalBrowser(characterId,advance,audit){
   await selectLocation('Depot');await button('Walk there');await depotReady();
   await text('Request Work');
   if(audit){
-   let checked=0,networkGap=null;
+   let checked=0,networkGap=null;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
-   for(let job=0;job<24&&checked<2;job++){
-    await button('Request Work');await button('Accept Job');await button('Inspect');
-    await setSelect('handcart');await setSelect('rushed');await button('Review');
+   for(let job=0;job<40&&(checked<2||configurations.size<3);job++){
+    await button('Request Work');await text('Accept Job');
+    const offered=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+    const options=offered.direct.equipmentOptions,selected=options.at(-1).id;
+    configurations.add(options.length);
+    for(const item of options)await text(item.label);
+    await cmd('Emulation.setDeviceMetricsOverride',{width:options.length===1?390:1440,height:options.length===1?844:1000,deviceScaleFactor:1,mobile:options.length===1});
+    await button('Accept Job');await button('Inspect');
+    await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
+    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
+    if(options.length>1)await setSelect(selected);
+    await setSelect('rushed');await button('Review');
     await text('Start Work');
     const prepared=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
-    assert.deepEqual(prepared.accepted.preparation,{equipment:'handcart',approach:'rushed'});
+    assert.deepEqual(prepared.accepted.preparation,{equipment:selected,approach:'rushed'});
     const duration=prepared.quote.durationMs;
     await button('Start Work');await text('Take a Break');
     const persisted=await audit.readActive();
-    assert.deepEqual(persisted.preparation,{equipment:'handcart',approach:'rushed'});
+    assert.deepEqual(persisted.preparation,{equipment:selected,approach:'rushed'});
     const selection=persisted.active.selection;
     assert.equal(await decision(),null);
     if(selection.kind==='none'){advance(duration);await reload();await text('Request Work');continue;}
@@ -123,10 +132,15 @@ export async function runCoalBrowser(characterId,advance,audit){
     const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
     if(seconds){await text('Resolving incident');advance(seconds*1000);}
     else await text('Take a Break'); // zero-duration choice must commit before advancing the test clock
+    await reload();await text('Take a Break');
+    const feedback=await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText");
+    assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
+    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
-   assert.equal(checked,2,'Need two naturally selected incidents for browser coverage');
+   assert.ok(checked>=2,'Need two naturally selected incidents for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
    console.log('PASS real Chromium two production-random incidents; automatic checkpoint, refresh, navigation and network interruption audit');
    return;
   }
@@ -210,7 +224,8 @@ export async function runCoalBrowser(characterId,advance,audit){
   await captureTypography('inspection','.depot-dialogue');
 
   await button('Inspect');
-  await until(()=>evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='handcart'));if(!s)return false;s.value='handcart';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"),'equipment');
+  await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
+  await evalJS("(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'));if(s){s.value=s.options[s.options.length-1].value;s.dispatchEvent(new Event('change',{bubbles:true}));}return true;})()");
   await equalActions(['Review','Cancel before starting'],'preparation action geometry and frames');
   assert.equal(await readableTerms(),true);
   await button('Review');
@@ -223,7 +238,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
   assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
   await equalActions(['Review','Start Work','Cancel before starting'],'reviewed preparation action geometry and frames');
-  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=5&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
+  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=3&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
   await captureTypography('preparation','.depot-dialogue');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await equalActions(['Review','Start Work','Cancel before starting'],'mobile preparation action geometry and frames');
@@ -294,8 +309,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   await reload();
   await text('You examine the markings.');
   const feedback=await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText");
-  assert.match(feedback,/Additional time: 15 sec/);
-  assert.match(feedback,/Composure spent: 2/);
+  assert.equal(feedback,'You examine the markings.');
   await text('Take a Break');
   await reload();
   await text('You examine the markings.');
@@ -312,8 +326,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.match(result,/^(Excellent|Satisfactory|Poor|Failed|Abandoned)\b/);
   assert.doesNotMatch(result,/Coal Unloading|Balance:/);
   assert.match(result,/Hauling I acquired/);
-  assert.match(result,/You examine the markings\./);
-  assert.match(result,/Composure spent: 2/);
+  assert.doesNotMatch(result,/Additional time|Composure spent|Stamina spent|usable work|Irreversible loss|You examine the markings/);
   await button('Review journal');
   await until(()=>evalJS("document.querySelector('#journal-reading')?.innerText.includes('No current tasks.')"),'terminal journal cleared');
   assert.equal(await evalJS("document.querySelector('#journal-reading').innerText.includes('Coal Unloading')"),false);

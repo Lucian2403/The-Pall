@@ -95,12 +95,14 @@ test('SET all outcomes, usable fraction and exact deadline boundaries',()=>{
 test('incident feedback describes successful actions across all authored professions and preserves failure consequences',()=>{
  for(const definition of Object.values(REFERENCE_JOBS))for(const incident of definition.incidents)for(const action of incident.actions){
   const success=resolveEmploymentOrdinary(incident,action,true);
-  assert.match(success.description,/^You successfully .+\.$/);
+  if(incident.narration)assert.equal(success.description,action.profile==='safe'?incident.narration.safe:incident.narration[action.profile].success);
+  else assert.match(success.description,/^You successfully .+\.$/);
   assert.equal(success.lossPercentagePoints,0);
   assert.equal(success.correctionRequired,false);
   if(action.profile!=='safe'){
    const failed=resolveEmploymentOrdinary(incident,action,false);
-   assert.equal(failed.description,action.profile==='skilled'?incident.skilledFailure.description:incident.riskyFailure.description);
+   assert.equal(failed.description,incident.narration?incident.narration[action.profile].failure:action.profile==='skilled'?incident.skilledFailure.description:incident.riskyFailure.description);
+   assert.equal(failed.correctionRequired,(action.profile==='skilled'?incident.skilledFailure:incident.riskyFailure).correctionRequired);
   }
  }
 });

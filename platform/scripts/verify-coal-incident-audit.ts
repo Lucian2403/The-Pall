@@ -77,9 +77,10 @@ export async function runRandomIncidentAudit(f:any){
  const runIds=new Set(),contractIds=new Set();let blocked=0,breaks=0,abandonedProbe=false,offlineProbe=false;
  let s=await req(id,'/employment');
  for(let i=0;i<120;i++){
-  const e=equipment[i%3],a=approaches[Math.floor(i/3)%3],key=e+'/'+a;
-  let group=groups.get(key);if(!group){group={equipment:e,approach:a,n:0,expected:[0,0,0,0,0],observed:[0,0,0,0,0]};groups.set(key,group);}
   s=(await request(id,s)).s;
+  const available=s.direct.equipmentOptions.map((o:any)=>o.id);
+  const e=available.includes(equipment[i%3])?equipment[i%3]:available.at(-1),a=approaches[Math.floor(i/3)%3],key=e+'/'+a;
+  let group=groups.get(key);if(!group){group={equipment:e,approach:a,n:0,expected:[0,0,0,0,0],observed:[0,0,0,0,0]};groups.set(key,group);}
   const contractId=s.direct.identity.contractId;
   assert.ok(!contractIds.has(contractId));contractIds.add(contractId);
   s=(await act(id,s,'accept',{},contractId)).s;
