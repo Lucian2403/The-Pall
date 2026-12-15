@@ -314,7 +314,8 @@ test('J3.1.1 both compatibility boundaries retain exact errors and false/absent 
     }
   }
   assert.throws(()=>validateCandidate({...coal, knownFacts:{knownTornSacks:'true'}}), exactError('invalid_job_known_facts'));
-  assert.deepEqual(compatible({...coal, availableEquipment:['manual-carrying']}), []);
+  assert.deepEqual(compatible({...coal, availableEquipment:['manual-carrying']}), ['coal-manual']);
+  assert.throws(()=>validateCandidate({...coal,availableEquipment:['manual-carrying']}),exactError('incompatible_job_notice'));
   assert.deepEqual(compatible({...pump, condition:'loose-connection'}), ['pump-leak']);
 });
 

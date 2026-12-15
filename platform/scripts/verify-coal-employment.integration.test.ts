@@ -267,8 +267,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // The existing exact handcart incident/rollback fixture models a retained legacy contract.
   // Independently generated offers are tested in the production RNG audit.
   const original=s.board[0].offer;
-  const legacy=snapshotContract(original.identity,{family:'coal-unloading',workload:original.workload,demand:original.demand,condition:'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts:{},notice:'coal-standard'});
-  const legacyTerms=JSON.parse(JSON.stringify(legacy));for(const incident of legacyTerms.incidentCatalogue)delete incident.narration;
+  const legacyContract=snapshotContract(original.identity,{family:'coal-unloading',workload:original.workload,demand:original.demand,condition:'intact',availableEquipment:['manual-carrying','wheelbarrow','handcart'],knownFacts:{},notice:'coal-standard'});
+  const legacyTerms=JSON.parse(JSON.stringify(legacyContract));for(const incident of legacyTerms.incidentCatalogue)delete incident.narration;
   await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,'{offers,board,slots,0,offer}',$2::jsonb) WHERE character_id=$1",[id,JSON.stringify(legacyTerms)]);
   s=await req(id,'/employment');
   const offer=s.board[0].offer;
