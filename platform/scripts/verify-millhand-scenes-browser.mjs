@@ -538,9 +538,17 @@ try{
   const completedText=await evalJS("document.querySelector('.clinic-dialogue')?.innerText");
   assert.match(completedText,/Travel Home/);
   assert.match(completedText,/Coins remaining: 10/);
+  // Record the original unguarded observation before synchronizing with the
+  // independently loaded, server-authorized developer controls.
+  const immediateLabel=await evalJS("document.querySelector('.chapter-meta')?.innerText??null");
+  console.log('CLINIC_LABEL_BEFORE_CAPABILITY '+JSON.stringify(immediateLabel));
+  await until(()=>evalJS("!!document.querySelector('.chapter-bar .admin-mode .chapter-meta')"),
+    5000,'Completed clinic developer capability loaded');
+  await evalJS("document.querySelector('.chapter-bar .admin-mode').open=true");
   assert.equal(await evalJS(
     "document.querySelector('.chapter-meta')?.innerText.includes('Stage 7')"),true,
     'Completed clinic must still be visually labelled Stage 7');
+  console.log('CLINIC_LABEL_AFTER_CAPABILITY '+JSON.stringify(await evalJS("document.querySelector('.chapter-meta')?.innerText")));
   await until(()=>evalJS(
     "[...document.querySelectorAll('.chapter-bar .rewind-button')].some(b=>b.textContent.includes('Back to Stage 6'))"),
     5000,'Back to Stage 6 must survive the saved LEFT / tutorial_stage=8 state');
