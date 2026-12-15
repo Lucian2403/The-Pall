@@ -82,13 +82,30 @@ export async function runCoalBrowser(characterId,advance,audit){
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
    for(let job=0;job<40&&(checked<2||configurations.size<expectedConfigurations||ordinaryChecked===0);job++){
-    await button('Request Work');await text('Accept Job');
-    const offered=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
-    const options=offered.direct.equipmentOptions,selected=options.at(-1).id;
+    let offered;
+    const fromBoard=job===0&&workplace==='mechanical-yard';
+    if(fromBoard){
+     await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
+     await selectLocation('Job Board');await button('Walk there');
+     await text('Steam Pump Maintenance');
+     const board=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+     assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer,undefined);
+     offered=board.board[1].offer;
+    }else{
+     await button('Request Work');await text('Accept Job');
+     offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
+    }
+    const options=offered.equipmentOptions,selected=options.at(-1).id;
     configurations.add(options.length);
     for(const item of options)await text(item.label);
     await cmd('Emulation.setDeviceMetricsOverride',{width:options.length===1?390:1440,height:options.length===1?844:1000,deviceScaleFactor:1,mobile:options.length===1});
-    await button('Accept Job');await button('Inspect');
+    if(fromBoard){
+     await until(()=>evalJS("(()=>{const card=[...document.querySelectorAll('[data-job]')].find(e=>e.innerText.includes('Steam Pump Maintenance'));const button=card?.querySelector('.accept');if(!button||button.disabled)return false;button.click();return true})()"),'accept Pump slot 2');
+     await text('Go to Mechanical Yard');
+     await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a.activity-action')].find(e=>e.textContent.trim()==='Go to Mechanical Yard');if(!a)return false;a.click();return true})()"),'go to Mechanical Yard');
+     await selectLocation(workplaceName);await button('Walk there');await depotReady();
+    }else await button('Accept Job');
+    await button('Inspect');
     await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
     assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
     if(options.length>1)await setSelect(selected);

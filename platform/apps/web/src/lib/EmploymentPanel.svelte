@@ -136,7 +136,7 @@
  };
  function friendlyError(code:unknown){return typeof code==='string'&&errorLabels[code]?errorLabels[code]:'Could not complete the action. Try again.';}
  onMount(()=>{
-  const release=mode==='depot'?claimDepotAmbience():undefined;
+  const release=mode!=='board'&&employmentLocations[mode].ambience==='depot'?claimDepotAmbience():undefined;
   void refresh();
   return ()=>{disposed=true;release?.();};
  });

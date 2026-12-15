@@ -202,6 +202,12 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
+  // A real 0035 installation (the owner-accepted Coal release) must upgrade
+  // independently without rewriting existing history or receipts.
+  await tx(db=>db.query(closure));
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
+  assert.equal((await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='player_character_notifications'::regclass AND attname='employment_workplace' AND NOT attisdropped")).rowCount,0);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal)),{active:true,installed:false});

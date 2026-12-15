@@ -1,6 +1,6 @@
 # Coal Unloading — missing asset register (development only)
 
-Status: requested scope is complete Coal employment, but the artwork and sound files below are optional during development. The missing scene/audio artwork below is still optional; owner-supplied shared job UI icons and button frames are installed separately. The current repository's Job Board background, parchment and frame are reused through `apps/web/src/lib/city-map-assets.ts`. The existing Depot background is the environment fallback; use the existing Depot ambience owner in `pall-audio.ts` (which handles load/play errors). Missing additional SFX are intentionally null in the config and must remain silent. The new EmploymentArtwork component provides existing-art then labelled CSS/text fallback; the shared EmploymentLocationScene now renders the Depot and its mandatory NPC slot. The owner requested Hector D. Smoke as the visible Depot NPC; the scene now reuses his existing Dispatch Master portrait at `characters/hector/hector-d-smoke.webp`. The contract employer role and saved gameplay data remain unchanged. A labelled fallback is used only on asset load failure.
+Status: requested scope is complete Coal employment, but the artwork and sound files below are optional during development. The missing scene/audio artwork below is still optional; owner-supplied shared job UI icons and button frames are installed separately. The current repository's Job Board background, parchment and frame are reused through `apps/web/src/lib/city-map-assets.ts`. The existing Depot background is the environment fallback; use the existing Depot ambience owner in `pall-audio.ts` (which handles load/play errors). Missing additional SFX are intentionally null in the config and must remain silent. The shared EmploymentLocationScene renders the workplace and mandatory NPC slot with existing art or labelled development fallback. The owner requested Hector D. Smoke as the visible Depot NPC; the scene now reuses his existing Dispatch Master portrait at `characters/hector/hector-d-smoke.webp`. The contract employer role and saved gameplay data remain unchanged. A labelled fallback is used only on asset load failure.
 
 Paths are relative to `platform/apps/web/static/`. Dimensions are proposed export targets based on the Asset Production Bible, not new canon or final scene geometry. Incident cards can use text-only controls; optional artwork should never communicate an otherwise hidden mechanic.
 
@@ -42,3 +42,18 @@ The dark frame and coin stack match the supplied notice reference. Job activity 
 ### Final owner acceptance amendment — one-shot cue
 
 The supplied Coal clip is an event-driven SFX, not ambience. Only a fresh successful Start Work response schedules it once (1500 ms, existing .8 gain). Activity projections can cancel, never initiate or resume playback. Reload, reconnect, navigation, repeated command receipts, break/resume and incident resolution must not replay it. Muting, leaving the scene, interruption or missing media consume the pending cue silently. Existing scene ambience remains separately owned.
+
+
+## Steam Pump Maintenance — outstanding owner assets (2026-12-15)
+
+Repository tree and current employment/audio registries audited; Mechanical Yard map icon, shared notice backgrounds, UI icons, action frames, notification/payment cues and layout already exist and are reused. No Mechanical Yard-specific employment environment, Maintenance Foreman cutout, Pump incident art or appropriate Pump-specific sound supplied. No Coal environment, portrait or audio is substituted. Development-only neutral scene and labelled generic silhouette are used; incident cards remain readable text-only and Pump-specific audio silent. Proposed export sizes follow the existing Asset Production Bible and Coal export targets, not new visual canon.
+
+| Missing asset | Format / dimensions | Use and delivery path (relative to static/) |
+| --- | --- | --- |
+| Mechanical Yard work area | Opaque WebP, 2560×1440; safe 2:1 and mobile crop | `locations/employment/pump/steam-pump-maintenance-yard.webp` |
+| Maintenance Foreman | Transparent RGBA WebP, 1024×1536 | `characters/maintenance-foreman/maintenance-foreman.webp`; independent NPC layer |
+| Four incident plates: stuck valve, damaged tool, pressure buildup, Strange Markings | Each 768×432 WebP, no UI/text, no additional clues | `locations/employment/pump/{stubborn-valve,damaged-tool,pressure-buildup,strange-markings}.webp`; optional post-trigger artwork only |
+| Yard ambience | Seamless 15–30s MP3, 44.1/48 kHz mono or stereo | Proposed `audio/the-pall/mechanical-yard-ambience.mp3`; existing exclusive scene ambience ownership |
+| Pump work-start cue | 2–3s MP3 mono, 44.1/48 kHz; no clipping | Proposed `audio/the-pall/work/steam-pump-maintenance.mp3`; existing one-shot `workEffects` key `work.steam-pump-maintenance` |
+
+Visual registry: `city-map-assets.ts` → `employmentAssets.pump`, `employmentLocations['mechanical-yard']`; scene renderer `EmploymentLocationScene.svelte`. Sound registry: `pall-audio.ts`, existing owner-controlled volume, hidden-tab/leave cancellation and one-shot work cue. Register media only after receipt and owner approval; no new permanent placeholder portrait or invented NPC name. Final visual and audio acceptance is outstanding.

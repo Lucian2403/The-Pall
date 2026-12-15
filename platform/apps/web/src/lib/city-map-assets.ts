@@ -44,9 +44,9 @@ export const employmentAssets={
  * Visual NPC placement is independent of the immutable employment employer role. */
 export const employmentLocations={
  depot:{name:'Depot',environment:employmentAssets.coal.environment,
-  fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,
+  fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,ambience:'depot',
   npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}},
- 'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:2,
+ 'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:2,ambience:null,
   npc:{name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
