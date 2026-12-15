@@ -318,3 +318,54 @@ All categories pass the agreed ±0.5 percentage-point tolerance (approximately 3
 Free Play runs the exact authored copy and original metadata checks, 174 core tests, all 15 ordinary profile/outcome branches, four corrections, both dark choices, pre-trigger abandonment, early correction refusal, exact costs/XP/settlement, immutable history, rollback, historical receipt replay and physical PostgreSQL backup/restore. All records are isolated test fixtures. Real Chromium covers all three generated configurations, including mobile/manual-only, preparation and settlement; naturally selected ordinary incidents verify narrative text after refresh/navigation, absence of technical outcome labels, and automatic recovery from a transient checkpoint failure. Free Play additionally verifies the native hidden-tab notification and wallet/wage persistence. API coverage of every outcome is not a claim that all fifteen outcomes were separately played in Chromium; there is no separate post-resolution network-disconnect test beyond refresh/navigation and the checkpoint recovery test.
 
 **Release decision:** targeted implementation verified; six workflows green, Workshop red. Not merge-ready. Draft stays unmerged pending resolution or explicit owner decision. No deployment, owner character/database writes or new profession activation.
+
+
+## Steam Pump Maintenance and universal employment — PR #100, 2026-12-15
+
+Owner accepted and merged PR #98. This milestone starts from main `7a211d156fcd18fdb6d7a8414d78e3dffa21f762`. [Draft PR #100](https://github.com/Lucian2403/The-Pall/pull/100); implementation and test revision `ede86f0fcf97194dd06303571201da4f84513290`. The following evidence supersedes the prior release decision only for this milestone.
+
+### Architecture and scope audit
+
+- Both professions use the same authored reference contract generator, Activity Engine, persisted lifecycle, preparation, RNG, incident resolution, qualification, progression, objective settlement, notifications, workplace presentation and audio ownership. Coal-specific lifecycle functions and obsolete aliases were replaced, rather than wrapped. Procedural circumstances, compatible notices, equipment weights and narrative outcomes are authored by the family definition. The API uses contract identity and workplace, not Coal defaults for new employment. The unused EmploymentArtwork component was removed.
+- Board slot 1 remains Coal; slot 2 is Pump; Records is unavailable. Direct offers are independent per employer. Legacy single-direct-offer state is read compatibly without rerolling stored contracts; historical activity keys, receipts, settlement and notification fallbacks remain supported. Source-specific replacement and original Coal rules are retained.
+- Pump uses the approved 60/40 equipment distribution, existing 100/100 and 80/75 duration/stamina modifiers, 15 exact ordinary outcome texts and distinct guaranteed damaged-valve repair narration. Failed loosening leads to assistance; failed forcing leads to repair. Corrections use Safe costs and zero additional practice XP. Irreversible pressure failure produces Failed, zero wages, and no deduction of earned practice XP. Decision previews retain mechanics; results are narrative only. Strange Markings remains unchanged.
+- The shared qualifying-job ordinal enforces same-ordinary 2, any-dark 5 and same-repeatable-dark 30 boundaries. Failed/Abandoned do not advance it. Pressure Systems I uses existing qualification machinery.
+- Additive `0036_universal_employment.sql` extends the existing activity-key constraint and records workplace on notifications. The guarded local migration CLI is required for old local schemas. Fresh/upgrade rollback, backup/restore, preserved legacy records and rejection of production/remote/unconfirmed invocations were tested on disposable PostgreSQL only. No owner character/local database, deployment or production migration was performed.
+- Reviewed scope against the starting revision: no parallel engine, parallel generator, new gameplay subsystem, unrelated onboarding correction or Records activation. Approved family-specific authored content and legacy compatibility remain intentional. The historical broader acceptance matrix is not promoted wholesale.
+
+### Executed evidence
+
+| Workflow on implementation revision | Result |
+|---|---|
+| [Production RNG and real API/Chromium](https://github.com/Lucian2403/The-Pall/actions/runs/49581488992) | PASS |
+| [Free Play and PostgreSQL regression](https://github.com/Lucian2403/The-Pall/actions/runs/49581490377) | PASS |
+| [Frontend types](https://github.com/Lucian2403/The-Pall/actions/runs/49581489073) | PASS |
+| [HUD/audio](https://github.com/Lucian2403/The-Pall/actions/runs/49581488957) | PASS |
+| [Millhand Stage V/build](https://github.com/Lucian2403/The-Pall/actions/runs/49581489106) | PASS |
+| [Independent inventory windows](https://github.com/Lucian2403/The-Pall/actions/runs/49581488987) | PASS |
+| [Workshop UI](https://github.com/Lucian2403/The-Pall/actions/runs/49581489035) | FAIL — unchanged Stage VII label assertion; separately corrected in PR #99 |
+
+Production equipment draws (100,000 per family/channel, independent oracle, ±0.5 percentage-point overall tolerance and six-sigma conditional strata):
+
+| Profession/channel | First configuration | Second configuration | Third configuration |
+|---|---:|---:|---:|
+| Coal board | 24,784 | 35,102 | 40,114 |
+| Coal direct | 25,262 | 34,736 | 40,002 |
+| Pump board | 60,064 | 39,936 | — |
+| Pump direct | 60,058 | 39,942 | — |
+
+All distributions and condition/workload/demand independence checks pass. Production incident RNG: 360,000 Coal + 240,000 Pump draws, exact independent probability oracle and cooldown boundaries. Actual API/persistence: 120 consecutive direct lifecycles per family, including real random selection, replay, cancellation, breaks, offline blocking, checkpoints at 9999/10000ms, resolution, settlement and cooldown ordinals. All three Coal and both Pump board configurations complete cancellation, refresh, validation, work, settlement and replacement. Real Chromium covers Depot and Mechanical Yard, all generated equipment configurations, board/direct navigation, ordinary narration, refresh and recovery after a transient network interruption.
+
+Free Play passes 18 isolated action paths per profession: all 15 ordinary outcomes, mandatory corrections, both dark choices and abandonment. Exact authored text, costs, XP, settlement, notification-read non-resolution, immutable history and replay are asserted. Real same-character alternating employment exercises independent employers, retained legacy direct offer, qualification, ordinary/dark cooldown ordinals, Failed/Abandoned exclusions and workplace notification destinations. The independent probability oracle tests the five-job dark boundary; the active repeatable dark incident is also constrained by its 30-job boundary. Full Coal browser regression passes at 390px. API coverage of all outcomes does not mean every one of those branches was independently played in Chromium. No manual owner visual/audio acceptance is claimed.
+
+During development, stale page-title state and an old single-card browser expectation were corrected; both live board cards now receive the exact independent icon assertion. Latest implementation rerun passes the full Free Play workflow and RNG audit.
+
+### Separate Workshop investigation
+
+[Draft PR #99](https://github.com/Lucian2403/The-Pall/pull/99), `5e4d7ecf04665d3d26c8db59d299f7891a35d34b`, [actual Chromium workflow PASS](https://github.com/Lucian2403/The-Pall/actions/runs/49578492566). The reproduction logged an empty rendered label before opening Admin and `Stage 7 · Bellrunner` after waiting for the authorized controls and opening the disclosure. The observed cause is the collapsed disclosure, not a demonstrated missing asynchronous capability. The test waits for authorization and opens the disclosure before retaining the exact label/rewind assertions. No onboarding runtime edits, no test weakening and no Workshop correction in the Pump branch.
+
+### Missing assets and release decision
+
+See [Pump asset register](coal-unloading-assets.md#steam-pump-maintenance--outstanding-owner-assets-2026-12-15) for the Mechanical Yard environment, Maintenance Foreman, four optional incident illustrations, ambience and work cue, with formats, dimensions and registry paths. Neutral labelled development placeholders only; no permanent Coal artwork reuse. Final visual and audio acceptance is outstanding.
+
+Six of seven workflows are green on the tested implementation. Workshop is green independently in PR #99, but remains red on the Pump branch by design until the separate correction is integrated. PR #100 is functionally verified, draft, not ready for unconditional merge: separate Workshop integration, local upgrade when owner authorizes it, and final asset acceptance remain. No PR was merged.
