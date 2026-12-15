@@ -208,7 +208,7 @@
   .introduction-page .lore{
     max-width:73ch;
     margin:20px auto 4px;
-    font:400 clamp(17px,1.5vw,19px)/1.73 Georgia,'Times New Roman',serif;
+    font:700 clamp(17px,1.5vw,19px)/1.73 Georgia,'Times New Roman',serif;
     color:#2b1d13;
   }
   .introduction-page .lore p{margin:0 0 1.16em}

@@ -536,7 +536,7 @@
         color: var(--city-ink);
         border: 0;
         background: transparent;
-        font: 400 15px/1.3 var(--pall-font-reading, Georgia, serif);
+        font:700 15px/1.3 var(--pall-font-reading, Georgia, serif);
     }
     .search input::placeholder {
         color: #80694c;
@@ -565,7 +565,7 @@
         border-top-color: #b99a6d99;
         color: inherit;
         background: transparent;
-        font: 700 15px/1.2 var(--pall-font-reading, Georgia, serif);
+        font:700 15px/1.2 var(--pall-font-reading, Georgia, serif);
         cursor: pointer;
         flex-wrap: nowrap;
     }
@@ -614,7 +614,7 @@
     }
     .directory-item small {
         flex: none;
-        font: 400 11px/1.2 var(--pall-font-reading, Georgia, serif);
+        font:700 11px/1.2 var(--pall-font-reading, Georgia, serif);
         color: #67492d;
     }
     .directory-item.selected small {
@@ -660,7 +660,7 @@
         gap: 9px;
         margin: 5px 0 20px;
         font-size: clamp(24px, 2.35vw, 36px);
-        font-weight: 700;
+        font-weight:700;
         line-height: 1.13;
         border-bottom: 1px solid #8a603a;
         padding-bottom: 15px;
@@ -676,7 +676,7 @@
     }
     .details .walking-time {
         font-size: 17px;
-        font-weight: 700;
+        font-weight:700;
         margin: 24px 0;
     }
     .details .availability {
@@ -733,7 +733,7 @@
         padding: 5px 2px;
         min-height: 30px;
         cursor: pointer;
-        font: 400 13px var(--pall-font-reading, Georgia, serif);
+        font:700 13px var(--pall-font-reading, Georgia, serif);
     }
     .directory-toggle {
         display: none;
@@ -782,7 +782,7 @@
             color: var(--city-ink);
             background: transparent;
             border: 0;
-            font: 700 16px var(--pall-font-reading, Georgia, serif);
+            font:700 16px var(--pall-font-reading, Georgia, serif);
             cursor: pointer;
         }
         .directory:not(.expanded) .directory-body {

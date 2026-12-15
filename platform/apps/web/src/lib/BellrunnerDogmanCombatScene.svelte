@@ -672,7 +672,7 @@
   .fighter h3,.chronicle h3,.aftermath h3{margin:0;font:700 clamp(17px,1.35vw,23px)/1.2 Georgia,serif;color:#f4dfb8}
   .hp-value{white-space:nowrap;color:#e8bd7e;font:700 clamp(18px,1.6vw,25px)/1.2 Georgia,serif;
     font-variant-numeric:tabular-nums}
-  .hp-value span{font:400 13px/1.2 Georgia,serif;color:#e4c69a}
+  .hp-value span{font:700 13px/1.2 Georgia,serif;color:#e4c69a}
   .hp-track{height:12px;border:1px solid #967049;overflow:hidden;background:#0d0c0b;
     border-radius:2px;margin:10px 0}
   .hp-fill{display:block;height:100%;background:linear-gradient(90deg,#b89558,#f4d397);transition:width .2s ease}

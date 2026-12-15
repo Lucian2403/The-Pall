@@ -346,7 +346,7 @@
   .characters-page .roster-notice p{
     margin:0;
     color:#382719;
-    font:400 16px/1.5 Georgia,'Times New Roman',serif;
+    font:700 16px/1.5 Georgia,'Times New Roman',serif;
   }
   .characters-page .roster-notice{
     max-width:650px;
@@ -427,7 +427,7 @@
   .characters-page .card-details p{
     margin:0 0 10px;
     color:#352316;
-    font:400 16px/1.47 Georgia,'Times New Roman',serif;
+    font:700 16px/1.47 Georgia,'Times New Roman',serif;
     overflow-wrap:anywhere;
   }
   .characters-page .card-details .entry-muted{color:#644a32;font-size:15px}

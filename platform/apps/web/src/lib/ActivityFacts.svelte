@@ -14,7 +14,7 @@
  </dl>
 {/if}
 <style>
- .activity-facts{margin:0 0 16px;padding:4px 11px;border:1px solid #94704460;border-radius:6px;background:#b58a432b;color:var(--activity-ink,#20140c);font:400 16px/1.42 var(--pall-font-reading,Georgia,serif)}
+ .activity-facts{margin:0 0 16px;padding:4px 11px;border:1px solid #94704460;border-radius:6px;background:#b58a432b;color:var(--activity-ink,#20140c);font:700 16px/1.42 var(--pall-font-reading,Georgia,serif)}
  .activity-fact{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;padding:8px 2px;align-items:baseline;border-bottom:1px solid #94704455}
  .activity-fact:last-child{border-bottom:0}
  .activity-fact.icon-row{align-items:center}

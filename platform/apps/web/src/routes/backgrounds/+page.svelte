@@ -403,7 +403,7 @@
     padding:11px clamp(12px,2vw,22px);
     border-width:23px 29px 22px;
     border-image-width:23px 29px 22px;
-    font:400 clamp(16px,1.5vw,18px)/1.55 Georgia,'Times New Roman',serif;
+    font:700 clamp(16px,1.5vw,18px)/1.55 Georgia,'Times New Roman',serif;
     color:#342216;
   }
   .backgrounds-page .state-notice{
@@ -502,7 +502,7 @@
     color:#27180e;
   }
   .backgrounds-page .origin-text>span{
-    font:400 15px/1.45 Georgia,'Times New Roman',serif;
+    font:700 15px/1.45 Georgia,'Times New Roman',serif;
     color:#352519;
   }
   .backgrounds-page .origin-text small{
@@ -510,7 +510,7 @@
     margin-top:auto;
     padding-top:8px;
     border-top:1px solid #b79a72;
-    font:400 14px/1.45 Georgia,'Times New Roman',serif;
+    font:700 14px/1.45 Georgia,'Times New Roman',serif;
     color:#4b3321;
   }
   .backgrounds-page .origin-text small em{
@@ -523,7 +523,7 @@
     padding:13px 18px 14px;
     border-width:25px 29px 23px;
     border-image-width:25px 29px 23px;
-    font:400 15px/1.55 Georgia,'Times New Roman',serif;
+    font:700 15px/1.55 Georgia,'Times New Roman',serif;
   }
   .backgrounds-page .approved-ending p{
     margin:0 0 10px;
@@ -555,7 +555,7 @@
   }
   .backgrounds-page .character-preview p{
     color:#352519;
-    font:400 15px/1.53 Georgia,'Times New Roman',serif;
+    font:700 15px/1.53 Georgia,'Times New Roman',serif;
     overflow-wrap:anywhere;
   }
   .backgrounds-page .character-preview .entry-muted{
