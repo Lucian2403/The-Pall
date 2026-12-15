@@ -31,6 +31,10 @@ export const STEAM_PUMP_MAINTENANCE = {
     {id: "basic-tools", label: "Basic tools", durationPercent: 100, costPercent: 100},
     {id: "maintenance-toolkit", label: "Maintenance toolkit", durationPercent: 80, costPercent: 75},
   ],
+  equipmentConfigurations: [
+    {equipment: ['basic-tools'], weight: 60},
+    {equipment: ['basic-tools','maintenance-toolkit'], weight: 40},
+  ],
   notices: [
     {
       id: "pump-leak",
@@ -56,6 +60,8 @@ export const STEAM_PUMP_MAINTENANCE = {
   incidents: [
     {
       id: "stubborn-valve",
+      narration: {"safe":"With some assistance, you manage to loosen the valve and get back to work.","skilled":{"success":"You work the valve loose. It turns without much resistance now.","failure":"Despite your efforts, the valve won't move. You'll need someone to help you with it."},"risky":{"success":"It takes some force, but you manage to turn the valve without damaging it.","failure":"You damage the valve trying to force it open. It'll need repairing before you can continue."}},
+      riskyCorrection: {label: "Repair valve", description: "The damaged valve has been repaired and is working properly again."},
       name: "Stubborn valve",
       description: "The valve won't turn. It seems to be stuck.",
       classification: "external",
@@ -92,6 +98,7 @@ export const STEAM_PUMP_MAINTENANCE = {
     },
     {
       id: "damaged-tool",
+      narration: {"safe":"You get a replacement for the damaged tool and carry on with the repair.","skilled":{"success":"You manage to repair the tool. It's fit to use again.","failure":"The repair doesn't hold when you try using the tool again. You'll need a replacement."},"risky":{"success":"Despite its condition, the tool holds up while you work.","failure":"The tool breaks while you're using it. You'll have to get another one."}},
       name: "Damaged tool",
       description: "The tool you're using is damaged. It might not hold if you carry on with it.",
       classification: "external",
@@ -127,6 +134,7 @@ export const STEAM_PUMP_MAINTENANCE = {
     },
     {
       id: "pressure-buildup",
+      narration: {"safe":"You gradually release the pressure until it's safe to carry on with the repair.","skilled":{"success":"You adjust the regulator and bring the pressure back to normal.","failure":"Adjusting the regulator hasn't brought the pressure down. You'll have to release it manually."},"risky":{"success":"You manage to carry on with the repair without causing any damage to the pump.","failure":"The pump has been damaged and is no longer working. You'll receive nothing for the job."}},
       name: "Unexpected pressure buildup",
       description: "The pressure in the pump is rising while you're working on it.",
       classification: "avoidable",

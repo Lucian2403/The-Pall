@@ -6,7 +6,7 @@ import {clampCondition,conditionMultiplier,CONDITION_UNITS_PER_POINT as U,type C
 import {validateWorkPlan,type WorkPlan,type WorkCosts} from '../character/productive-work.js';
 import {exactXp,type ExactXp} from '../character/progression.js';
 import {REFERENCE_JOBS} from './reference-catalogue.js';
-import {APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute} from './definitions.js';
+import {activeEmploymentFamily,APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute} from './definitions.js';
 
 export type EmploymentApproach=keyof typeof APPROACHES;
 export type Performance='excellent'|'satisfactory'|'poor'|'failed'|'abandoned';
@@ -135,6 +135,13 @@ export function incidentOutcomeNarration(incident:Incident,description:string):s
  if(description===incident.riskyFailure.description)return narration.risky.failure;
  return description;
 }
+/** Mandatory correction reuses the safe action, unless the definition authors a distinct repair. */
+export function employmentCorrection(incident:Incident,profile?:'skilled'|'risky'){
+ if(profile==='risky'&&incident.riskyCorrection)return incident.riskyCorrection;
+ const safe=incident.actions.find(a=>a.profile==='safe');
+ if(!safe)throw Error('employment_correction_missing');
+ return {label:safe.label,description:resolveEmploymentOrdinary(incident,safe,true).description};
+}
 export function resolveEmploymentOrdinary(incident:Incident,action:ActionMetadata,success:boolean){
   if(!incident.actions.includes(action))throw Error('invalid_employment_action');
   if(action.profile==='safe'&&!success)throw Error('guaranteed_action_failed');
@@ -188,19 +195,20 @@ export function employmentActionXp(action:ActionMetadata,rawAtCommit:number,succ
   const learning=employmentLearningPercent(rawAtCommit,action.recommendedMajor);
   return exactXp(BigInt(action.basePracticeXp)*BigInt(learning.numerator)*(success?4n:3n),4n*BigInt(learning.denominator));
 }
-/** Initial Coal objective predicates: incomplete delivery/major loss fails;
- * minor loss caps Poor; no additional loss satisfies careful bonus.
- * Other families remain gated until their predicates are implemented. */
-export function evaluateCoalSettlement(contract:ImmutableContract,progressMs:number,durationMs:number,elapsedMs:number,lossPercentagePoints:number,abandoned:boolean){
-  if(contract.family!=='coal-unloading')throw Error('employment_family_gated');
+/** Shared performance and pay, with objective predicates for enabled contracts. */
+export function evaluateEmploymentSettlement(contract:ImmutableContract,progressMs:number,durationMs:number,elapsedMs:number,lossPercentagePoints:number,abandoned:boolean){
+  if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
   const p=nonnegative(progressMs),d=nonnegative(durationMs),elapsed=nonnegative(elapsedMs),loss=nonnegative(lossPercentagePoints,100);
   if(d===0n||p>d)throw Error('invalid_employment_progress');
   const usableNumerator=p*100n-loss*d;
   const usable=frac(usableNumerator<0n?0n:usableNumerator,100n*d);
   const o=contract.objectives;
+  // Pump functionality follows the authored terminal 100-point loss; Coal
+  // retains its original significant-cargo-loss threshold. No simulation.
+  const majorLoss=o.primary==='restore-functionality'||o.primary==='restore-without-additional-damage'?loss===100n:loss>=30n;
   let performance:Performance;
   if(abandoned)performance='abandoned';
-  else if(p<d||loss>=30n||(o.poorOverrunThroughSeconds!==null&&elapsed>BigInt(Math.round(o.poorOverrunThroughSeconds*1000))))performance='failed';
+  else if(p<d||majorLoss||(o.poorOverrunThroughSeconds!==null&&elapsed>BigInt(Math.round(o.poorOverrunThroughSeconds*1000))))performance='failed';
   else if(loss>0n||(o.deadlineSeconds!==null&&elapsed>BigInt(Math.round(o.deadlineSeconds*1000))))performance='poor';
   else if(o.qualityBonus!==null?loss===0n:o.bonusWithinSeconds!==null&&elapsed<=BigInt(Math.round(o.bonusWithinSeconds*1000)))performance='excellent';
   else performance='satisfactory';
