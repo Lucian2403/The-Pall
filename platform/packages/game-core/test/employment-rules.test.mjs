@@ -195,3 +195,25 @@ test('SET usable fraction exact boundaries and overdue cannot improve worse outc
  assert.equal(evaluateCoalSettlement(urgent,p,p,375001,10,false).performance,'failed');
  assert.equal(evaluateCoalSettlement(urgent,p,p,375001,30,true).performance,'abandoned');
 });
+
+test('INC all approved action metadata and outcome chance ceilings, with no extra condition cost',()=>{
+ for(const def of Object.values(REFERENCE_JOBS))for(const incident of def.incidents)for(const action of incident.actions){
+  const stats={STR:5,DEX:5,INT:5},low={STR:3,DEX:3,INT:3};
+  assert.equal(number(employmentActionChance(action,0,low,condition())),number(employmentActionChance(action,0,stats,condition())));
+  for(const attribute of Object.keys(stats)){
+   const raised={...stats,[attribute]:8};
+   const base=action.baseSuccessPercent;
+   const want=action.profile==='safe'?100:Math.min(action.ceilingPercent,base+(action.attribute===attribute?9:0));
+   assert.ok(Math.abs(100*number(employmentActionChance(action,0,raised,condition()))-want)<1e-8);
+  }
+  const high={STR:100,DEX:100,INT:100};
+  const max=action.profile==='safe'?100:Math.min(action.ceilingPercent,action.baseSuccessPercent+30+(action.attribute?285:0));
+  assert.ok(Math.abs(100*number(employmentActionChance(action,6,high,condition()))-max)<1e-8);
+  const costs=employmentActionCost(action);
+  assert.equal(costs.durationMs,action.durationSeconds*1000);
+  assert.equal(costs.costs.stamina+costs.costs.composure,action.costPoints*U);
+  if(action.profile==='skilled')assert.equal(resolveEmploymentOrdinary(incident,action,false).correctionRequired,true);
+  assert.equal(number(employmentActionXp(action,action.recommendedMajor,true)),action.basePracticeXp);
+  assert.equal(number(employmentActionXp(action,action.recommendedMajor,false)),action.basePracticeXp*.75);
+ }
+});
