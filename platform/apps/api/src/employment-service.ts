@@ -3,7 +3,7 @@
 import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,issueCoalBoard,issueCoalDirect,acceptCoalOffer,inspectCoalOffer,prepareCoalOffer,markCoalStarted,cancelCoalOffer,
- quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,
+ quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
  exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
@@ -60,7 +60,7 @@ function choiceProjection(state:EmploymentState,runtime:ConditionActivityRuntime
  if(w.correctionPending){
   const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
   if(!incident||!active.correctionRequired)throw Error('employment_correction_missing');
-  return {description:active.feedback?null:active.outcome,choices:[{id:'correct',label:incident.actions[0].label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
+  return {description:active.feedback?null:active.outcome?incidentOutcomeNarration(incident,active.outcome):null,choices:[{id:'correct',label:incident.actions[0].label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
  }
  if(active.selection.kind==='dark')return {description:a.contract.darkDescription,choices:[
   {id:'examine',label:'Examine markings',durationSeconds:STRANGE_MARKINGS.examine.durationSeconds,resource:'composure',costPoints:STRANGE_MARKINGS.examine.costPoints,successPercent:100},
@@ -165,7 +165,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     if(current.correctionPending){
      if(c.choice!=='correct'||!run.correctionRequired)throw Error('employment_invalid_choice');
      action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:'physical',costs:{stamina:CORRECTION_PROFILE.costPoints*U,composure:0}};
-     run={...run,correctionRequired:false,outcome:'The required correction is complete.'};
+     const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
+     const safe=incident?.actions.find(a=>a.profile==='safe');
+     if(!incident||!safe)throw Error('employment_correction_missing');
+     run={...run,correctionRequired:false,outcome:resolveEmploymentOrdinary(incident,safe,true).description};
     }else if(run.selection.kind==='dark'){
      if(c.choice!=='examine'&&c.choice!=='ignore')throw Error('employment_invalid_choice');
      action=c.choice==='examine'?{kind:'resolve',durationMs:STRANGE_MARKINGS.examine.durationSeconds*1000,context:'mental',costs:{stamina:0,composure:STRANGE_MARKINGS.examine.costPoints*U}}:
@@ -230,17 +233,22 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const dialogue=a?EMPLOYER_DIALOGUE[a.contract.employer]:null;
  const employerLine=!dialogue||!a||location.travelling||location.id!==a.contract.workplace?null:
   a.phase==='reported'?dialogue.Report:a.phase==='inspected'||a.phase==='prepared'?
-  a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id!=='manual-carrying')?EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
+  a.contract.family==='coal-unloading'&&!a.contract.equipmentOptions.some(e=>e.id==='handcart')?
+  a.contract.equipmentOptions.some(e=>e.id==='wheelbarrow')?EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly:EMPLOYER_CONTEXT_VARIANTS.manualOnly:dialogue['Inspect / prepare']:
   a.phase==='started'?dialogue.Start:null;
  const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
  const visible=(contract:ImmutableContract)=>publicOffer(contract,Boolean(state.discoveredConditions?.includes(contract.identity.contractId)||(a?.contract.identity.contractId===contract.identity.contractId&&['inspected','prepared','started'].includes(a.phase))));
  const showSettlement=Boolean(state.lastResult&&!state.settlementDismissed&&!a&&location.id==='depot'&&!location.travelling);
  const completedAction=runtime.currentProductiveState;
- const incidentFeedback=showSettlement?state.lastIncidentFeedback??null:
+ const selection=state.active?.selection;
+ const selectedIncident=a?.contract.incidentCatalogue.find(i=>selection?.kind==='ordinary'&&i.id===selection.id);
+ const feedback=showSettlement?state.lastIncidentFeedback??null:
   state.active&&completedAction?.checkpointResolved&&completedAction.phase!=='resolving_incident'?state.active.feedback??null:null;
+ const narrate=(description:string)=>selectedIncident?incidentOutcomeNarration(selectedIncident,description):description;
+ const incidentFeedback=feedback?{...feedback,description:narrate(feedback.description)}:null;
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
-  quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome??null:null,
+  quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
   coins,progression,...await activityStatus(db,id,activity)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
  return response;
