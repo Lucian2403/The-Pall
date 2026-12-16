@@ -19,18 +19,21 @@
 
  type Slot={position:number;status:'offered'|'reserved'|'unavailable'|'disabled';offer?:Offer};
  type Choice={id:string;label:string;durationSeconds:number;resource:string;costPoints:number;successPercent:number;failure?:string|null};
- type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string};
- type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;requestWork:{employerId:string}|null;
+ type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string;employer?:string};
+ type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string}[];requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
+ let selectedNpc=$state<string|null>(null);
  let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
  const accepted=$derived(snapshot?.accepted??null);
+ const activeEmployer=$derived(accepted?.contract.employer??selectedNpc??snapshot?.directEmployerId??(snapshot?.showSettlement?snapshot.lastResult?.employer??null:null)??(mode!=='board'?employmentLocations[mode].npcs[0]?.employerId:null));
+ const npcHasWork=$derived(Boolean(snapshot?.requestWork&&snapshot.employers?.some(e=>e.employerId===activeEmployer)));
  const run=$derived(snapshot?.activity?.accountingPolicy==='productive_work'&&snapshot.activity.id===accepted?.runId?snapshot.activity:null);
  const active=$derived(Boolean(accepted?.phase==='started'&&run&&activityRunning(run)));
  function distance(offer:Offer){
@@ -48,7 +51,7 @@
   if(id==='approach')approach=value as EmploymentApproach;
  }
  function startWork(){
-  if(accepted&&quote)command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
+  if(accepted&&quote)command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,...(accepted.contract.resource==='composure'?{composureUnits:quote.costs.composure}:{staminaUnits:quote.costs.stamina}),confirmed:true});
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
@@ -57,7 +60,7 @@
   const current=next.accepted;
   if(current){
    const changedContract=before?.contract.identity.contractId!==current.contract.identity.contractId;
-   if(changedContract)reviewRequired=false;
+   if(changedContract){reviewRequired=false;selectedNpc=current.contract.employer;}
    const saved=current.preparation;
    const changedPreparation=saved&&(changedContract||before?.preparation?.equipment!==saved.equipment||before?.preparation?.approach!==saved.approach);
    if(saved&&changedPreparation){equipment=saved.equipment;approach=saved.approach;}
@@ -117,8 +120,8 @@
   void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,contractId,...extra});
  }
  function employerCommand(kind:'request-work'|'decline-work'){
-  if(!snapshot?.requestWork||uncertain||busy)return;
-  void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,employerId:snapshot.requestWork.employerId});
+  if(!snapshot?.requestWork||uncertain||busy||!npcHasWork||!activeEmployer)return;
+  void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,employerId:kind==='decline-work'?snapshot.directEmployerId:activeEmployer});
  }
  function workCommand(kind:string,extra:Record<string,unknown>={}){
   if(accepted&&run)command(kind,accepted.contract.identity.contractId,{runId:run.id,workRevision:run.work.revision,...extra});
@@ -164,7 +167,7 @@
    {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
    {#if !busy&&!uncertain}<button class="activity-action activity-secondary" onclick={()=>void refresh()}>Retry</button>{/if}
   {:else}
-   {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted}
+   {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted&&(!snapshot.lastResult.employer||snapshot.lastResult.employer===activeEmployer)}
     <section aria-label="Employment settlement" class="settlement">
      <h2 class="activity-title">{titleCase(snapshot.lastResult.performance)}</h2>
      <blockquote class="npc-speech">“{snapshot.lastResult.dialogue}”</blockquote>
@@ -218,7 +221,7 @@
 
      {#if accepted.phase!=='started'}<button class="activity-action activity-secondary" disabled={busy||!!uncertain} onclick={()=>command('cancel',offer.identity.contractId)}>Cancel before starting</button>{/if}
     </section>
-   {:else if snapshot.directRequested}
+   {:else if snapshot.directRequested&&snapshot.directEmployerId===activeEmployer}
     <section aria-label="Direct employment">
      {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
      {#if snapshot.direct}
@@ -229,7 +232,7 @@
      {:else}<p class="activity-explanation">No work available.</p>{/if}
      <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
-   {:else if snapshot.requestWork}
+   {:else if npcHasWork}
     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>Request Work</button>
    {/if}
   {/if}
@@ -238,7 +241,7 @@
 
 <main class="employment second-job" class:depot={mode!=='board'} aria-label={mode==='board'?'Job Board':employmentLocations[mode].name} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
  {#if mode!=='board'}
-  <EmploymentLocationScene location={mode} panel={workplacePanel}/>
+  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={activeEmployer} onSelectEmployer={id=>{selectedNpc=id;}}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
