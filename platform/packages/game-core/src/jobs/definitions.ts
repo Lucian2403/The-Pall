@@ -4,6 +4,10 @@ export type {MajorSkill, Specialization} from '../character/progression-identiti
 
 export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const);
 export type JobFamily=typeof JOB_FAMILIES[number];
+/** Runtime enablement, independent of the full reviewed reference catalogue. */
+export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance'] as const satisfies readonly JobFamily[]);
+export type ActiveEmploymentFamily=typeof ACTIVE_EMPLOYMENT_FAMILIES[number];
+export function activeEmploymentFamily(value:unknown):value is ActiveEmploymentFamily{return ACTIVE_EMPLOYMENT_FAMILIES.some(f=>f===value);}
 export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
 export type Workload=typeof WORKLOADS[number];
 export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
@@ -36,6 +40,8 @@ export type Incident=Readonly<{
  actions:readonly ActionMetadata[];
  /** Authored post-decision copy, independent of mechanical consequences. */
  narration?:Readonly<{safe:string;skilled:Readonly<{success:string;failure:string}>;risky:Readonly<{success:string;failure:string}>}>;
+ /** A distinct mandatory corrective action where the failed risky act damaged the equipment. */
+ riskyCorrection?:Readonly<{label:string;description:string}>;
  skilledFailure:Readonly<{description:string;correctionRequired:true}>;
  riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;
@@ -44,6 +50,8 @@ export type Definition=Readonly<{
  difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
  resource:JobResource; requirements:Requirements;
  workloads:Readonly<Record<Workload,WorkloadTerms>>; conditions:readonly ConditionId[];
+ /** Authored compatible employer knowledge for genuine procedural issuance. */
+ generationCircumstances?:readonly Readonly<{condition:ConditionId;knownFacts:KnownFacts;demands?:readonly Demand[]}>[];
  equipment:readonly Equipment[]; equipmentConfigurations?:readonly EquipmentConfiguration[]; notices:readonly Notice[];
  objectives:Readonly<{standardPrimary:Objective; carefulPrimary:Objective; carefulBonus:Objective}>;
  incidents:readonly Incident[];

@@ -1,9 +1,10 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import type {GameNotification,NotificationInbox,ActivityStatusSnapshot} from '@the-pall/game-core';
+  import type {EmploymentLocationId} from './city-map-assets';
   import ShellServiceControl from './ShellServiceControl.svelte';
   import {playActivityCompletionSfx} from './pall-audio';
-  let {characterId,inbox,employmentContext=null}:{characterId:string;inbox:NotificationInbox;employmentContext?:'board'|'depot'|null}=$props();
+  let {characterId,inbox,employmentContext=null}:{characterId:string;inbox:NotificationInbox;employmentContext?:'board'|EmploymentLocationId|null}=$props();
   let current=$state<NotificationInbox>({items:[],unread:0});
   let open=$state(false),pending=$state(false),error=$state('');
   let toast=$state<GameNotification|null>(null);
@@ -11,7 +12,7 @@
   let owner='';
   const seen=new Set<string>();
   function shownInScene(item:GameNotification){
-    return employmentContext!==null&&(item.kind==='employment.accepted'||(employmentContext==='depot'&&(item.kind==='employment.incident'||item.kind==='employment.settlement')));
+    return employmentContext!==null&&((employmentContext==='board'&&item.kind==='employment.accepted')||(employmentContext!=='board'&&item.kind.startsWith('employment.')&&item.href?.endsWith('?view='+encodeURIComponent(employmentContext))));
   }
   function dismiss(){clearTimeout(timer);toast=null;}
   function apply(id:string,next:NotificationInbox){

@@ -6,7 +6,7 @@
  import ActivityIncidentOutcome from './ActivityIncidentOutcome.svelte';
  import JobNoticeCard from './JobNoticeCard.svelte';
  import EmploymentLocationScene from './EmploymentLocationScene.svelte';
- import {employmentAssets} from './city-map-assets';
+ import {employmentAssets,employmentLocations,type EmploymentLocationId} from './city-map-assets';
  import {claimDepotAmbience,playEmploymentStartCue} from './pall-audio';
  import type {PreviewJob} from './job-board-preview';
  import {formatDuration} from './format-duration';
@@ -24,7 +24,7 @@
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
- let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|'depot';city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
+ let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
  let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
@@ -135,10 +135,14 @@
   employment_schema_missing:'Employment is unavailable. The local database needs updating.'
  };
  function friendlyError(code:unknown){return typeof code==='string'&&errorLabels[code]?errorLabels[code]:'Could not complete the action. Try again.';}
+ // A workplace can change without this component remounting. Svelte cleans up
+ // the prior claim when the destination changes or the scene is left.
+ $effect(()=>{
+  if(mode!=='board'&&employmentLocations[mode].ambience==='depot')return claimDepotAmbience();
+ });
  onMount(()=>{
-  const release=mode==='depot'?claimDepotAmbience():undefined;
   void refresh();
-  return ()=>{disposed=true;release?.();};
+  return ()=>{disposed=true;};
  });
 </script>
 
@@ -153,7 +157,7 @@
  {#if uncertain}<div class="activity-reading"><button class="activity-action activity-secondary" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button></div>{/if}
 {/snippet}
 
-{#snippet depotPanel()}
+{#snippet workplacePanel()}
  <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
   {@render statusMessages()}
   {#if !snapshot}
@@ -168,7 +172,13 @@
      {#if snapshot.lastResult.rankGained}<p class="rank-award">{snapshot.lastResult.specialization} I acquired.</p>{/if}
     </section>
    {/if}
-   {#if accepted}
+   {#if accepted&&accepted.contract.workplace!==mode}
+    <section aria-label="Current employment"><h2 class="activity-title">{accepted.contract.name}</h2>
+     {@render terms(accepted.contract,true)}
+     <a class="activity-action activity-primary" href={mapHref+'?view='+encodeURIComponent(accepted.contract.workplace)}>Go to {accepted.contract.workplaceName}</a>
+     {#if accepted.phase!=='started'}<button class="activity-action activity-secondary" disabled={busy||!!uncertain} onclick={()=>command('cancel',accepted!.contract.identity.contractId)}>Cancel before starting</button>{/if}
+    </section>
+   {:else if accepted}
     {@const offer=accepted.contract}
     <section aria-label="Current employment">
      <h2 class="activity-title">{offer.name}</h2>
@@ -226,9 +236,9 @@
  </aside>
 {/snippet}
 
-<main class="employment second-job" class:depot={mode==='depot'} aria-label={mode==='board'?'Job Board':'Depot'} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
- {#if mode==='depot'}
-  <EmploymentLocationScene location="depot" panel={depotPanel}/>
+<main class="employment second-job" class:depot={mode!=='board'} aria-label={mode==='board'?'Job Board':employmentLocations[mode].name} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
+ {#if mode!=='board'}
+  <EmploymentLocationScene location={mode} panel={workplacePanel}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}

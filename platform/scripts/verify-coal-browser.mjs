@@ -54,7 +54,8 @@ export async function runCoalBrowser(characterId,advance,audit){
    const {data}=await cmd('Page.captureScreenshot',{format:'jpeg',quality:85,clip:result.clip,captureBeyondViewport:true,fromSurface:true});
    for(let offset=0;offset<data.length;offset+=2000)console.log('TYPOGRAPHY_IMAGE '+label+' '+offset+' '+data.slice(offset,offset+2000));
   };
-  const depotReady=()=>until(()=>evalJS("!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()==='Depot'"),'Depot scene');
+  const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
+  const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard')await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');};
   const reload=async()=>{await cmd('Page.reload');await depotReady();};
   const navigateLink=(label)=>until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.nav-entry')].find(a=>a.querySelector('.nav-text')?.textContent.trim()===${JSON.stringify(label)});if(!a)return false;a.click();return true})()`),'navigate '+label);
   const currentScene=async()=>{
@@ -70,26 +71,46 @@ export async function runCoalBrowser(characterId,advance,audit){
    assert.equal(await evalJS("!!document.querySelector('.hero-portrait')&&!!document.querySelector('.attribute-panel')&&!!document.querySelector('.skill-category')"),true);
   };
   await cmd('Page.enable');await cmd('Runtime.enable');
-  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.sceneTransitions=0;const nativePush=history.pushState.bind(history);history.pushState=function(...args){if(String(args[2]).split('?')[0].endsWith('/scene'))window.sceneTransitions++;return nativePush(...args)};window.confirmCalls=[];window.confirm=(message)=>{window.confirmCalls.push(message);return true};document.cookie='pall_timed_actions=off; path=/';const NativeAudio=window.Audio;window.workTracks=[];window.Audio=function(...args){const audio=new NativeAudio(...args);if(String(args[0]).endsWith('/work/coal-unloading.mp3'))window.workTracks.push(audio);return audio};window.Audio.prototype=NativeAudio.prototype;"});
+  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.sceneTransitions=0;const nativePush=history.pushState.bind(history);history.pushState=function(...args){if(String(args[2]).split('?')[0].endsWith('/scene'))window.sceneTransitions++;return nativePush(...args)};window.confirmCalls=[];window.confirm=(message)=>{window.confirmCalls.push(message);return true};document.cookie='pall_timed_actions=off; path=/';const NativeAudio=window.Audio;window.workTracks=[];window.depotTracks=[];window.Audio=function(...args){const audio=new NativeAudio(...args);if(String(args[0]).endsWith('/work/coal-unloading.mp3'))window.workTracks.push(audio);if(String(args[0]).endsWith('/depot-ambience.mp3'))window.depotTracks.push(audio);return audio};window.Audio.prototype=NativeAudio.prototype;"});
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-  await cmd('Page.navigate',{url:rootHref+'?view=depot'});
-  await selectLocation('Depot');await button('Walk there');await depotReady();
+  await cmd('Page.navigate',{url:rootHref+'?view='+workplace});
+  await selectLocation(workplaceName);await button('Walk there');await depotReady();
+  // Both employment destinations own the same one-loop Depot recording, never
+  // a second Pump-only soundscape. The real browser builds the audio element.
+  await until(()=>evalJS("window.depotTracks.length===1&&window.depotTracks[0].loop===true"),workplaceName+' shared Depot ambience owner');
   await text('Request Work');
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
-   for(let job=0;job<40&&(checked<2||configurations.size<3||ordinaryChecked===0);job++){
-    await button('Request Work');await text('Accept Job');
-    const offered=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
-    const options=offered.direct.equipmentOptions,selected=options.at(-1).id;
+   for(let job=0;job<40&&(checked<2||configurations.size<expectedConfigurations||ordinaryChecked===0);job++){
+    let offered;
+    const fromBoard=job===0&&workplace==='mechanical-yard';
+    if(fromBoard){
+     await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
+     await selectLocation('Job Board');await button('Walk there');
+     await text('Steam Pump Maintenance');
+     const board=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
+     assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer,undefined);
+     offered=board.board[1].offer;
+    }else{
+     await button('Request Work');await text('Accept Job');
+     offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
+    }
+    const options=offered.equipmentOptions,selected=options.at(-1).id;
     configurations.add(options.length);
     for(const item of options)await text(item.label);
     await cmd('Emulation.setDeviceMetricsOverride',{width:options.length===1?390:1440,height:options.length===1?844:1000,deviceScaleFactor:1,mobile:options.length===1});
-    await button('Accept Job');await button('Inspect');
+    if(fromBoard){
+     await until(()=>evalJS("(()=>{const card=[...document.querySelectorAll('[data-job]')].find(e=>e.innerText.includes('Steam Pump Maintenance'));const button=card?.querySelector('.accept');if(!button||button.disabled)return false;button.click();return true})()"),'accept Pump slot 2');
+     await text('Go to Mechanical Yard');
+     await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a.activity-action')].find(e=>e.textContent.trim()==='Go to Mechanical Yard');if(!a)return false;a.click();return true})()"),'go to Mechanical Yard');
+     await selectLocation(workplaceName);await button('Walk there');await depotReady();
+    }else await button('Accept Job');
+    await button('Inspect');
     await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
-    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
+    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
     if(options.length>1)await setSelect(selected);
     await setSelect('rushed');await button('Review');
     await text('Start Work');
@@ -125,7 +146,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.ok(shown.includes(authoritative.incident.description));
     assert.equal(authoritative.activity.work.state.progressMs,10000);
     await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
-    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
     const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
     if(selection.kind==='ordinary')ordinaryChecked++;
@@ -138,13 +159,13 @@ export async function runCoalBrowser(characterId,advance,audit){
     const completed=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     assert.equal(feedback,completed.incidentFeedback.description);
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
-    await navigateLink('Character');await characterReady('Depot');await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
-   assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,3,'All three generated equipment configurations completed in Chromium');
-   console.log('PASS real Chromium all three generated equipment configurations, ordinary narration, checkpoint, refresh, navigation and network interruption audit');
+   assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,expectedConfigurations,'All generated equipment configurations completed in Chromium');
+   console.log('PASS real Chromium '+workplaceName+' all generated configurations, ordinary narration, checkpoint, refresh, navigation and network interruption audit');
    return;
   }
   const coinBalance=()=>evalJS("Number(document.querySelector('.coin-stat strong')?.textContent)");
@@ -179,10 +200,10 @@ export async function runCoalBrowser(characterId,advance,audit){
   await until(()=>evalJS("!!document.querySelector('[data-job] .accept')"),'notice directly actionable');
   assert.equal(await evalJS("document.querySelector('[data-job] .notice-select')===null"),true);
   await until(()=>evalJS("(()=>{const card=document.querySelector('[data-job]'),icons=[...card.querySelectorAll('.terms [data-ui-icon]')],frame=card.querySelector('.accept .action-frame');return icons.length===3&&icons.every(i=>i.querySelector('img').naturalWidth===1254)&&frame?.naturalWidth===2048&&frame.naturalHeight===682})()"),'supplied notice icons and action frame decoded');
-  assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job] .terms [data-ui-icon]')].map(i=>i.dataset.uiIcon)"),['pay','work','distance']);
+  assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job]')].map(card=>[...card.querySelectorAll('.terms [data-ui-icon]')].map(i=>i.dataset.uiIcon))"),[['pay','work','distance'],['pay','work','distance']]);
   assert.equal(await evalJS("(()=>{const icons=[...document.querySelectorAll('[data-job] .terms [data-ui-icon]')];return icons.every(i=>i.offsetWidth===28&&i.offsetHeight===28&&getComputedStyle(i.querySelector('img')).objectFit==='contain')})()"),true);
   assert.equal(await evalJS("(()=>{const r=document.querySelector('[data-job] .accept .action-frame').getBoundingClientRect();return Math.abs(r.width/r.height-2048/682)<.01})()"),true);
-  assert.equal(await evalJS("(()=>{const s=getComputedStyle(document.querySelector('[data-job] .accept'));return s.fontWeight==='400'&&s.webkitTextStrokeWidth==='0.12px'&&s.fontSynthesisWeight==='none'&&s.textShadow==='none'})()"),true);
+  assert.equal(await evalJS("(()=>{const s=getComputedStyle(document.querySelector('[data-job] .accept'));return s.fontWeight==='700'&&s.webkitTextStrokeWidth==='0.12px'&&s.fontSynthesisWeight==='none'&&s.textShadow==='none'})()"),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   assert.equal(await evalJS('document.documentElement.scrollWidth<=innerWidth+1'),true);
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
@@ -190,7 +211,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.equal(await evalJS("document.querySelector('[data-job]').parentElement.querySelector('.panel')!==null"),false);
   // Single-line actions use identical dimensions within each step; long choice
   // descriptions may grow rather than truncating their consequences.
-  const equalActions=(labels,context)=>until(()=>evalJS(`(()=>{const scope=document.querySelector('[aria-label="Current employment"]');if(!scope)return false;const actions=${JSON.stringify(labels)}.map(label=>[...scope.querySelectorAll('.activity-action')].find(a=>a.textContent.trim()===label));if(actions.some(a=>!a))return false;const first=actions[0];return actions.every(a=>a.offsetWidth===first.offsetWidth&&a.offsetHeight===first.offsetHeight&&getComputedStyle(a).fontWeight==='400'&&getComputedStyle(a).fontSynthesisWeight==='none'&&getComputedStyle(a).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(a).textShadow==='none'&&getComputedStyle(a,'::before').borderImageSource.includes(a.classList.contains('activity-primary')?'accept-frame-dark.webp':'accept-frame-light.webp'))})()`),context);
+  const equalActions=(labels,context)=>until(()=>evalJS(`(()=>{const scope=document.querySelector('[aria-label="Current employment"]');if(!scope)return false;const actions=${JSON.stringify(labels)}.map(label=>[...scope.querySelectorAll('.activity-action')].find(a=>a.textContent.trim()===label));if(actions.some(a=>!a))return false;const first=actions[0];return actions.every(a=>a.offsetWidth===first.offsetWidth&&a.offsetHeight===first.offsetHeight&&getComputedStyle(a).fontWeight==='700'&&getComputedStyle(a).fontSynthesisWeight==='none'&&getComputedStyle(a).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(a).textShadow==='none'&&getComputedStyle(a,'::before').borderImageSource.includes(a.classList.contains('activity-primary')?'accept-frame-dark.webp':'accept-frame-light.webp'))})()`),context);
   await button('Accept Job');
   await until(()=>evalJS("document.querySelector('[aria-label=\"Current employment\"] h2')?.textContent.trim()==='Coal Unloading'"),'accepted contract');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Current employment\"]').innerText.includes('Accepted — report to the Depot Foreman')"),false);
@@ -220,9 +241,9 @@ export async function runCoalBrowser(characterId,advance,audit){
   const reportedDialogue=await evalJS("document.querySelector('.player-speech').innerText");
   await reload();await equalActions(['Inspect','Cancel before starting'],'reported phase retained after refresh');
   assert.equal(await evalJS("document.querySelector('.player-speech').innerText"),reportedDialogue);
-  const readableTerms=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),rows=[...scope.querySelectorAll('.activity-fact')],difficulty=rows.find(r=>r.querySelector('dt')?.textContent==='Difficulty'),objective=rows.find(r=>r.querySelector('dt')?.textContent==='Primary objective'),wage=rows.find(r=>r.querySelector('dt')?.textContent==='Agreed wage');if(!difficulty||!objective||!wage)return false;const label=getComputedStyle(difficulty.querySelector('dt')),value=getComputedStyle(difficulty.querySelector('dd')),important=getComputedStyle(objective.querySelector('dd'));return parseFloat(label.fontSize)===16&&parseFloat(value.fontSize)===16&&Number(label.fontWeight)===400&&Number(value.fontWeight)===400&&Number(important.fontWeight)>Number(value.fontWeight)&&[label,value,important].every(s=>s.webkitTextStrokeWidth==='0px')&&parseFloat(important.fontSize)===18&&((getComputedStyle(difficulty).columnGap==='10px'&&getComputedStyle(difficulty).paddingTop==='8px')||(getComputedStyle(difficulty).columnGap==='2px'&&getComputedStyle(difficulty).paddingTop==='6px'))&&getComputedStyle(scope.querySelector('.activity-facts')).marginBottom==='16px'&&parseFloat(getComputedStyle(wage).borderBottomWidth)===0})()");
+  const readableTerms=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),rows=[...scope.querySelectorAll('.activity-fact')],difficulty=rows.find(r=>r.querySelector('dt')?.textContent==='Difficulty'),objective=rows.find(r=>r.querySelector('dt')?.textContent==='Primary objective'),wage=rows.find(r=>r.querySelector('dt')?.textContent==='Agreed wage');if(!difficulty||!objective||!wage)return false;const label=getComputedStyle(difficulty.querySelector('dt')),value=getComputedStyle(difficulty.querySelector('dd')),important=getComputedStyle(objective.querySelector('dd'));return parseFloat(label.fontSize)===16&&parseFloat(value.fontSize)===16&&Number(label.fontWeight)===700&&Number(value.fontWeight)===700&&Number(important.fontWeight)===700&&label.color!==value.color&&important.color===value.color&&[label,value,important].every(s=>s.webkitTextStrokeWidth==='0px')&&parseFloat(important.fontSize)===18&&((getComputedStyle(difficulty).columnGap==='10px'&&getComputedStyle(difficulty).paddingTop==='8px')||(getComputedStyle(difficulty).columnGap==='2px'&&getComputedStyle(difficulty).paddingTop==='6px'))&&getComputedStyle(scope.querySelector('.activity-facts')).marginBottom==='16px'&&parseFloat(getComputedStyle(wage).borderBottomWidth)===0})()");
   assert.equal(await readableTerms(),true);
-  const readableDialogue=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),player=scope.querySelector('.player-speech'),npc=scope.querySelector('.npc-speech'),facts=scope.querySelector('.activity-facts');if(!player||!npc||!facts)return false;const p=getComputedStyle(player),n=getComputedStyle(npc),label=getComputedStyle(player.querySelector('span'));return parseFloat(p.fontSize)===17&&parseFloat(n.fontSize)===17&&Number(p.fontWeight)===400&&Number(n.fontWeight)===400&&p.color==='rgb(27, 14, 6)'&&n.color===p.color&&[p,n,label].every(s=>s.webkitTextStrokeWidth==='0.12px'&&s.fontSynthesisWeight==='none'&&s.textShadow==='none')&&parseFloat(label.fontSize)===13&&Number(label.fontWeight)===400&&p.marginTop==='12px'&&n.marginTop==='12px'&&n.paddingLeft==='12px'&&n.fontStyle==='normal'&&parseFloat(n.borderLeftWidth)>=2&&player.getBoundingClientRect().top>facts.getBoundingClientRect().bottom&&npc.getBoundingClientRect().top>player.getBoundingClientRect().bottom})()");
+  const readableDialogue=()=>evalJS("(()=>{const scope=document.querySelector('[aria-label=\"Current employment\"]'),player=scope.querySelector('.player-speech'),npc=scope.querySelector('.npc-speech'),facts=scope.querySelector('.activity-facts');if(!player||!npc||!facts)return false;const p=getComputedStyle(player),n=getComputedStyle(npc),label=getComputedStyle(player.querySelector('span'));return parseFloat(p.fontSize)===17&&parseFloat(n.fontSize)===17&&Number(p.fontWeight)===700&&Number(n.fontWeight)===700&&p.color==='rgb(27, 14, 6)'&&n.color===p.color&&[p,n,label].every(s=>s.webkitTextStrokeWidth==='0.12px'&&s.fontSynthesisWeight==='none'&&s.textShadow==='none')&&parseFloat(label.fontSize)===13&&Number(label.fontWeight)===700&&p.marginTop==='12px'&&n.marginTop==='12px'&&n.paddingLeft==='12px'&&n.fontStyle==='normal'&&parseFloat(n.borderLeftWidth)>=2&&player.getBoundingClientRect().top>facts.getBoundingClientRect().bottom&&npc.getBoundingClientRect().top>player.getBoundingClientRect().bottom})()");
   assert.equal(await readableDialogue(),true);
   await captureTypography('inspection','.depot-dialogue');
 
@@ -239,9 +260,9 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.deepEqual(await evalJS("[...document.querySelectorAll('.activity-preview [data-ui-icon]')].map(i=>i.dataset.uiIcon)"),['time','stamina']);
   assert.equal(await evalJS("document.querySelector('.activity-preview').innerText.includes('Composure cost')"),false);
   assert.equal(await evalJS("document.querySelector('.activity-warning-copy').innerText.includes('Incidents may cost extra time')"),true);
-  assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)>Number(getComputedStyle(regular).fontWeight)})()"),true);
+  assert.equal(await evalJS("(()=>{const panel=document.querySelector('[aria-label=\"Current employment\"]'),regular=panel.querySelector('.activity-fact:not(.emphasized) dd'),important=panel.querySelector('.activity-fact.emphasized dd');return Number(getComputedStyle(important).fontWeight)===700&&Number(getComputedStyle(regular).fontWeight)===700&&parseFloat(getComputedStyle(important).fontSize)>parseFloat(getComputedStyle(regular).fontSize)})()"),true);
   await equalActions(['Review','Start Work','Cancel before starting'],'reviewed preparation action geometry and frames');
-  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=document.querySelectorAll('.preparation-field').length*2+1&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
+  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.preparation-field>span,.preparation-field select,.activity-warning-copy')];return nodes.length>=document.querySelectorAll('.preparation-field').length*2+1&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='700'&&s.fontSynthesisWeight==='none'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
   await captureTypography('preparation','.depot-dialogue');
   await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await equalActions(['Review','Start Work','Cancel before starting'],'mobile preparation action geometry and frames');
@@ -301,7 +322,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.equal(await evalJS('window.workTracks.every(a=>a.paused)'),true);
   console.log('PASS real browser: fresh Start Work one-shot, natural end, no resume/reload/navigation replay, incident silence');
   assert.equal(await evalJS("[...document.querySelectorAll('.activity-choice')].every(a=>getComputedStyle(a,'::before').borderImageSource.includes('accept-frame-light.webp'))"),true);
-  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.activity-decision>p,.activity-choice,.activity-choice span,.activity-choice small')];return nodes.length>0&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='400'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
+  assert.equal(await evalJS("(()=>{const nodes=[...document.querySelectorAll('.activity-decision>p,.activity-choice,.activity-choice span,.activity-choice small')];return nodes.length>0&&nodes.every(e=>{const s=getComputedStyle(e);return s.fontWeight==='700'&&s.webkitTextStrokeWidth==='0.12px'&&s.textShadow==='none'})})()"),true);
   await captureTypography('incident','.depot-dialogue');
   await until(()=>evalJS("(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.textContent.trim().startsWith('Examine markings'));if(!b)return false;b.click();return true;})()"),'dark incident choice');
   await text('Resolving incident');
@@ -335,7 +356,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   assert.equal(await evalJS("document.querySelector('#journal-reading').innerText.includes('Coal Unloading')"),false);
   await button('Close journal');
   console.log('PASS browser Journal Current, Origins chapters, reserved Chronicle, terminal removal');
-  assert.equal(await evalJS("(()=>{const n=document.querySelector('[aria-label=\"Employment settlement\"] .npc-speech');return parseFloat(getComputedStyle(n).fontSize)===17&&getComputedStyle(n).fontStyle==='normal'&&getComputedStyle(n).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(n).textShadow==='none'&&Number(getComputedStyle(n).fontWeight)===400})()"),true);
+  assert.equal(await evalJS("(()=>{const n=document.querySelector('[aria-label=\"Employment settlement\"] .npc-speech');return parseFloat(getComputedStyle(n).fontSize)===17&&getComputedStyle(n).fontStyle==='normal'&&getComputedStyle(n).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(n).textShadow==='none'&&Number(getComputedStyle(n).fontWeight)===700})()"),true);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Direct employment\"]')===null"),true);
   await reload();
   assert.equal(await settlement(),result);
@@ -344,11 +365,11 @@ export async function runCoalBrowser(characterId,advance,audit){
   await button('Request Work');
   const requested=()=>until(()=>evalJS("document.querySelector('[aria-label=\"Direct employment\"]')?.innerText"),'requested contract');
   const first=await requested();
-  assert.equal(await evalJS("(()=>{const p=document.querySelector('[aria-label=\"Direct employment\"] .player-speech');return getComputedStyle(p).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(p).textShadow==='none'&&Number(getComputedStyle(p).fontWeight)===400&&getComputedStyle(p).fontSize==='17px'})()"),true);
+  assert.equal(await evalJS("(()=>{const p=document.querySelector('[aria-label=\"Direct employment\"] .player-speech');return getComputedStyle(p).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(p).textShadow==='none'&&Number(getComputedStyle(p).fontWeight)===700&&getComputedStyle(p).fontSize==='17px'})()"),true);
   assert.match(first,/Is there any work available\?|Got any work for me\?|Anything that needs doing\?/);
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Employment settlement\"]')===null"),true);
   await reload();assert.equal(await requested(),first);
-  assert.equal(await evalJS("(()=>{const b=document.querySelector('[aria-label=\"Direct employment\"] .activity-secondary');return getComputedStyle(b).fontWeight==='400'&&getComputedStyle(b).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(b).textShadow==='none'})()"),true);
+  assert.equal(await evalJS("(()=>{const b=document.querySelector('[aria-label=\"Direct employment\"] .activity-secondary');return getComputedStyle(b).fontWeight==='700'&&getComputedStyle(b).webkitTextStrokeWidth==='0.12px'&&getComputedStyle(b).textShadow==='none'})()"),true);
   await captureTypography('direct-offer','.depot-dialogue');
   await button('Decline');await text('Request Work');
   assert.equal(await evalJS("document.querySelector('[aria-label=\"Direct employment\"]')===null"),true);

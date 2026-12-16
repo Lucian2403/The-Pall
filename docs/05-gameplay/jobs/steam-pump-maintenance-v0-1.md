@@ -2,7 +2,7 @@
 
 **Source precedence — 2026-12-09:** See [Master Development Handoff](master-development-handoff-v0-1.md). The later approved Framework workload/equipment, wages/objectives and novice incident sections and the Initial Incident Catalogue and Reference Job Content Review govern. Earlier deferred balance and example incident options are historical; preserve the three locked notice strings.
 
-**Status (2026-12-01):** Owner provisionally approved identity, reuse-only design constraint, procedural circumstances, preparation and incident catalogue. Performance objectives and character influence approved; detailed outcome tuning and E2E walkthrough remain pending. Documentation only; no framework implementation authorized.
+**Status (2026-12-15):** Owner approved implementation of the shared novice Pump slice, equipment distribution and exact outcome narration. The later Framework and Initial Incident Catalogue govern mechanics; only the three ordinary incidents below and Strange Markings are active. Final visual/audio approval remains pending.
 
 ## Identity and design constraint
 
@@ -25,34 +25,34 @@ Pump condition defines the maintenance task, not the randomly triggered incident
 | Standard | Base | Base | Normal |
 | Rushed | -20% | +25% | Higher |
 
-These are inherited initial tuning values, not final balance. Equipment efficiency and base workload values for this family remain to be defined using existing modifier mechanics.
+Equipment availability is drawn independently at genuine issuance: Basic tools only 60%; Basic tools plus Maintenance toolkit 40%. Basic tools duration/cost 100/100%; toolkit 80/75%. Workloads Small 240s/10 STA, Medium 360s/15 STA, Large 480s/20 STA. No personal inventory or consumables.
 
-## Ordinary incidents — approved catalogue
+## Ordinary and dark incidents — active catalogue
 
-| Incident | Candidate contextual resolutions |
-| --- | --- |
-| Damaged tool | Repair, request replacement, use alternative tool |
-| Stubborn valve | Loosen carefully, request assistance, force it |
-| Unexpected pressure buildup | Release pressure, request assistance, continue at risk |
-| Seized fitting | Lubricate, request assistance, apply force |
-| Missing replacement seal | Request replacement, use compatible spare |
-| Obstructed access | Clear obstruction, reposition, request assistance |
-| Incorrect maintenance report | Reinspect pump, report discrepancy, accept responsibility |
-| Persistent leak | Recheck connection, request assistance, accept reduced functionality |
+Only Stubborn valve, Damaged tool and Unexpected pressure buildup are active, with the exact approved Safe/Skilled/Risky metadata in the Initial Incident Catalogue. No other proposed incidents or dark adaptations are enabled. Strange Markings: “You notice unfamiliar markings beneath the pump housing.” Shared 55/40/5 base distribution, one novice incident, existing competence factors, suppressed probability returned to none, and character-wide 2/5/30 qualifying-job cooldowns. Failed/Abandoned jobs do not count.
 
-All use existing consequence types (time, resources, performance, character condition) and resolution categories (guaranteed, skill-dependent, risky). Every novice incident has an accessible guaranteed safe solution. No new randomized incident on failed resolution. Exact eligibility, costs, outcome probabilities, supporting skills and fallback branches remain pending. Employer supplies required tools; any consumable handling remains to be specified without adding a new subsystem.
+Before decisions show duration, cost, chance and consequences; after decisions show only natural contextual narration. All underlying accounting and receipts remain authoritative.
 
-## Dark incident adaptations — approved concepts
+| Incident | Action | Result | Approved narration |
+| --- | --- | --- | --- |
+| Stubborn valve | Request assistance | Success | With some assistance, you manage to loosen the valve and get back to work. |
+| Stubborn valve | Loosen valve | Success | You work the valve loose. It turns without much resistance now. |
+| Stubborn valve | Loosen valve | Failure | Despite your efforts, the valve won't move. You'll need someone to help you with it. |
+| Stubborn valve | Force valve | Success | It takes some force, but you manage to turn the valve without damaging it. |
+| Stubborn valve | Force valve | Failure | You damage the valve trying to force it open. It'll need repairing before you can continue. |
+| Stubborn valve | Repair valve | Success | The damaged valve has been repaired and is working properly again. |
+| Damaged tool | Request replacement | Success | You get a replacement for the damaged tool and carry on with the repair. |
+| Damaged tool | Repair tool | Success | You manage to repair the tool. It's fit to use again. |
+| Damaged tool | Repair tool | Failure | The repair doesn't hold when you try using the tool again. You'll need a replacement. |
+| Damaged tool | Continue using tool | Success | Despite its condition, the tool holds up while you work. |
+| Damaged tool | Continue using tool | Failure | The tool breaks while you're using it. You'll have to get another one. |
+| Unexpected pressure buildup | Release pressure slowly | Success | You gradually release the pressure until it's safe to carry on with the repair. |
+| Unexpected pressure buildup | Adjust regulator | Success | You adjust the regulator and bring the pressure back to normal. |
+| Unexpected pressure buildup | Adjust regulator | Failure | Adjusting the regulator hasn't brought the pressure down. You'll have to release it manually. |
+| Unexpected pressure buildup | Continue repair under pressure | Success | You manage to carry on with the repair without causing any damage to the pump. |
+| Unexpected pressure buildup | Continue repair under pressure | Failure | The pump has been damaged and is no longer working. You'll receive nothing for the job. |
 
-| Shared incident family | Steam Pump context |
-| --- | --- |
-| Something in the Coal | Human remains beneath pump |
-| The Hidden Letter | Letter behind pump housing |
-| Black Cough | Maintenance worker collapses |
-| A Dead Man's Wages | Deceased worker in maintenance records |
-| Coal That Whispers | Unexplained whispers from pump |
-
-Adaptations share incident family IDs for cooldown purposes; unique narrative content cannot repeat or bypass cooldown through another profession. Exact lore and follow-ups remain pending; offer no unimplemented follow-up. Base distribution 55% uneventful, 40% ordinary, 5% dark; one incident maximum per novice job. Same global cooldowns, competence effects and blocked-probability handling as Coal Unloading. Mandatory prompt before workload finishes and within the existing early interaction window; world time continues while work progress stops during blocking decisions or voluntary breaks.
+Mandatory assistance after failed Loosen valve differs from Repair valve after failed Force valve. Each correction uses guaranteed Safe 45s/2 STA, no new incident or additional practice XP; other corrections reuse corresponding safe success copy. Irreversible pressure failure deducts 100 percentage points, Failed, zero wage, without reversing earned XP.
 
 ## Approved performance and character influence
 
@@ -64,7 +64,7 @@ Reuse the Coal Unloading objective-based evaluation and consequence categories. 
 | Urgent repair | Restore functionality before deadline | Finish substantially earlier |
 | Careful servicing | Restore functionality without additional damage | Resolve all specified defects |
 
-Distinguish the bonus from the primary requirements so an unmet bonus alone never reduces satisfactory performance. Exact deadlines and failure boundaries are deferred.
+Distinguish the bonus from the primary requirements so an unmet bonus alone never reduces satisfactory performance. Use the existing approved shared deadlines and performance wage rules: Standard bonus B, Urgent bonus 0.8B, deadline 1.25B, Poor through 1.5625B; Careful quality bonus if all specified defects resolved. No separate pressure state.
 
 | Factor | Effect |
 | --- | --- |
@@ -75,11 +75,11 @@ Distinguish the bonus from the primary requirements so an unmet bonus alone neve
 | Fatigue | Increases risk of mistakes |
 | Composure | Mental working capacity where applicable; no mandatory cost for every job |
 
-Stubborn Valve example: loosen carefully or request assistance as guaranteed safe options; forcing the valve is a risky option with possible damage and defined additional repair as fallback. Pressure Systems and Industrial Machinery are relevant. Use shared time, resource, performance and condition consequences. Specific seconds, Stamina costs, success probabilities and injury magnitudes shown in design-chat examples are explicitly NOT approved balance values. Owner requested these be decided later. Retain existing approved shared initial tuning and Coal workload settings as playtest defaults only; do not infer Steam Pump numeric values from examples. No new system or runtime implementation authorized.
+Pressure Systems I is granted on the first Satisfactory/Excellent qualifying Pump settlement. Mechanics receives the existing workload and practical-action XP. Stamina is the ordinary resource; only approved Strange Markings uses Composure.
 
-## Remaining design
+## Activation and acceptance
 
-Complete qualitative resolution outcomes; defer incident numerical costs and probabilities; confirm workload and tool efficiency tuning, exact skill modifiers and consumable/Composure applicability; complete E2E walkthrough and compare both families before architecture review. Wages, skill growth and job-specific condition modifiers remain deferred. Base Fatigue rules follow [Shared Character Condition and Recovery — J1](../../01-player/character-condition-and-recovery.md). No implementation or additional systems approved.
+Initial board slot 2; Coal remains slot 1 and Records remains unavailable. Direct offers independently retained per employer. Use the shared engine and exact authoritative contract snapshots, receipts, qualification and cooldown history. Final assets and runtime verification are tracked in the existing acceptance evidence and asset register.
 
 ## Approved Job Board advertisement example (2026-12-01)
 

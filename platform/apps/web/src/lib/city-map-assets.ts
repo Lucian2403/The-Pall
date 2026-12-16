@@ -1,3 +1,4 @@
+import {EMPLOYMENT_SITES} from '@the-pall/game-core';
 /** Swap these paths/flags after the final asset pack is supplied. */
 export const cityMapAssets={
  map:'/locations/city/map.webp',
@@ -34,15 +35,21 @@ export const employmentAssets={
   // Existing claimDepotAmbience owns playback and error handling.
   // No additional SFX playback until files are supplied and enabled.
   optionalSfx:{workLoop:null,incident:null,settlement:null}
- }
+ },
+ pump:{environment:'/locations/employment/pump/steam-pump-maintenance-yard.webp',incidents:{'stubborn-valve':'/locations/employment/pump/stubborn-valve.webp','damaged-tool':'/locations/employment/pump/damaged-tool.webp','pressure-buildup':'/locations/employment/pump/pressure-buildup.webp','strange-markings':'/locations/employment/pump/strange-markings.webp'},optionalSfx:{ambience:null,startCue:null}}
 } as const;
 
 /** Each enabled employment destination has one visible, location-owned NPC.
+ * Depot and Mechanical Yard share the existing Depot ambience owner.
  * The Depot uses Hector's existing portrait per the owner's scene direction.
  * Visual NPC placement is independent of the immutable employment employer role. */
 export const employmentLocations={
  depot:{name:'Depot',environment:employmentAssets.coal.environment,
-  fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,
-  npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}}
+  fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,ambience:'depot',
+  npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}},
+ 'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'depot',
+  npc:{name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
+export type EmploymentView='board'|'map'|EmploymentLocationId;
+export function isEmploymentLocation(value:unknown):value is EmploymentLocationId{return typeof value==='string'&&Object.hasOwn(employmentLocations,value)&&EMPLOYMENT_SITES.some(s=>s.workplace===value);}

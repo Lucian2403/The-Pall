@@ -41,11 +41,11 @@ J1/J2 synthetic foundation accepted; PRs #82–87 merged, main `1ab418815751b51b
 
 PR #88 is a documentation-only review candidate. No J3 runtime work, migration execution, new family, calibration change, deployment or merge authorized. Next small proposed implementation scope J3.1 pure authored definitions/contract validation only after owner approval and documentation reconciliation gate.
 
-## Current development gate — P3 and Coal Unloading vertical slice (2026-12-11)
+## Current development gate — universal employment and Steam Pump Maintenance (2026-12-15)
 
 J3.2 (#93) merged at main `149cc8c0c73797076d91f1581e907f624b001d05`. P3 PR #94 tested code `2fc9878b72bd9d85419f8c418b6cb9fe3ce32f84` passed all applicable regression gates, including actual PostgreSQL migration/restore and active Character Sheet browser. [P3 delivery trace and isolated clone instructions](docs/p3-progression-trace.md). Workshop remains separately deferred. Merge approval pending; no owner database activation performed.
 
-Owner has authorized complete Coal Unloading vertical slice implementation (J3.3–J7) on a stacked development branch without intermediate specification rounds or internal milestone approvals. Preserve the shared architecture and accepted rules. Next review is a manually playable delivery, not a horizontal infrastructure milestone. Keep Pump and Records gated. No production migration or automatic merge. Do not present a partial loop as playable. Use isolated development databases and the existing regression gates. Earlier milestone paragraphs are historical.
+Coal Unloading is owner-accepted on main (PR #98). Pump is authorized through the shared employment architecture (PR #100); Records remains gated. Local additive 0036 upgrade is required through the existing guarded employment migration CLI, with stopped writers and verified backup. No migration has been run on owner data or production. Final art/audio acceptance remains pending. Preserve accepted Coal behavior and use isolated PostgreSQL/Chromium regression evidence. Workshop Stage VII is separate PR #99. No automatic merge.
 
 ## Permanent development protocol (owner-approved, 2026-12-10)
 

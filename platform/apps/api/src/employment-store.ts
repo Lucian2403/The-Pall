@@ -2,21 +2,21 @@
  * All writes require the owner lock and enclosing transaction. No clocks or routes. */
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
-import {COAL_SITE,WORKLOADS,DEMANDS,REFERENCE_JOBS,coalGenerationContext,initialEmploymentOffers,replaceSettledCoalOffer,reportCoalOffer,
-  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateCoalSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
+import {EMPLOYMENT_SITES,WORKLOADS,DEMANDS,REFERENCE_JOBS,employmentGenerationContext,initialEmploymentOffers,replaceSettledEmploymentOffer,reportEmploymentOffer,
+  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
-  type Performance,type ImmutableContract,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
+  type Performance,type ImmutableContract,ACTIVE_EMPLOYMENT_FAMILIES,type Definition,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
 import {addNotification} from './notification-store.js';
 import type {PersistedWork} from './productive-work-store.js';
 
 export type ActiveEmployment={
  runId:string;selection:IncidentSelection;rawAtStart:number;triggered:boolean;
- actionXp:ExactXp;loss:number;correctionRequired:boolean;outcome:string|null;
+ actionXp:ExactXp;loss:number;correctionRequired:boolean;outcome:string|null;correctionProfile?:'skilled'|'risky';
  /** Committed receipt; visible only after its activity boundary. Absent on legacy saves. */
  feedback?:IncidentFeedback;
 };
-export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization']};
+export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization'];workplace?:ImmutableContract['workplace']};
 /** Presentation only; not a reservation or generator input. */
 export type DirectConversation=EmployerSite&{contractId:string|null};
 export type EmploymentState={
@@ -44,27 +44,34 @@ export function drawBelow(n:bigint):bigint{
  * circumstances, not global inventory. No represented shift exists; the
  * generic notice is compatible with urgent terms when the deadline is shown. */
 export function generationContext(progression:ProgressionLevels){
- const availableEquipment=REFERENCE_JOBS['coal-unloading'].equipment.map(e=>e.id);
- const circumstances:ReferenceCircumstance[]=WORKLOADS.flatMap(workload=>DEMANDS.flatMap(demand=>[
-  {family:'coal-unloading' as const,workload,demand,condition:'intact' as const,
-    availableEquipment,knownFacts:{}},
-  {family:'coal-unloading' as const,workload,demand,condition:'damaged' as const,
-    availableEquipment,knownFacts:{knownTornSacks:true}},
-  {family:'coal-unloading' as const,workload,demand,condition:'poorly-secured' as const,
-    availableEquipment,knownFacts:{}}
- ]));
- return coalGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},[COAL_SITE],true);
+ const circumstances:ReferenceCircumstance[]=ACTIVE_EMPLOYMENT_FAMILIES.flatMap(family=>{
+  const definition:Definition=REFERENCE_JOBS[family];
+  const availableEquipment=definition.equipment.map(e=>e.id);
+  const conditions=definition.generationCircumstances;
+  if(!conditions)throw Error('employment_generation_circumstances_missing');
+  return WORKLOADS.flatMap(workload=>DEMANDS.flatMap(demand=>conditions
+   .filter(c=>!c.demands||c.demands.includes(demand))
+   .map(({condition,knownFacts})=>({family,workload,demand,condition,availableEquipment,knownFacts}))));
+ });
+ return employmentGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},EMPLOYMENT_SITES,true);
 }
 export async function employmentReady(db:pg.PoolClient){
  const r=await db.query<{ready:boolean}>(`SELECT to_regclass('player_character_employment') IS NOT NULL
  AND to_regclass('player_character_employment_receipts') IS NOT NULL
  AND to_regclass('player_character_employment_history') IS NOT NULL
- AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_employment_receipts') AND attname='response' AND NOT attisdropped) AS ready`);
+ AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_employment_receipts') AND attname='response' AND NOT attisdropped)
+ AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped) AS ready`);
  return r.rows[0]?.ready===true;
 }
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{
  if(!await employmentReady(db))return null;
- return (await db.query<SavedEmployment>('SELECT revision::text,state FROM player_character_employment WHERE character_id=$1',[id])).rows[0]??null;
+ const saved=(await db.query<SavedEmployment>('SELECT revision::text,state FROM player_character_employment WHERE character_id=$1',[id])).rows[0];
+ if(!saved)return null;
+ // Legacy JSON state has one retained direct offer. Adapt on read without
+ // rewriting historical snapshots or receipts; the next legitimate save uses the new shape.
+ const offers=saved.state.offers as EmploymentOffers&{direct?:ImmutableContract|null};
+ if(!offers.directOffers){const {direct,...rest}=offers;saved.state={...saved.state,offers:{...rest,directOffers:direct?{[direct.employer]:direct}:{}}};}
+ return saved;
 }
 export async function ensureEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment>{
  if(!await employmentReady(db))throw Error('employment_schema_missing');
@@ -91,7 +98,7 @@ export async function dismissEmploymentInteraction(db:pg.PoolClient,id:string,lo
  if(!saved)return;
  const state=saved.state,conversation=state.directConversation;
  const close=Boolean(conversation&&(location.travelling||location.id!==conversation.workplace));
- const dismiss=Boolean(state.lastResult&&!state.settlementDismissed&&(location.travelling||location.id!==COAL_SITE.workplace));
+ const dismiss=Boolean(state.lastResult&&!state.settlementDismissed&&(location.travelling||location.id!==(state.lastResult.workplace??'depot')));
  if(close||dismiss)await saveEmployment(db,id,saved,{...state,
   ...(close?{directConversation:null,lastPlayerLine:null}:{}),...(dismiss?{settlementDismissed:true}:{})});
 }
@@ -110,7 +117,7 @@ export function reportEmploymentArrival(state:EmploymentState,id:string,location
  if(accepted.contract.identity.characterId!==id||state.offers.board.characterId!==id)
   throw Error('employment_stale_contract');
  if(location.travelling||location.id!==accepted.contract.workplace)return state;
- return employmentDialogue({...state,offers:reportCoalOffer(state.offers,location,accepted.contract.identity.contractId)},
+ return employmentDialogue({...state,offers:reportEmploymentOffer(state.offers,location,accepted.contract.identity.contractId)},
   'Report for work',accepted.contract.identity.source.channel==='direct');
 }
 /** Caller holds the authenticated character row lock and transaction.
@@ -134,11 +141,12 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const accepted=saved.state.offers.accepted;
  if(!accepted||accepted.phase!=='started'||accepted.runId!==active.runId)throw Error('employment_active_run_mismatch');
  const contract=accepted.contract;
+ if(previous.employment!==contract.family)throw Error('employment_active_run_mismatch');
  let state=saved.state,run=active;
  if(!run.triggered&&run.selection.kind!=='none'&&previous.plan.checkpointMs!==null&&next.progressMs>=previous.plan.checkpointMs){
    const triggerMs=previous.state.cursorMs+Math.max(0,previous.plan.checkpointMs-previous.state.progressMs);
    run={...run,triggered:true};state={...state,active:run};
-   await addNotification(db,id,{id:'employment.incident:'+run.runId,kind:'employment.incident',title:'Coal Unloading — decision required',message:'Return to the Depot to resolve an incident.'},new Date(triggerMs));
+   await addNotification(db,id,{id:'employment.incident:'+run.runId,kind:'employment.incident',title:contract.name+' — decision required',message:'Return to the '+contract.workplaceName+' to resolve an incident.',workplace:contract.workplace},new Date(triggerMs));
  }
  if(run.triggered&&((next.phase==='working'&&next.checkpointResolved&&!run.correctionRequired)||next.phase==='completed'||next.phase==='abandoned')){
   await db.query('UPDATE player_character_notifications SET resolved_at=COALESCE(resolved_at,$3) WHERE character_id=$1 AND event_id=$2',
@@ -148,7 +156,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
   if(state!==saved.state)await saveEmployment(db,id,saved,state);
   return true;
  }
- const result=evaluateCoalSettlement(contract,next.progressMs,previous.plan.durationMs,next.terminalAtMs!-previous.startedAtMs,run.loss,next.phase==='abandoned');
+ const result=evaluateEmploymentSettlement(contract,next.progressMs,previous.plan.durationMs,next.terminalAtMs!-previous.startedAtMs,run.loss,next.phase==='abandoned');
  const xp=sumXp(employmentWorkloadXp(contract,next.progressMs,previous.plan.durationMs,run.rawAtStart),run.actionXp);
  const progression=await loadActiveProgression(db,id);
  const major=contract.major,spec=contract.specialization;
@@ -162,12 +170,12 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  let history:IncidentHistory={...state.history,completedJobs:count};
  if(run.triggered&&run.selection.kind==='ordinary')history={...history,lastOrdinary:{...history.lastOrdinary,[run.selection.id]:count}};
  if(run.triggered&&run.selection.kind==='dark')history={...history,lastDark:count,lastStrangeMarkings:count};
- const offers=replaceSettledCoalOffer(state.offers,contract.identity.contractId,run.runId,generationContext(progressionView(updated,progression.revision)),drawIndex,issueId);
- const lines=EMPLOYER_DIALOGUE['depot-foreman'];
+ const offers=replaceSettledEmploymentOffer(state.offers,contract.identity.contractId,run.runId,generationContext(progressionView(updated,progression.revision)),drawIndex,issueId);
+ const lines=EMPLOYER_DIALOGUE[contract.employer];
  const key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
- const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late['depot-foreman']:lines[key];
- const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec};
+ const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
+ const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec,workplace:contract.workplace};
  // Append-only settlement identity; a second payment cannot commit for the
  // same run or contract even with a different network request ID.
  await db.query(`INSERT INTO player_character_employment_history
@@ -177,6 +185,6 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    JSON.stringify(contract),JSON.stringify(lastResult),JSON.stringify({eligible:qualifies,rankBefore:progression.state.rank[spec],rankAfter:updated.rank[spec]}),new Date(next.terminalAtMs!)]);
  if(next.phase==='completed')state=employmentDialogue(state,'Completion');
  await saveEmployment(db,id,saved,{...state,offers,history,active:null,lastResult,lastIncidentFeedback:run.feedback??null,settlementDismissed:false,directConversation:null,acceptanceEpisode:null,discoveredConditions:state.discoveredConditions?.filter(id=>id!==contract.identity.contractId)});
- await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:'Coal Unloading — '+result.performance,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
+ await addNotification(db,id,{id:'employment.settlement:'+run.runId,kind:'employment.settlement',title:contract.name+' — '+result.performance,workplace:contract.workplace,message:`Wages: ${result.coins} coins.`},new Date(next.terminalAtMs!));
  return true;
 }

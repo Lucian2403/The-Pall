@@ -10,7 +10,7 @@ import {getGameplayPool} from './database-pool.js';
 import {HOME_ID} from './shared-home-state.js';
 import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
-import {activityBlocks,activityRunning,type CityCatalogue} from '@the-pall/game-core';
+import {EMPLOYMENT_SITES,activityBlocks,activityRunning,type CityCatalogue} from '@the-pall/game-core';
 import {settleActivity,serverTime} from './activity-engine.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict} from './condition-activity-runtime.js';
 import {createHash} from 'node:crypto';
@@ -112,7 +112,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    }
    const employmentEnabled=await employmentReady(db)&&await progressionActive(db)&&await runtimeConditionActive(db,req.params.id);
    const catalogue=options.cityCatalogue??CITY_OVERVIEW;
-   const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>p.id==='depot'?{...p,availability:'available' as const,destination:'employment-depot'}:p)}:catalogue;
+   const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>EMPLOYMENT_SITES.some(s=>s.workplace===p.id)?{...p,availability:'available' as const,destination:'employment-'+p.id}:p)}:catalogue;
    const snapshot=await citySnapshot(db,req.params.id,liveCatalogue,command,instantTimedActions(req.headers.cookie),new Date(activity.serverNow));
    if(employmentEnabled){
     const location={id:snapshot.currentLocationId,travelling:Boolean(snapshot.journey)};

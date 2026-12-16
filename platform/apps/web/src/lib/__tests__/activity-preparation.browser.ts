@@ -25,15 +25,15 @@ export async function verifyPreparationFixtures(){
   check(getComputedStyle(primary).color!==getComputedStyle(secondary).color,'primary emphasis through contrast');
   for(const button of [primary,secondary]){
    const style=getComputedStyle(button);
-   check(style.fontWeight==='400'&&Math.abs(parseFloat(style.webkitTextStrokeWidth)-.12)<.001&&style.fontSynthesisWeight==='none'&&style.textShadow==='none','moderate reading emphasis without synthetic weight');
+   check(style.fontWeight==='700'&&Math.abs(parseFloat(style.webkitTextStrokeWidth)-.12)<.001&&style.fontSynthesisWeight==='none'&&style.textShadow==='none','approved bold reading emphasis without synthetic weight');
   }
   const label=host.querySelector('dt')!,value=host.querySelector('dd')!;
-  check(Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(label).fontWeight),'metric values selectively emphasized');
+  check(getComputedStyle(value).fontWeight==='700'&&getComputedStyle(label).fontWeight==='700'&&getComputedStyle(value).color!==getComputedStyle(label).color&&parseFloat(getComputedStyle(value).fontSize)>parseFloat(getComputedStyle(label).fontSize),'metric values emphasized by size and ink contrast');
   check(parseFloat(getComputedStyle(label).fontSize)===14&&parseFloat(getComputedStyle(value).fontSize)>=19,'original compact metric typography');
   const select=host.querySelector('select')!;
   for(const element of [select,host.querySelector('.preparation-field>span')!]){
    const style=getComputedStyle(element);
-   check(style.fontWeight==='400'&&Math.abs(parseFloat(style.webkitTextStrokeWidth)-.12)<.001&&style.fontSynthesisWeight==='none','moderate preparation text');
+   check(style.fontWeight==='700'&&Math.abs(parseFloat(style.webkitTextStrokeWidth)-.12)<.001&&style.fontSynthesisWeight==='none','approved bold preparation text');
   }
   check(getComputedStyle(label).webkitTextStrokeWidth==='0px'&&getComputedStyle(value).webkitTextStrokeWidth==='0px','metric typography unchanged');
   select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -48,7 +48,7 @@ export async function verifyPreparationFixtures(){
   check(host.querySelector('[aria-label="Work preview"] h3')?.textContent==='Work preview','default preview heading');
   check(host.querySelector('.activity-warning-copy')?.textContent==='Check the equipment before continuing.','caller-supplied warnings only');
   const warning=getComputedStyle(host.querySelector('.activity-warning-copy')!);
-  check(warning.fontWeight==='400'&&Math.abs(parseFloat(warning.webkitTextStrokeWidth)-.12)<.001&&warning.fontStyle==='italic','moderate warning text preserves italic');
+  check(warning.fontWeight==='700'&&Math.abs(parseFloat(warning.webkitTextStrokeWidth)-.12)<.001&&warning.fontStyle==='italic','approved bold warning text preserves italic');
   check(host.innerText.includes('Stamina cost')&&host.innerText.includes('Composure cost'),'combined resource rendering');
   check(host.scrollWidth<=host.clientWidth+1,'combined metrics fit narrow container');
   await unmount(instance);instance=undefined;
