@@ -27,7 +27,7 @@ test('GEN-01.01 / REF-01 exact approved version-1 definitions and required field
  assert.deepEqual(defs.map(d=>[d.name,d.major,d.specialization,d.employerName,d.workplaceName,d.resource,d.relevantAttribute]),[
  ['Coal Unloading','Industry','Hauling','Depot Foreman','Depot','stamina','STR'],
  ['Steam Pump Maintenance','Mechanics','Pressure Systems','Maintenance Foreman','Mechanical Yard','stamina','INT'],
- ['Checking Delivery Records','Commerce','Contracts','Delivery Clerk','Depot','composure','INT']]);
+ ['Checking Delivery Records','Commerce','Contracts','Ruth Porter','Depot','composure','INT']]);
  for(const [i,d] of defs.entries()){
   assert.equal(validateDefinition(clone(d)),d);
   assert.equal(d.version,1);assert.equal(d.difficulty,'novice');
@@ -230,6 +230,21 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
    else assert.equal(incident.riskyCorrection,undefined);
    delete incident.narration;delete incident.riskyCorrection;
   }
+  const recordsDef=amended['checking-delivery-records'];
+  assert.equal(recordsDef.employerName,'Ruth Porter');
+  recordsDef.employerName='Delivery Clerk'; // Historical fixture predates approved named Clerk.
+  assert.deepEqual(recordsDef.equipmentConfigurations,[{equipment:['basic-records'],weight:60},{equipment:['basic-records','complete-reference-ledger'],weight:40}]);
+  delete recordsDef.equipmentConfigurations;
+  assert.deepEqual(recordsDef.generationCircumstances,[{condition:'complete',knownFacts:{ledgerComparison:true}},{condition:'incomplete',knownFacts:{ledgerComparison:true,knownMissingEntries:true}},{condition:'inconsistent',knownFacts:{ledgerComparison:true}}]);
+  delete recordsDef.generationCircumstances;
+  const recordsCopy=rows(doc('checking-delivery-records-v0-1.md'),/^\\| (Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry) \\| .+ \\| (Success|Failure) \\|/);
+  assert.equal(recordsCopy.length,24);
+  for(const incident of recordsDef.incidents){
+   const lines=recordsCopy.filter(r=>r[0]===incident.name);
+   const find=(profile,result)=>lines.find(r=>r[1]===incident.actions.find(a=>a.profile===profile).label&&r[2]===result)[3];
+   assert.deepEqual(incident.narration,{safe:find('safe','Success'),skilled:{success:find('skilled','Success'),failure:find('skilled','Failure')},risky:{success:find('risky','Success'),failure:find('risky','Failure')}});
+   delete incident.narration;
+  }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
   const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
@@ -246,7 +261,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   }
 });
 
-test('J3.1.1 immutable board/direct snapshots preserve all nine notices and contract terms', () => {
+test('J3.1.1 immutable board/direct snapshots preserve all eleven notices and contract terms', () => {
   // Expected data uses the pre-refactor fixture, independent wage table and
   // original objective arithmetic, not the current construction functions.
   const cases = [
@@ -277,7 +292,7 @@ test('J3.1.1 immutable board/direct snapshots preserve all nine notices and cont
         const identity = {...ident, source};
         const expected = {
           identity, definitionVersion:1, family:d.id, name:d.name, difficulty:d.difficulty,
-          employer:d.employer, employerName:d.employerName, workplace:d.workplace, workplaceName:d.workplaceName,
+          employer:d.employer, employerName:d.id==='checking-delivery-records'?'Ruth Porter':d.employerName, workplace:d.workplace, workplaceName:d.workplaceName,
           major:d.major, specialization:d.specialization, relevantAttribute:d.relevantAttribute,
           requirements:d.requirements, workload, demand, condition:c.condition, knownFacts:c.knownFacts,
           notice:d.notices.find(n=>n.id===c.notice),
