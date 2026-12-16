@@ -174,7 +174,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_checking_delivery_records.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -211,6 +211,13 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal)),{active:true,installed:false});
+  // Rehearse the additive Records 0037 upgrade (including rollback) after a real 0036 installation.
+  const hasRecords=async()=>((await pool.query("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='player_character_activity'::regclass AND conname='activity_work_terminal_valid'")).rows[0]?.definition??'').includes('work.checking-delivery-records');
+  assert.equal(await hasRecords(),false);
+  await assert.rejects(tx(async db=>{await db.query(recordsSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
+  assert.equal(await hasRecords(),false);
+  await tx(db=>db.query(recordsSchema));
+  assert.equal(await hasRecords(),true);
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
