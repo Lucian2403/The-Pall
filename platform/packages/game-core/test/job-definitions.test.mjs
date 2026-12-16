@@ -202,6 +202,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   // Keep the historical fixture immutable. Compare approved amendments independently
   // to the owner-authored documentation, then compare every unchanged field.
   const amended=clone(REFERENCE_JOBS);
+   delete amended['strip-condemned-pump']; // The historical J3.1 baseline contained three professions.
   const coalDef=amended['coal-unloading'];
   assert.deepEqual(coalDef.equipmentConfigurations,[{equipment:['manual-carrying'],weight:25},{equipment:['manual-carrying','wheelbarrow'],weight:35},{equipment:['manual-carrying','wheelbarrow','handcart'],weight:40}]);
   delete coalDef.equipmentConfigurations;
@@ -250,7 +251,9 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
-  const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
+  oldVariants.late={...oldVariants.late};delete oldVariants.late['salvage-foreman'];
+  const oldEmployerDialogue=Object.fromEntries(Object.entries(EMPLOYER_DIALOGUE).filter(([employer])=>employer!=='salvage-foreman'));
+  const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE:oldEmployerDialogue, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
   function assertDeeplyFrozen(value) {
     if (value !== null && typeof value === 'object') {
       assert.ok(Object.isFrozen(value));
