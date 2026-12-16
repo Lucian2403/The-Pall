@@ -20,7 +20,7 @@
  type Slot={position:number;status:'offered'|'reserved'|'unavailable'|'disabled';offer?:Offer};
  type Choice={id:string;label:string;durationSeconds:number;resource:string;costPoints:number;successPercent:number;failure?:string|null};
  type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string;employer?:string};
- type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string}[];requestWork:{employerId:string}|null;
+ type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string;professionName:string}[];requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
@@ -33,6 +33,8 @@
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
  const accepted=$derived(snapshot?.accepted??null);
  const activeEmployer=$derived(accepted?.contract.employer??selectedNpc??snapshot?.directEmployerId??(snapshot?.showSettlement?snapshot.lastResult?.employer??null:null)??(mode!=='board'?employmentLocations[mode].npcs[0]?.employerId:null));
+ const showRolePicker=$derived(mode!=='board'&&Boolean(snapshot?.employers?.length>employmentLocations[mode].npcs.length));
+ const sceneOverride=$derived(activeEmployer==='salvage-foreman'?employmentAssets.salvage.environment:null);
  const npcHasWork=$derived(Boolean(snapshot?.requestWork&&snapshot.employers?.some(e=>e.employerId===activeEmployer)));
  const run=$derived(snapshot?.activity?.accountingPolicy==='productive_work'&&snapshot.activity.id===accepted?.runId?snapshot.activity:null);
  const active=$derived(Boolean(accepted?.phase==='started'&&run&&activityRunning(run)));
@@ -163,6 +165,14 @@
 {#snippet workplacePanel()}
  <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
   {@render statusMessages()}
+  {#if snapshot&&showRolePicker&&!accepted}
+   <nav aria-label="Employment professions" class="employment-roles">
+    {#each snapshot.employers as employer (employer.employerId)}
+     <button type="button" class="activity-action activity-secondary" aria-pressed={activeEmployer===employer.employerId} disabled={busy||!!uncertain}
+      onclick={()=>{selectedNpc=employer.employerId;}}>{employer.professionName}</button>
+    {/each}
+   </nav>
+  {/if}
   {#if !snapshot}
    {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
    {#if !busy&&!uncertain}<button class="activity-action activity-secondary" onclick={()=>void refresh()}>Retry</button>{/if}
@@ -241,7 +251,7 @@
 
 <main class="employment second-job" class:depot={mode!=='board'} aria-label={mode==='board'?'Job Board':employmentLocations[mode].name} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
  {#if mode!=='board'}
-  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={activeEmployer} onSelectEmployer={id=>{selectedNpc=id;}}/>
+  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={activeEmployer} onSelectEmployer={id=>{selectedNpc=id;}} environmentOverride={sceneOverride}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
