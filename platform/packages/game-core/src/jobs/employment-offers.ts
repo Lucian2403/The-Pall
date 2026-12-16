@@ -39,9 +39,9 @@ export function issueEmploymentBoard(state:EmploymentOffers,location:EmploymentL
  const board=generateBoard(state.board,context,draw,referenceOfferIssuer(state.board.characterId,allocate,context.proceduralEquipment?draw:undefined));
  return board===state.board?state:Object.freeze({...state,board});
 }
-export function issueEmploymentDirect(state:EmploymentOffers,location:EmploymentLocation,context:ReferenceGenerationContext,draw:DrawIndex,allocate:(source:GenerationSource)=>string):EmploymentOffers{
+export function issueEmploymentDirect(state:EmploymentOffers,location:EmploymentLocation,context:ReferenceGenerationContext,draw:DrawIndex,allocate:(source:GenerationSource)=>string,employerId?:string):EmploymentOffers{
  activeOnly(context);
- const site=context.availableSites.find(s=>s.workplace===location.id&&!location.travelling);
+ const site=context.availableSites.find(s=>s.workplace===location.id&&!location.travelling&&(employerId===undefined||s.employer===employerId));
  if(!site)throw Error('employment_wrong_location');
  const retained=state.directOffers[site.employer]??null;
  const direct=generateDirectOffer(state.board.characterId,site,retained,context,draw,referenceOfferIssuer(state.board.characterId,allocate,context.proceduralEquipment?draw:undefined));

@@ -12,7 +12,7 @@ export const CHECKING_DELIVERY_RECORDS = {
   version: 1,
   name: "Checking Delivery Records",
   employer: "delivery-clerk",
-  employerName: "Delivery Clerk",
+  employerName: "Ruth Porter",
   workplace: "depot",
   workplaceName: "Depot",
   difficulty: "novice",
@@ -27,9 +27,18 @@ export const CHECKING_DELIVERY_RECORDS = {
     large: {durationSeconds: 420, resourcePoints: 35, baseCoins: BASE_WAGES.large},
   },
   conditions: ["complete", "incomplete", "inconsistent"],
+  generationCircumstances: [
+    {condition:"complete",knownFacts:{ledgerComparison:true}},
+    {condition:"incomplete",knownFacts:{ledgerComparison:true,knownMissingEntries:true}},
+    {condition:"inconsistent",knownFacts:{ledgerComparison:true}},
+  ],
   equipment: [
     {id: "basic-records", label: "Basic records", durationPercent: 100, costPercent: 100},
     {id: "complete-reference-ledger", label: "Complete reference ledger", durationPercent: 80, costPercent: 80},
+  ],
+  equipmentConfigurations: [
+    {equipment:["basic-records"],weight:60},
+    {equipment:["basic-records","complete-reference-ledger"],weight:40},
   ],
   notices: [
     {
@@ -79,6 +88,12 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
+      narration: {
+        safe:"You get confirmation from the clerk and enter the delivery in the records.",
+        skilled:{success:"You find the necessary authorisation in the supporting documents and complete the entry.",failure:"You can't establish whether the delivery was authorised. You'll need confirmation from the clerk."},
+        risky:{success:"The delivery turns out to have been authorised despite the missing signature.",failure:"You approve a delivery that wasn't properly authorised. The mistake will cost you part of your pay."},
+      },
+      correctionNarration:"The clerk confirms the delivery, and you complete the entry.",
       skilledFailure: {
         description: "Confirmation required",
         correctionRequired: true,
@@ -114,6 +129,12 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
+      narration: {
+        safe:"You go through both invoices with the clerk and make the correct entries in the ledger.",
+        skilled:{success:"You compare the invoice references and establish how each should be recorded.",failure:"You still can't tell whether the invoices are for the same delivery. You'll need the clerk's help."},
+        risky:{success:"The invoices turn out to be for separate deliveries. Both entries are correct.",failure:"Both invoices are for the same delivery, and you've counted it twice. The mistake is serious enough for the clerk to reject your work."},
+      },
+      correctionNarration:"With the clerk's help, you sort out the invoices and correct the records.",
       skilledFailure: {
         description: "Assistance required",
         correctionRequired: true,
@@ -149,6 +170,12 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
+      narration: {
+        safe:"The cargo is counted again, and you enter the confirmed quantity in the records.",
+        skilled:{success:"You find the correct quantity in the supporting documents and amend the entry.",failure:"The figures still don't match. You'll have to request a recount."},
+        risky:{success:"Despite the discrepancy, the quantity you've approved turns out to be correct.",failure:"The quantity you've approved doesn't match the actual cargo. The error is serious enough for the clerk to reject your work."},
+      },
+      correctionNarration:"You receive the results of the recount and enter the correct quantity.",
       skilledFailure: {
         description: "Recount required",
         correctionRequired: true,
@@ -184,6 +211,12 @@ export const CHECKING_DELIVERY_RECORDS = {
           basePracticeXp: 0,
         }),
       ],
+      narration: {
+        safe:"You check the original document against the ledger and correct the entry.",
+        skilled:{success:"You find where the mistake was made and correct it without having to check the entire entry again.",failure:"You still can't find the mistake. You'll have to go through the entire entry again."},
+        risky:{success:"The ledger entry matches the original document after all. No correction is needed.",failure:"You've submitted an incorrect entry in the ledger. The mistake can't be corrected now, and you'll be paid less for the job."},
+      },
+      correctionNarration:"You go through the entire entry again, find the mistake and correct it.",
       skilledFailure: {
         description: "Guaranteed full recheck required",
         correctionRequired: true,
