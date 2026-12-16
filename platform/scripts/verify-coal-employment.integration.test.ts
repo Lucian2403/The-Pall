@@ -243,7 +243,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    for(const audit of [
     {family:'coal-unloading',employer:'depot-foreman',workplace:'depot',workplaceName:'Depot',configurations:3},
     {family:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2},
-    {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2}
+    {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2},
+     {family:'strip-condemned-pump',employer:'salvage-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2}
    ] as const){
    const browserId=await seed();
    await runCoalBrowser(browserId,advance,{...audit,readActive:async()=>{
