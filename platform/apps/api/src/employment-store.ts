@@ -75,8 +75,17 @@ export async function employmentRecordsReady(db:pg.PoolClient){
  ) AS ready`);
  return result.rows[0]?.ready===true;
 }
+export async function employmentSalvageReady(db:pg.PoolClient){
+ const result=await db.query<{ready:boolean}>(`SELECT EXISTS(
+  SELECT 1 FROM pg_constraint
+  WHERE conrelid=to_regclass('player_character_activity')
+    AND conname='activity_work_terminal_valid'
+    AND pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%'
+ ) AS ready`);
+ return result.rows[0]?.ready===true;
+}
 export async function employmentReady(db:pg.PoolClient){
- return await employmentUniversalReady(db)&&await employmentRecordsReady(db);
+ return await employmentUniversalReady(db)&&await employmentRecordsReady(db)&&await employmentSalvageReady(db);
 }
 
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{

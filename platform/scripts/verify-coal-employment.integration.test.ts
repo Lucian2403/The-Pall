@@ -174,7 +174,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -187,8 +187,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
   const preflight=migrationCli(['--check']);
   assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
   // Upgrade an actual 0034-only installation with old history and receipts.
   const legacyId=await seed(),legacyContract=randomUUID(),legacyRun=randomUUID(),legacyRequest=randomUUID();
@@ -198,24 +198,24 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await db.query('INSERT INTO player_character_employment(character_id,state) VALUES($1,$2::jsonb)',[legacyId,JSON.stringify({offers:initialEmploymentOffers(legacyId),lastResult:legacyResult,active:null,history:{completedJobs:1,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null},dialogue:{},lastPlayerLine:null})]);
    await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[legacyId,legacyRequest,'legacy-hash']);
   });
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
   // A real 0035 installation (the owner-accepted Coal release) must upgrade
   // independently without rewriting existing history or receipts.
   await tx(db=>db.query(closure));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
   assert.equal((await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='player_character_notifications'::regclass AND attname='employment_workplace' AND NOT attisdropped")).rowCount,0);
   // Explicit 0036-to-0037 upgrade, with rollback of new activity-key DDL.
   await tx(db=>db.query(universal));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema)),{active:true,installed:false});
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema)),{active:true,installed:false});
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
