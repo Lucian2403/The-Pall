@@ -39,16 +39,18 @@ export const employmentAssets={
  pump:{environment:'/locations/employment/pump/steam-pump-maintenance-yard.webp',incidents:{'stubborn-valve':'/locations/employment/pump/stubborn-valve.webp','damaged-tool':'/locations/employment/pump/damaged-tool.webp','pressure-buildup':'/locations/employment/pump/pressure-buildup.webp','strange-markings':'/locations/employment/pump/strange-markings.webp'},optionalSfx:{ambience:null,startCue:null}}
 } as const;
 
-/** Each enabled employment destination has one visible, location-owned NPC.
- * Depot and Mechanical Yard share the existing Depot ambience owner.
- * The Depot uses Hector's existing portrait per the owner's scene direction.
- * Visual NPC placement is independent of the immutable employment employer role. */
+/** One physical scene per site. Employer NPCs are separate selectable layers,
+ * with authority defined by the authored employer registry, not by a page.
+ * All employers at a site share its one approved environment and audio owner. */
 export const employmentLocations={
  depot:{name:'Depot',environment:employmentAssets.coal.environment,
   fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,ambience:'depot',
-  npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}},
+  npcs:[
+   {employerId:'depot-foreman',name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'},
+   {employerId:'delivery-clerk',name:'Ruth Porter',portrait:'/characters/ruth-porter/ruth-porter.webp'},
+  ]},
  'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'depot',
-  npc:{name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}}
+  npcs:[{employerId:'maintenance-foreman',name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}]}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
 export type EmploymentView='board'|'map'|EmploymentLocationId;
