@@ -60,7 +60,7 @@ export function enumerateReferenceCandidates(
     // means no candidate; contradictory/malformed authored inputs fail closed.
     for (const notice of compatibleNotices(circumstance)) {
       const terms = validateCandidate({...circumstance, notice: notice.id});
-      const definition = REFERENCE_JOBS[terms.family];
+      const definition:Definition = REFERENCE_JOBS[terms.family];
       const id = candidateId(terms);
       if (candidates.has(id)) continue;
       // Each approved reference module is checked against ProfessionIdentity.
@@ -102,7 +102,7 @@ export function referenceOfferIssuer(
         candidate.minimumGapException !== undefined || candidate.otherRequirementsMet !== true)
       throw Error('invalid_reference_generation_candidate');
     const prepared=drawEquipment?drawTerms(terms,definition,drawEquipment):terms;
-    const titles=definition.titleVariants;
+    const titles:Definition['titleVariants']=definition.titleVariants;
     const title=titles?.[drawEquipment?drawEquipment(titles.length):0];
     return snapshotContract({contractId: allocateContractId(source), characterId, source}, prepared,title);
   };
