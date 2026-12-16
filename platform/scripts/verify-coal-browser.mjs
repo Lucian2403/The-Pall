@@ -55,7 +55,12 @@ export async function runCoalBrowser(characterId,advance,audit){
    for(let offset=0;offset<data.length;offset+=2000)console.log('TYPOGRAPHY_IMAGE '+label+' '+offset+' '+data.slice(offset,offset+2000));
   };
   const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
+  const records=audit?.family==='checking-delivery-records';
   const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard')await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');};
+  // One Depot contains independent character layers. Their hit areas,
+  // portraits and work contexts must remain separate at desktop and phone sizes.
+  const clerkReady=()=>until(()=>evalJS("(()=>{const root=document.querySelector('.employment-location');if(!root)return false;const h=root.querySelector('[aria-label=\\\"Hector D. Smoke\\\"] img.portrait'),r=root.querySelector('[aria-label=\\\"Ruth Porter\\\"] img.portrait');if(!h?.complete||!h.naturalWidth||!r?.complete||r.naturalWidth!==1024||r.naturalHeight!==1536)return false;const a=root.querySelectorAll('figure.npc');if(a.length!==2)return false;const x=a[0].getBoundingClientRect(),y=a[1].getBoundingClientRect();return x.width>0&&y.width>0&&x.right<=y.left+1&&r.src.endsWith('/characters/ruth-porter/ruth-porter.webp')})()"),'two independent Depot NPCs decoded and nonoverlapping');
+  const chooseClerk=()=>until(()=>evalJS("(()=>{const b=document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]');if(!b||b.disabled)return false;b.click();return b.getAttribute('aria-pressed')==='true'||true})()"),'select Ruth Porter');
   const reload=async()=>{await cmd('Page.reload');await depotReady();};
   const navigateLink=(label)=>until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.nav-entry')].find(a=>a.querySelector('.nav-text')?.textContent.trim()===${JSON.stringify(label)});if(!a)return false;a.click();return true})()`),'navigate '+label);
   const currentScene=async()=>{
@@ -79,6 +84,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   // a second Pump-only soundscape. The real browser builds the audio element.
   await until(()=>evalJS("window.depotTracks.length===1&&window.depotTracks[0].loop===true"),workplaceName+' shared Depot ambience owner');
   await text('Request Work');
+  if(workplace==='depot')await clerkReady();
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
@@ -86,37 +92,42 @@ export async function runCoalBrowser(characterId,advance,audit){
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
    for(let job=0;job<40&&(checked<2||configurations.size<expectedConfigurations||ordinaryChecked===0);job++){
     let offered;
-    const fromBoard=job===0&&workplace==='mechanical-yard';
+    const fromBoard=job===0&&(workplace==='mechanical-yard'||records);
     if(fromBoard){
      await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
      await selectLocation('Job Board');await button('Walk there');
-     await text('Steam Pump Maintenance');
+     await text(records?'Checking Delivery Records':'Steam Pump Maintenance');
      const board=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
-     assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer,undefined);
-     offered=board.board[1].offer;
+     assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer.family,'checking-delivery-records');
+     offered=board.board[records?2:1].offer;
     }else{
+     if(records){await chooseClerk();await until(()=>evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')==='true'"),'Clerk selection persists');}
      await button('Request Work');await text('Accept Job');
      offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
+     if(records)assert.equal(offered.employer,'delivery-clerk');
     }
     const options=offered.equipmentOptions,selected=options.at(-1).id;
     configurations.add(options.length);
     for(const item of options)await text(item.label);
     await cmd('Emulation.setDeviceMetricsOverride',{width:options.length===1?390:1440,height:options.length===1?844:1000,deviceScaleFactor:1,mobile:options.length===1});
     if(fromBoard){
-     await until(()=>evalJS("(()=>{const card=[...document.querySelectorAll('[data-job]')].find(e=>e.innerText.includes('Steam Pump Maintenance'));const button=card?.querySelector('.accept');if(!button||button.disabled)return false;button.click();return true})()"),'accept Pump slot 2');
-     await text('Go to Mechanical Yard');
-     await until(()=>evalJS("(()=>{const a=[...document.querySelectorAll('a.activity-action')].find(e=>e.textContent.trim()==='Go to Mechanical Yard');if(!a)return false;a.click();return true})()"),'go to Mechanical Yard');
+     const title=records?'Checking Delivery Records':'Steam Pump Maintenance';
+     await until(()=>evalJS(`(()=>{const card=[...document.querySelectorAll('[data-job]')].find(e=>e.innerText.includes(${JSON.stringify(title)}));const button=card?.querySelector('.accept');if(!button||button.disabled)return false;button.click();return true})()`),'accept '+title+' from slot '+(records?3:2));
+     await text('Go to '+workplaceName);
+     await until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.activity-action')].find(e=>e.textContent.trim()===${JSON.stringify('Go to '+workplaceName)});if(!a)return false;a.click();return true})()`),'go to '+workplaceName);
      await selectLocation(workplaceName);await button('Walk there');await depotReady();
+     if(records){await clerkReady();assert.equal(await evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')"),'true');}
     }else await button('Accept Job');
     await button('Inspect');
     await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
-    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
+    assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'||o.value==='basic-records'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
     if(options.length>1)await setSelect(selected);
     await setSelect('rushed');await button('Review');
     await text('Start Work');
     const prepared=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     assert.deepEqual(prepared.accepted.preparation,{equipment:selected,approach:'rushed'});
     const duration=prepared.quote.durationMs;
+    if(records){assert.equal(prepared.accepted.contract.resource,'composure');assert.ok(prepared.quote.costs.composure>0);assert.equal(prepared.quote.costs.stamina,0);}
     await button('Start Work');await text('Take a Break');
     const persisted=await audit.readActive();
     assert.deepEqual(persisted.preparation,{equipment:selected,approach:'rushed'});

@@ -240,9 +240,13 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.deepEqual(capability.json(),{enabled:true,canRewind:false,stage:8,targetStage:null});
    await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
    await app.listen({host:'127.0.0.1',port:8788});
-   for(const workplace of ['depot','mechanical-yard'] as const){
+   for(const audit of [
+    {family:'coal-unloading',employer:'depot-foreman',workplace:'depot',workplaceName:'Depot',configurations:3},
+    {family:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2},
+    {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2}
+   ] as const){
    const browserId=await seed();
-   await runCoalBrowser(browserId,advance,{workplace,workplaceName:workplace==='depot'?'Depot':'Mechanical Yard',configurations:workplace==='depot'?3:2,readActive:async()=>{
+   await runCoalBrowser(browserId,advance,{...audit,readActive:async()=>{
     const state=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[browserId])).rows[0].state;
     const work=(await pool.query('SELECT phase,progress_ms,checkpoint_ms FROM player_character_work_detail WHERE character_id=$1',[browserId])).rows[0];
     return {active:state.active,preparation:state.offers.accepted?.preparation,work};
