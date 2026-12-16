@@ -519,7 +519,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,'{offers,board,slots,0,offer}',$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms)]);
    snap=await prepare(probe,await req(probe,'/employment'),terms.identity.contractId);
    const quote=snap.quote;
-   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,...(isRecords?{composureUnits:quote.costs.composure}:{staminaUnits:quote.costs.stamina}),confirmed:true})).s;
+   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true})).s;
    snap=(await act(probe,snap,'break',control(snap))).s;
    advance(elapsed-quote.durationMs);snap=await req(probe,'/employment');
    assert.equal(snap.activity.work.state.phase,'break');
@@ -559,7 +559,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(upper,distribution.total);
     return distribution.entries.slice(0,at).reduce((sum,x)=>sum+x.weight,0n);
    };
-   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true})).s;
+   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,...(isRecords?{composureUnits:quote.costs.composure}:{staminaUnits:quote.costs.stamina}),confirmed:true})).s;
    const runId=snap.activity.id;
    const state=async()=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[probe])).rows[0].state;
    const notices=async()=>(await pool.query('SELECT resolved_at FROM player_character_notifications WHERE character_id=$1 AND event_id=$2',[probe,'employment.incident:'+runId])).rows;
