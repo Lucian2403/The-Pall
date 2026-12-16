@@ -7,16 +7,24 @@ import {initialEmploymentOffers,issueEmploymentBoard,issueEmploymentDirect,valid
 const coalEquipment=['manual-carrying','wheelbarrow','handcart'] as const;
 const pumpEquipment=['basic-tools','maintenance-toolkit'] as const;
 const recordsEquipment=['basic-records','complete-reference-ledger'] as const;
+const salvageEquipment=['basic-yard-tools','salvage-toolkit'] as const;
 const approaches=['careful','standard','rushed'] as const;
 const coalCategories=['none','torn-sack','damaged-handcart','unstable-cargo','strange-markings'] as const;
 const pumpCategories=['none','stubborn-valve','damaged-tool','pressure-buildup','strange-markings'] as const;
 const recordsCategories=['none','missing-signature','duplicate-invoice','incorrect-cargo-quantity','incorrect-ledger-entry','strange-markings'] as const;
+const salvageCategories=['none','slipping-plate','rusted-bolt','hidden-crack','unclear-removal-mark','strange-markings'] as const;
 const fresh:IncidentHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
 const condition=(harm:number,mental=false):Condition=>({stamina:100*U,composure:100*U,fatigue:mental?0:harm*U,stress:mental?harm*U:0,fatigueRemainder:0,stressRemainder:0});
 const coalContract=snapshotContract({characterId:'audit',contractId:'audit',source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',availableEquipment:coalEquipment,knownFacts:{},notice:'coal-standard'});
 const pumpContract=snapshotContract({characterId:'audit',contractId:'audit-pump',source:{channel:'board',slot:2}},{family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',availableEquipment:pumpEquipment,knownFacts:{reportedPressureLeak:true},notice:'pump-leak'});
 const recordsContract=snapshotContract({characterId:'audit',contractId:'audit-records',source:{channel:'board',slot:3}},{family:'checking-delivery-records',workload:'medium',demand:'standard',condition:'complete',availableEquipment:recordsEquipment,knownFacts:{ledgerComparison:true},notice:'records-standard'});
-const families=[{contract:coalContract,equipment:coalEquipment,categories:coalCategories,slot:0,workplace:'depot',employer:'depot-foreman',expected:[.25,.35,.40]},{contract:pumpContract,equipment:pumpEquipment,categories:pumpCategories,slot:1,workplace:'mechanical-yard',employer:'maintenance-foreman',expected:[.60,.40]},{contract:recordsContract,equipment:recordsEquipment,categories:recordsCategories,slot:2,workplace:'depot',employer:'delivery-clerk',expected:[.60,.40]}] as const;
+const salvageContract=snapshotContract({characterId:'audit',contractId:'audit-salvage',source:{channel:'board',slot:4}},{family:'strip-condemned-pump',workload:'medium',demand:'standard',condition:'loose-mountings',availableEquipment:salvageEquipment,knownFacts:{},notice:'salvage-standard'});
+const families=[
+ {contract:coalContract,equipment:coalEquipment,categories:coalCategories,slot:0,workplace:'depot',employer:'depot-foreman',expected:[.25,.35,.40],avoidable:'unstable-cargo'},
+ {contract:pumpContract,equipment:pumpEquipment,categories:pumpCategories,slot:1,workplace:'mechanical-yard',employer:'maintenance-foreman',expected:[.60,.40],avoidable:'pressure-buildup'},
+ {contract:recordsContract,equipment:recordsEquipment,categories:recordsCategories,slot:2,workplace:'depot',employer:'delivery-clerk',expected:[.60,.40],avoidable:'incorrect-ledger-entry'},
+ {contract:salvageContract,equipment:salvageEquipment,categories:salvageCategories,slot:3,workplace:'mechanical-yard',employer:'salvage-foreman',expected:[.60,.40],avoidable:'slipping-plate'},
+] as const;
 type Fixture=typeof families[number];
 const fixtureFor=(c:ImmutableContract)=>families.find(f=>f.contract.family===c.family)!;
 const ready=(history:IncidentHistory,last:number|null|undefined,days:number)=>last==null||history.completedJobs-last>=days;
@@ -27,7 +35,7 @@ function expected(c:ImmutableContract,e:EquipmentId,a:EmploymentApproach,rank:nu
  const weights=ordinary.map((id,index)=>{
   const compatible=id!=='damaged-handcart'||e==='handcart';
   if(!compatible||!ready(h,h.lastOrdinary[id],2))return 0;
-  return index===ordinary.length-1?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):base;
+  return id===fixture.avoidable?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):base;
  });
  const dark=ready(h,h.lastDark,5)&&ready(h,h.lastStrangeMarkings,30)?.05:0;
  return [1-weights.reduce((s,x)=>s+x,0)-dark,...weights,dark];
