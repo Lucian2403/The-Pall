@@ -5,7 +5,7 @@ export type {MajorSkill, Specialization} from '../character/progression-identiti
 export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const);
 export type JobFamily=typeof JOB_FAMILIES[number];
 /** Runtime enablement, independent of the full reviewed reference catalogue. */
-export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance'] as const satisfies readonly JobFamily[]);
+export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const satisfies readonly JobFamily[]);
 export type ActiveEmploymentFamily=typeof ACTIVE_EMPLOYMENT_FAMILIES[number];
 export function activeEmploymentFamily(value:unknown):value is ActiveEmploymentFamily{return ACTIVE_EMPLOYMENT_FAMILIES.some(f=>f===value);}
 export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
