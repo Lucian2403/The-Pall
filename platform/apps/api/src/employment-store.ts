@@ -55,7 +55,7 @@ export function generationContext(progression:ProgressionLevels){
  });
  return employmentGenerationContext(circumstances,{rawMajor:progression.rawMajor,rank:progression.rank},EMPLOYMENT_SITES,true);
 }
-export async function employmentReady(db:pg.PoolClient){
+export async function employmentUniversalReady(db:pg.PoolClient){
  const r=await db.query<{ready:boolean}>(`SELECT to_regclass('player_character_employment') IS NOT NULL
  AND to_regclass('player_character_employment_receipts') IS NOT NULL
  AND to_regclass('player_character_employment_history') IS NOT NULL
@@ -63,6 +63,22 @@ export async function employmentReady(db:pg.PoolClient){
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped) AS ready`);
  return r.rows[0]?.ready===true;
 }
+/** Records requires the additive activity-key constraint from 0037.
+ * Older 0036 databases remain readable by the migration preflight, but not
+ * by an activated three-profession gameplay server. */
+export async function employmentRecordsReady(db:pg.PoolClient){
+ const result=await db.query<{ready:boolean}>(`SELECT EXISTS(
+  SELECT 1 FROM pg_constraint
+  WHERE conrelid=to_regclass('player_character_activity')
+    AND conname='activity_work_terminal_valid'
+    AND pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%'
+ ) AS ready`);
+ return result.rows[0]?.ready===true;
+}
+export async function employmentReady(db:pg.PoolClient){
+ return await employmentUniversalReady(db)&&await employmentRecordsReady(db);
+}
+
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{
  if(!await employmentReady(db))return null;
  const saved=(await db.query<SavedEmployment>('SELECT revision::text,state FROM player_character_employment WHERE character_id=$1',[id])).rows[0];
