@@ -42,6 +42,8 @@ export type Incident=Readonly<{
  narration?:Readonly<{safe:string;skilled:Readonly<{success:string;failure:string}>;risky:Readonly<{success:string;failure:string}>}>;
  /** A distinct mandatory corrective action where the failed risky act damaged the equipment. */
  riskyCorrection?:Readonly<{label:string;description:string}>;
+ /** Approved distinct narrative for a guaranteed Safe fallback after Skilled failure. */
+ correctionNarration?:string;
  skilledFailure:Readonly<{description:string;correctionRequired:true}>;
  riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;

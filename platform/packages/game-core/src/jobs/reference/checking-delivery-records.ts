@@ -65,6 +65,7 @@ export const CHECKING_DELIVERY_RECORDS = {
   incidents: [
     {
       id: "missing-signature",
+      correctionNarration: "The clerk confirms the delivery, and you complete the entry.",
       narration: {
         safe: "You get confirmation from the clerk and enter the delivery in the records.",
         skilled: {success:"You find the necessary authorisation in the supporting documents and complete the entry.", failure:"You can't establish whether the delivery was authorised. You'll need confirmation from the clerk."},
@@ -105,6 +106,7 @@ export const CHECKING_DELIVERY_RECORDS = {
     },
     {
       id: "duplicate-invoice",
+      correctionNarration: "With the clerk's help, you sort out the invoices and correct the records.",
       narration: {
         safe: "You go through both invoices with the clerk and make the correct entries in the ledger.",
         skilled: {success:"You compare the invoice references and establish how each should be recorded.", failure:"You still can't tell whether the invoices are for the same delivery. You'll need the clerk's help."},
@@ -145,6 +147,7 @@ export const CHECKING_DELIVERY_RECORDS = {
     },
     {
       id: "incorrect-cargo-quantity",
+      correctionNarration: "You receive the results of the recount and enter the correct quantity.",
       narration: {
         safe: "The cargo is counted again, and you enter the confirmed quantity in the records.",
         skilled: {success:"You find the correct quantity in the supporting documents and amend the entry.", failure:"The figures still don't match. You'll have to request a recount."},
@@ -185,6 +188,7 @@ export const CHECKING_DELIVERY_RECORDS = {
     },
     {
       id: "incorrect-ledger-entry",
+      correctionNarration: "You go through the entire entry again, find the mistake and correct it.",
       narration: {
         safe: "You check the original document against the ledger and correct the entry.",
         skilled: {success:"You find where the mistake was made and correct it without having to check the entire entry again.", failure:"You still can't find the mistake. You'll have to go through the entire entry again."},
