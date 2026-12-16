@@ -101,6 +101,9 @@ export function referenceOfferIssuer(
         candidate.minimumRank !== definition.requirements.minimumRank ||
         candidate.minimumGapException !== undefined || candidate.otherRequirementsMet !== true)
       throw Error('invalid_reference_generation_candidate');
-    return snapshotContract({contractId: allocateContractId(source), characterId, source}, drawEquipment?drawTerms(terms,definition,drawEquipment):terms);
+    const prepared=drawEquipment?drawTerms(terms,definition,drawEquipment):terms;
+    const titles=definition.titleVariants;
+    const title=titles?.[drawEquipment?drawEquipment(titles.length):0];
+    return snapshotContract({contractId: allocateContractId(source), characterId, source}, prepared,title);
   };
 }

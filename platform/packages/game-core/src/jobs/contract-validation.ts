@@ -27,6 +27,7 @@ const FACT_KEYS:Readonly<Record<JobFamily,readonly (keyof KnownFacts)[]>>=Object
  'coal-unloading':Object.freeze(['knownTornSacks','shiftDeadlineRepresented'] as const),
  'steam-pump-maintenance':Object.freeze(['reportedPressureLeak','knownBlockage','sealServiceInScope'] as const),
  'checking-delivery-records':Object.freeze(['ledgerComparison','knownMissingEntries','collectionDeadlineRepresented'] as const),
+ 'strip-condemned-pump':Object.freeze(['knownRustedFittings','reusableSalvage'] as const),
 });
 // These predicates are shared by fact validation and notice compatibility.
 function isDamagedCargo(condition: ConditionId): boolean {
@@ -55,7 +56,9 @@ function validateFacts(family:JobFamily,condition:ConditionId,demand:CandidateIn
     (facts.knownBlockage&&!isBlockedValve(condition))||
     (facts.sealServiceInScope&&!isCarefulDemand(demand))||
     (facts.knownMissingEntries&&!isIncompleteRecords(condition))||
-    (facts.collectionDeadlineRepresented&&!isUrgentDemand(demand)))return fail('incompatible_job_known_facts');
+    (facts.collectionDeadlineRepresented&&!isUrgentDemand(demand))||
+    (facts.knownRustedFittings&&condition!=='rusted-fittings')||
+    (facts.reusableSalvage&&condition!=='mixed-salvage'))return fail('incompatible_job_known_facts');
  return {...facts};
 }
 type Circumstances=Omit<CandidateInput,'notice'>;
@@ -87,6 +90,10 @@ function guard(notice:Notice,c:Circumstances):boolean {
   case 'ledger-comparison':return f.ledgerComparison===true;
   case 'known-missing-entries':return isIncompleteRecords(c.condition)&&f.knownMissingEntries===true;
   case 'urgent-collection':return isUrgentDemand(c.demand)&&f.collectionDeadlineRepresented===true;
+  case 'salvage-general':return c.family==='strip-condemned-pump';
+  case 'salvage-rusted':return c.family==='strip-condemned-pump'&&c.condition==='rusted-fittings'&&f.knownRustedFittings===true;
+  case 'salvage-careful':return c.family==='strip-condemned-pump'&&isCarefulDemand(c.demand)&&c.condition==='mixed-salvage'&&f.reusableSalvage===true;
+  case 'salvage-urgent':return c.family==='strip-condemned-pump'&&isUrgentDemand(c.demand);
  }
 }
 /** Returns only compatible reviewed copy, in authored order. Empty means no offer.
@@ -127,15 +134,16 @@ function readIdentity(value:unknown,def:Definition):ContractIdentity {
 /** Caller supplies a server-assigned identity and an already authored candidate.
  * No ID generation, board slot allocation, acceptance or external writes here.
  * Every execution-critical definition term is copied into a frozen snapshot. */
-export function snapshotContract(identityInput:unknown,candidateInput:unknown):ImmutableContract {
+export function snapshotContract(identityInput:unknown,candidateInput:unknown,displayTitle?:string):ImmutableContract {
  const candidate=validateCandidate(candidateInput);
  const d:Definition=REFERENCE_JOBS[candidate.family];
  const identity=readIdentity(identityInput,d);
  const notice=d.notices.find(n=>n.id===candidate.notice);
  if(!notice)return fail('incompatible_job_notice');
+ if(displayTitle!==undefined&&(!d.titleVariants||!d.titleVariants.includes(displayTitle)))return fail('invalid_job_title');
  const workload=d.workloads[candidate.workload];
  return deepFreeze({
-  identity,definitionVersion:d.version,family:d.id,name:d.name,difficulty:d.difficulty,
+  identity,definitionVersion:d.version,family:d.id,name:displayTitle??d.titleVariants?.[0]??d.name,difficulty:d.difficulty,
   employer:d.employer,employerName:d.employerName,workplace:d.workplace,workplaceName:d.workplaceName,
   major:d.major,specialization:d.specialization,relevantAttribute:d.relevantAttribute,
   requirements:{...d.requirements},workload:candidate.workload,demand:candidate.demand,

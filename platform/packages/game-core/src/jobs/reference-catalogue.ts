@@ -3,11 +3,13 @@ import {deepFreeze, type Definition, type JobFamily} from './definitions.js';
 import {COAL_UNLOADING, COAL_UNLOADING_EMPLOYER_DIALOGUE, COAL_UNLOADING_LATE_DIALOGUE, COAL_MANUAL_ONLY_DIALOGUE, COAL_WHEELBARROW_DIALOGUE} from './reference/coal-unloading.js';
 import {STEAM_PUMP_MAINTENANCE, STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE, STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE} from './reference/steam-pump-maintenance.js';
 import {CHECKING_DELIVERY_RECORDS, CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE, CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE} from './reference/checking-delivery-records.js';
+import {STRIP_CONDEMNED_PUMP, STRIP_CONDEMNED_PUMP_EMPLOYER_DIALOGUE, STRIP_CONDEMNED_PUMP_LATE_DIALOGUE} from './reference/strip-condemned-pump.js';
 
 export const REFERENCE_JOBS = deepFreeze({
   'coal-unloading': COAL_UNLOADING,
   'steam-pump-maintenance': STEAM_PUMP_MAINTENANCE,
   'checking-delivery-records': CHECKING_DELIVERY_RECORDS,
+  'strip-condemned-pump': STRIP_CONDEMNED_PUMP,
 } satisfies Record<JobFamily, Definition>);
 
 export const PLAYER_DIALOGUE = deepFreeze({
@@ -62,6 +64,7 @@ export const EMPLOYER_DIALOGUE = deepFreeze({
   'depot-foreman': COAL_UNLOADING_EMPLOYER_DIALOGUE,
   'maintenance-foreman': STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE,
   'delivery-clerk': CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE,
+  'salvage-foreman': STRIP_CONDEMNED_PUMP_EMPLOYER_DIALOGUE,
 } as const);
 
 export const EMPLOYER_CONTEXT_VARIANTS = deepFreeze({
@@ -71,5 +74,6 @@ export const EMPLOYER_CONTEXT_VARIANTS = deepFreeze({
     'depot-foreman': COAL_UNLOADING_LATE_DIALOGUE,
     'maintenance-foreman': STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE,
     'delivery-clerk': CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE,
+    'salvage-foreman': STRIP_CONDEMNED_PUMP_LATE_DIALOGUE,
   },
 } as const);
