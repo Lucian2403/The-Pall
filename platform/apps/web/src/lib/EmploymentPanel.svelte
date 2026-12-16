@@ -135,10 +135,14 @@
   employment_schema_missing:'Employment is unavailable. The local database needs updating.'
  };
  function friendlyError(code:unknown){return typeof code==='string'&&errorLabels[code]?errorLabels[code]:'Could not complete the action. Try again.';}
+ // A workplace can change without this component remounting. Svelte cleans up
+ // the prior claim when the destination changes or the scene is left.
+ $effect(()=>{
+  if(mode!=='board'&&employmentLocations[mode].ambience==='depot')return claimDepotAmbience();
+ });
  onMount(()=>{
-  const release=mode!=='board'&&employmentLocations[mode].ambience==='depot'?claimDepotAmbience():undefined;
   void refresh();
-  return ()=>{disposed=true;release?.();};
+  return ()=>{disposed=true;};
  });
 </script>
 
