@@ -760,6 +760,43 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal(await eligibility('coal-unloading','strange-markings'),true);
   assert.equal(await eligibility('checking-delivery-records','strange-markings'),true);
   assert.equal((await crossState()).history.completedJobs-dark.history.completedJobs,30);
+  // The shared J1 engine, not a new Records-specific resource timer, owns
+  // zero-reserve mental work, resulting Stress and eligible break recovery.
+  const mentalId=await seed();await travel(mentalId,'job-board');
+  let mental=await req(mentalId,'/employment');
+  const recordsBoard=mental.board[2].offer;
+  assert.equal(recordsBoard.family,'checking-delivery-records');
+  mental=await prepare(mentalId,mental,recordsBoard.identity.contractId);
+  assert.equal(mental.accepted.contract.employer,'delivery-clerk');
+  await pool.query('UPDATE player_character_condition SET composure_units=0,stress_units=0 WHERE character_id=$1',[mentalId]);
+  mental=await req(mentalId,'/employment');
+  const mquote=mental.quote;
+  assert.equal(mquote.costs.stamina,0);
+  assert.ok(mquote.costs.composure>0);
+  await req(mentalId,'/employment',{kind:'start',requestId:randomUUID(),revision:mental.revision,contractId:recordsBoard.identity.contractId,
+   durationMs:mquote.durationMs,staminaUnits:0,confirmed:true},owner,409);
+  await req(mentalId,'/employment',{kind:'start',requestId:randomUUID(),revision:mental.revision,contractId:recordsBoard.identity.contractId,
+   durationMs:mquote.durationMs,composureUnits:mquote.costs.composure-1,confirmed:true},owner,409);
+  actionFixtureEntropy=()=>0n;
+  mental=(await act(mentalId,mental,'start',{durationMs:mquote.durationMs,composureUnits:mquote.costs.composure,confirmed:true})).s;
+  actionFixtureEntropy=null;
+  assert.equal(mental.activity.key,'work.checking-delivery-records');
+  advance(60000);mental=await req(mentalId,'/employment');
+  assert.equal(mental.activity.work.state.phase,'working');
+  assert.equal(mental.conditionSample.values.composure,0);
+  assert.ok(mental.conditionSample.values.stress>0,'Zero Composure work must produce Stress, not automatic failure');
+  const stress=mental.conditionSample.values.stress;
+  mental=(await act(mentalId,mental,'break',control(mental))).s;
+  advance(60000);mental=await req(mentalId,'/employment');
+  assert.ok(mental.conditionSample.values.composure>0,'Composure recovers on break');
+  assert.ok(mental.conditionSample.values.stress<stress,'Stress recovery resumes on break');
+  mental=(await act(mentalId,mental,'resume',control(mental))).s;
+  advance(mquote.durationMs-60000);mental=await req(mentalId,'/employment');
+  assert.equal(mental.accepted,null);
+  assert.equal(mental.lastResult.employer,'delivery-clerk');
+  assert.equal(mental.progression.rank.Contracts,1);
+  console.log('PASS Records zero-Composure work/Stress, incorrect-resource quote refusal, break recovery, server-authoritative settlement and Contracts I');
+
   console.log('PASS shared cross-profession cooldown ordinals, legacy retained direct offer, independent employers, Pump/Coal qualifications, Failed/Abandoned exclusions and workplace notification destinations');
     console.log('PASS hidden conditions/known notice and retained discovery, concealed checkpoint/action outcome, partial abandonment, Poor/Failed deadline settlement and immutable consecutive settlements');
   console.log('PASS explicit direct request, dialogue persistence, decline, revisit, cancel and hidden atomic replacement');
