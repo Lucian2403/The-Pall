@@ -60,6 +60,7 @@ export async function runCoalBrowser(characterId,advance,audit){
    if(salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location');const e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth>0&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'&&(['/locations/employment/pump/steam-pump-maintenance-yard.webp','/locations/origins/scrapper-yard.webp'].includes(new URL(e.src).pathname))})()"),'Rust Yard existing art and Ignatius portrait loaded');};
   // One Depot contains independent character layers. Their hit areas,
   // portraits and work contexts must remain separate at desktop and phone sizes.
+  const salvageReady=()=>until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return s?.querySelectorAll('figure.npc').length===1&&e?.complete&&e.naturalWidth>0&&new URL(e.src).pathname==='/locations/origins/scrapper-yard.webp'&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'&&document.documentElement.scrollWidth<=innerWidth+1})()"),'approved Rust Yard art, sole Ignatius portrait and responsive scene');
   const clerkReady=()=>until(()=>evalJS("(()=>{const root=document.querySelector('.employment-location');if(!root)return false;const h=root.querySelector('[aria-label=\\\"Hector D. Smoke\\\"] img.portrait'),r=root.querySelector('[aria-label=\\\"Ruth Porter\\\"] img.portrait');if(!h?.complete||!h.naturalWidth||!r?.complete||r.naturalWidth!==1024||r.naturalHeight!==1536)return false;const a=root.querySelectorAll('figure.npc');if(a.length!==2)return false;const x=a[0].getBoundingClientRect(),y=a[1].getBoundingClientRect();return x.width>0&&y.width>0&&x.right<=y.left+1&&r.src.endsWith('/characters/ruth-porter/ruth-porter.webp')})()"),'two independent Depot NPCs decoded and nonoverlapping');
   const chooseEmployer=async(name)=>{
    const selector='button.npc-select[aria-label='+JSON.stringify(name)+']';
@@ -135,7 +136,7 @@ export async function runCoalBrowser(characterId,advance,audit){
      assert.equal(board.board[3].offer.family,'strip-condemned-pump');offered=board.board[salvage?3:records?2:1].offer;
     }else{
      if(records)await chooseEmployer('Ruth Porter');
-     if(salvage)await button('Strip a Condemned Pump');
+     if(salvage){await button('Strip a Condemned Pump');await salvageReady();}
      await button('Request Work');await text('Accept Job');
      offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
      if(records)assert.equal(offered.employer,'delivery-clerk');if(salvage)assert.equal(offered.employer,'salvage-foreman');
@@ -150,6 +151,7 @@ export async function runCoalBrowser(characterId,advance,audit){
      await text('Go to '+offered.workplaceName);
      await until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.activity-action')].find(e=>e.textContent.trim()===${JSON.stringify('Go to '+offered.workplaceName)});if(!a)return false;a.click();return true})()`),'go to '+workplaceName);
      await selectLocation(workplaceName);await button('Walk there');await depotReady();
+     if(salvage)await salvageReady();
      if(records){await clerkReady();assert.equal(await evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')"),'true');}
     }else await button('Accept Job');
     await button('Inspect');
