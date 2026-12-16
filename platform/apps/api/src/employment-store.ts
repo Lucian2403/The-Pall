@@ -60,7 +60,9 @@ export async function employmentReady(db:pg.PoolClient){
  AND to_regclass('player_character_employment_receipts') IS NOT NULL
  AND to_regclass('player_character_employment_history') IS NOT NULL
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_employment_receipts') AND attname='response' AND NOT attisdropped)
- AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped) AS ready`);
+ AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped)
+ AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('player_character_activity')
+  AND conname='activity_work_terminal_valid' AND pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%') AS ready`);
  return r.rows[0]?.ready===true;
 }
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{

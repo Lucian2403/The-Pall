@@ -5,7 +5,7 @@ import {employmentReady} from './employment-store.js';
 
 /** Explicit transaction, stopped writers and verified backup. No grants,
  * automatic offers or active work are created by schema installation. */
-export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:boolean,closureSchema:string,universalSchema:string){
+export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:boolean,closureSchema:string,universalSchema:string,recordsSchema:string){
  await db.query('LOCK TABLE player_characters IN SHARE ROW EXCLUSIVE MODE');
  await requireWorkAccounting(db);
  if(!await progressionActive(db))throw Error('progression_not_activated');
@@ -29,13 +29,15 @@ export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:
  if(t.state){
   const invalid=await db.query(`SELECT a.character_id FROM player_character_activity a
    LEFT JOIN player_character_employment e ON e.character_id=a.character_id
-   WHERE a.activity_key IN ('work.coal-unloading','work.steam-pump-maintenance') AND a.completed_at IS NULL AND a.work_abandoned_at IS NULL
+   WHERE a.activity_key IN ('work.coal-unloading','work.steam-pump-maintenance','work.checking-delivery-records') AND a.completed_at IS NULL AND a.work_abandoned_at IS NULL
     AND (e.character_id IS NULL OR e.state->'active'->>'runId' IS DISTINCT FROM a.run_id::text)`);
   if(invalid.rowCount)throw Error('employment_active_run_mismatch');
-  if(closure.history&&await employmentReady(db))return {active:true,installed:false};
+  if(await employmentReady(db))return {active:true,installed:false};
   if(!activate)return {active:false,installed:false};
   if(!closure.history)await db.query(closureSchema);
-  await db.query(universalSchema);
+  const hasUniversal=(await db.query<{installed:boolean}>(`SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped) AS installed`)).rows[0]?.installed;
+  if(!hasUniversal)await db.query(universalSchema);
+  await db.query(recordsSchema);
   if(!await employmentReady(db))throw Error('employment_schema_incomplete');
   return {active:true,installed:true};
  }
@@ -47,6 +49,7 @@ export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:
  await db.query(schema);
  await db.query(closureSchema);
  await db.query(universalSchema);
+ await db.query(recordsSchema);
  if(!await employmentReady(db))throw Error('employment_schema_incomplete');
  return {active:true,installed:true};
 }
