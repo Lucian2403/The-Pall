@@ -27,7 +27,7 @@ test('GEN-01.01 / REF-01 exact approved version-1 definitions and required field
  assert.deepEqual(defs.map(d=>[d.name,d.major,d.specialization,d.employerName,d.workplaceName,d.resource,d.relevantAttribute]),[
  ['Coal Unloading','Industry','Hauling','Depot Foreman','Depot','stamina','STR'],
  ['Steam Pump Maintenance','Mechanics','Pressure Systems','Maintenance Foreman','Mechanical Yard','stamina','INT'],
- ['Checking Delivery Records','Commerce','Contracts','Delivery Clerk','Depot','composure','INT']]);
+ ['Checking Delivery Records','Commerce','Contracts','Ruth Porter','Depot','composure','INT']]);
  for(const [i,d] of defs.entries()){
   assert.equal(validateDefinition(clone(d)),d);
   assert.equal(d.version,1);assert.equal(d.difficulty,'novice');
@@ -232,6 +232,22 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
+  const recordsDef=amended['checking-delivery-records'];
+  assert.equal(recordsDef.employerName,'Ruth Porter');
+  recordsDef.employerName='Delivery Clerk'; // historical baseline is immutable
+  assert.deepEqual(recordsDef.equipmentConfigurations,[{equipment:['basic-records'],weight:60},{equipment:['basic-records','complete-reference-ledger'],weight:40}]);
+  delete recordsDef.equipmentConfigurations;
+  assert.deepEqual(recordsDef.generationCircumstances,[{condition:'complete',knownFacts:{ledgerComparison:true}},{condition:'incomplete',knownFacts:{ledgerComparison:true,knownMissingEntries:true}},{condition:'inconsistent',knownFacts:{ledgerComparison:true}}]);
+  delete recordsDef.generationCircumstances;
+  const recordsCopy=rows(doc('checking-delivery-records-v0-1.md'),/^\\| (Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry) \\| (Safe|Skilled success|Skilled failure|Risky success|Risky failure|Mandatory correction) \\|/);
+  assert.equal(recordsCopy.length,24);
+  for(const incident of recordsDef.incidents){
+   const matching=recordsCopy.filter(r=>r[0]===incident.name);
+   const find=type=>matching.find(r=>r[1]===type)?.[2];
+   assert.deepEqual(incident.narration,{safe:find('Safe'),skilled:{success:find('Skilled success'),failure:find('Skilled failure')},risky:{success:find('Risky success'),failure:find('Risky failure')}});
+   assert.equal(incident.correctionNarration,find('Mandatory correction'));
+   delete incident.narration;delete incident.correctionNarration;
+  }
   const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
   function assertDeeplyFrozen(value) {
     if (value !== null && typeof value === 'object') {
@@ -277,7 +293,7 @@ test('J3.1.1 immutable board/direct snapshots preserve all nine notices and cont
         const identity = {...ident, source};
         const expected = {
           identity, definitionVersion:1, family:d.id, name:d.name, difficulty:d.difficulty,
-          employer:d.employer, employerName:d.employerName, workplace:d.workplace, workplaceName:d.workplaceName,
+          employer:d.employer, employerName:d.employer==='delivery-clerk'?'Ruth Porter':d.employerName, workplace:d.workplace, workplaceName:d.workplaceName,
           major:d.major, specialization:d.specialization, relevantAttribute:d.relevantAttribute,
           requirements:d.requirements, workload, demand, condition:c.condition, knownFacts:c.knownFacts,
           notice:d.notices.find(n=>n.id===c.notice),
@@ -294,7 +310,7 @@ test('J3.1.1 immutable board/direct snapshots preserve all nine notices and cont
           incidentCatalogue:d.incidents, darkDescription:d.darkDescription,
         };
         const actual = snapshotContract(identity, c);
-        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue){delete incident.narration;delete incident.riskyCorrection;}
+        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue){delete incident.narration;delete incident.riskyCorrection;delete incident.correctionNarration;}
         assert.deepEqual(comparable, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
         assert.ok(Object.isFrozen(actual) && Object.isFrozen(actual.identity.source) &&
           Object.isFrozen(actual.requirements) && Object.isFrozen(actual.incidentCatalogue) &&

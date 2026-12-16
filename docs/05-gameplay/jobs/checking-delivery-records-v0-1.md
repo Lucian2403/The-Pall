@@ -76,3 +76,39 @@ Reuse inspection, contextual choices, guaranteed/skill-dependent/risky outcomes 
 - **Urgent:** Need someone to check the remaining delivery papers before they are collected.
 
 All three wordings are owner-approved and locked. Select only a compatible notice with the matching ledger/reporting requirement, employer-known missing entries, or actual collection deadline. Follow the [shared Job Board advertisement standard](jobs-and-time.md#approved-job-board-advertisement-writing-standard-2026-12-01).
+
+
+## Owner-approved Checking Delivery Records activation and narration — 2026-12-16
+
+The owner approved implementation of this third family with Ruth Porter at the existing Depot and shared multi-NPC interaction. Composure uses the existing mental-work J1/J2 rules. Initial board slot 3 and independent direct work are enabled; no other profession activation. Equipment is employer-provided: Basic Records only (60%) or Basic Records plus Complete Reference Ledger (40%). Both supply the essential depot records; the additional complete reference ledger improves efficiency and is optional. Modifiers remain Basic 100/100 and Ledger 80/80, without a new data system. Established notice text is unchanged; actual urgent collection scheduling is not represented, so use only compatible standard/incomplete notices. Ledger comparison is present for each authored condition, and known missing entries require incomplete records.
+
+The following incident post-action text is **exact owner-approved copy**. Existing pre-decision descriptions and action labels remain intact. Skilled-failure correction is the guaranteed Safe profile (45 seconds, 2 Composure, 0 additional XP), using its distinct mandatory correction line below; Risky failures are irreversible violations (10 or 30 percentage points) without an invented correction. Shared Strange Markings is unchanged.
+
+| Incident | Result | Approved player-facing narration |
+| --- | --- | --- |
+| Missing signature | Safe | You get confirmation from the clerk and enter the delivery in the records. |
+| Missing signature | Skilled success | You find the necessary authorisation in the supporting documents and complete the entry. |
+| Missing signature | Skilled failure | You can't establish whether the delivery was authorised. You'll need confirmation from the clerk. |
+| Missing signature | Risky success | The delivery turns out to have been authorised despite the missing signature. |
+| Missing signature | Risky failure | You approve a delivery that wasn't properly authorised. The mistake will cost you part of your pay. |
+| Missing signature | Mandatory correction | The clerk confirms the delivery, and you complete the entry. |
+| Duplicate invoice | Safe | You go through both invoices with the clerk and make the correct entries in the ledger. |
+| Duplicate invoice | Skilled success | You compare the invoice references and establish how each should be recorded. |
+| Duplicate invoice | Skilled failure | You still can't tell whether the invoices are for the same delivery. You'll need the clerk's help. |
+| Duplicate invoice | Risky success | The invoices turn out to be for separate deliveries. Both entries are correct. |
+| Duplicate invoice | Risky failure | Both invoices are for the same delivery, and you've counted it twice. The mistake is serious enough for the clerk to reject your work. |
+| Duplicate invoice | Mandatory correction | With the clerk's help, you sort out the invoices and correct the records. |
+| Incorrect cargo quantity | Safe | The cargo is counted again, and you enter the confirmed quantity in the records. |
+| Incorrect cargo quantity | Skilled success | You find the correct quantity in the supporting documents and amend the entry. |
+| Incorrect cargo quantity | Skilled failure | The figures still don't match. You'll have to request a recount. |
+| Incorrect cargo quantity | Risky success | Despite the discrepancy, the quantity you've approved turns out to be correct. |
+| Incorrect cargo quantity | Risky failure | The quantity you've approved doesn't match the actual cargo. The error is serious enough for the clerk to reject your work. |
+| Incorrect cargo quantity | Mandatory correction | You receive the results of the recount and enter the correct quantity. |
+| Incorrect ledger entry | Safe | You check the original document against the ledger and correct the entry. |
+| Incorrect ledger entry | Skilled success | You find where the mistake was made and correct it without having to check the entire entry again. |
+| Incorrect ledger entry | Skilled failure | You still can't find the mistake. You'll have to go through the entire entry again. |
+| Incorrect ledger entry | Risky success | The ledger entry matches the original document after all. No correction is needed. |
+| Incorrect ledger entry | Risky failure | You've submitted an incorrect entry in the ledger. The mistake can't be corrected now, and you'll be paid less for the job. |
+| Incorrect ledger entry | Mandatory correction | You go through the entire entry again, find the mistake and correct it. |
+
+Contract settlement uses the shared objective and usable-work arithmetic. Minor 10pp violation caps Poor; major 30pp yields Failed with eligible usable-work pay. Contract status, coins, Commerce XP, Contracts I and employer-specific dialogue use existing owners. Ruth Porter is the approved character name; her portrait remains independent from Hector and the existing Depot background. No production deployment is authorized.

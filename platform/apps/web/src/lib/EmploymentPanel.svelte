@@ -258,7 +258,7 @@
 
 <main class="employment second-job" class:depot={mode!=='board'} aria-label={mode==='board'?'Job Board':employmentLocations[mode].name} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
  {#if mode!=='board'}
-  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={employerId} onSelectEmployer={selectEmployer} selectionDisabled={Boolean(accepted)||busy||!!uncertain}/>
+  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={employerId??undefined} onSelectEmployer={selectEmployer} selectionDisabled={Boolean(accepted)||busy||!!uncertain}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
