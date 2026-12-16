@@ -239,7 +239,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   delete recordsDef.equipmentConfigurations;
   assert.deepEqual(recordsDef.generationCircumstances,[{condition:'complete',knownFacts:{ledgerComparison:true}},{condition:'incomplete',knownFacts:{ledgerComparison:true,knownMissingEntries:true}},{condition:'inconsistent',knownFacts:{ledgerComparison:true}}]);
   delete recordsDef.generationCircumstances;
-  const recordsCopy=rows(doc('checking-delivery-records-v0-1.md'),/^\\| (Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry) \\| (Safe|Skilled success|Skilled failure|Risky success|Risky failure|Mandatory correction) \\|/);
+  const recordsCopy=rows(doc('checking-delivery-records-v0-1.md'),/^\| (Missing signature|Duplicate invoice|Incorrect cargo quantity|Incorrect ledger entry) \| (Safe|Skilled success|Skilled failure|Risky success|Risky failure|Mandatory correction) \|/);
   assert.equal(recordsCopy.length,24);
   for(const incident of recordsDef.incidents){
    const matching=recordsCopy.filter(r=>r[0]===incident.name);
