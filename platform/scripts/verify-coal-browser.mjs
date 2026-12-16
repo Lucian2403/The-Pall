@@ -71,10 +71,13 @@ export async function runCoalBrowser(characterId,advance,audit){
    assert.equal(await evalJS("!!document.querySelector('.hero-portrait')&&!!document.querySelector('.attribute-panel')&&!!document.querySelector('.skill-category')"),true);
   };
   await cmd('Page.enable');await cmd('Runtime.enable');
-  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.sceneTransitions=0;const nativePush=history.pushState.bind(history);history.pushState=function(...args){if(String(args[2]).split('?')[0].endsWith('/scene'))window.sceneTransitions++;return nativePush(...args)};window.confirmCalls=[];window.confirm=(message)=>{window.confirmCalls.push(message);return true};document.cookie='pall_timed_actions=off; path=/';const NativeAudio=window.Audio;window.workTracks=[];window.Audio=function(...args){const audio=new NativeAudio(...args);if(String(args[0]).endsWith('/work/coal-unloading.mp3'))window.workTracks.push(audio);return audio};window.Audio.prototype=NativeAudio.prototype;"});
+  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"window.sceneTransitions=0;const nativePush=history.pushState.bind(history);history.pushState=function(...args){if(String(args[2]).split('?')[0].endsWith('/scene'))window.sceneTransitions++;return nativePush(...args)};window.confirmCalls=[];window.confirm=(message)=>{window.confirmCalls.push(message);return true};document.cookie='pall_timed_actions=off; path=/';const NativeAudio=window.Audio;window.workTracks=[];window.depotTracks=[];window.Audio=function(...args){const audio=new NativeAudio(...args);if(String(args[0]).endsWith('/work/coal-unloading.mp3'))window.workTracks.push(audio);if(String(args[0]).endsWith('/depot-ambience.mp3'))window.depotTracks.push(audio);return audio};window.Audio.prototype=NativeAudio.prototype;"});
   await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await cmd('Page.navigate',{url:rootHref+'?view='+workplace});
   await selectLocation(workplaceName);await button('Walk there');await depotReady();
+  // Both employment destinations own the same one-loop Depot recording, never
+  // a second Pump-only soundscape. The real browser builds the audio element.
+  await until(()=>evalJS("window.depotTracks.length===1&&window.depotTracks[0].loop===true"),workplaceName+' shared Depot ambience owner');
   await text('Request Work');
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
