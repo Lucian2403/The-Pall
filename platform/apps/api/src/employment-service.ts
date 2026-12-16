@@ -21,7 +21,7 @@ type Base={requestId:string;revision:string};
 export type EmploymentCommand=(Base&({kind:'request-work';employerId:string}|{kind:'decline-work';employerId:string}))|(Base&{contractId:string}&(
  {kind:'accept'|'cancel'|'report'|'inspect'}|
  {kind:'prepare';equipment:EquipmentId;approach:EmploymentApproach}|
- {kind:'start';durationMs:number;staminaUnits:number;confirmed:true}|
+ ({kind:'start';durationMs:number;resourceUnits:number;confirmed:true}|{kind:'start';durationMs:number;staminaUnits:number;confirmed:true})|
  {kind:'break'|'resume';runId:string;workRevision:string}|
  {kind:'abandon';runId:string;workRevision:string;confirmed:true}|
  {kind:'choose';runId:string;workRevision:string;choice:string}));
@@ -30,14 +30,14 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  const c=input as Record<string,unknown>;
  const base=['requestId','revision','kind'];
  const discovery=c.kind==='request-work'||c.kind==='decline-work';
- const fields:Record<string,string[]>={'request-work':['employerId'],'decline-work':['employerId'],accept:[],cancel:[],report:[],inspect:[],prepare:['equipment','approach'],start:['durationMs','staminaUnits','confirmed'],break:['runId','workRevision'],resume:['runId','workRevision'],abandon:['runId','workRevision','confirmed'],choose:['runId','workRevision','choice']};
+ const fields:Record<string,string[]>={'request-work':['employerId'],'decline-work':['employerId'],accept:[],cancel:[],report:[],inspect:[],prepare:['equipment','approach'],start:['durationMs',Object.hasOwn(c,'resourceUnits')?'resourceUnits':'staminaUnits','confirmed'],break:['runId','workRevision'],resume:['runId','workRevision'],abandon:['runId','workRevision','confirmed'],choose:['runId','workRevision','choice']};
  if(typeof c.kind!=='string'||!Object.hasOwn(fields,c.kind)||Object.keys(c).sort().join(',')!==[...base,...(discovery?[]:['contractId']),...fields[c.kind]].sort().join(',')||
    typeof c.requestId!=='string'||!uuid.test(c.requestId)||
    (discovery?(typeof c.employerId!=='string'||!/^[-a-z0-9]{1,80}$/.test(c.employerId)):(typeof c.contractId!=='string'||!uuid.test(c.contractId)))||
    typeof c.revision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.revision))throw Error('invalid_employment_command');
  if('runId' in c&&(typeof c.runId!=='string'||!uuid.test(c.runId)||typeof c.workRevision!=='string'||!/^(0|[1-9][0-9]*)$/.test(c.workRevision)))throw Error('invalid_employment_command');
  if('confirmed' in c&&c.confirmed!==true)throw Error('invalid_employment_command');
- if(c.kind==='start'&&(!Number.isSafeInteger(c.durationMs)||Number(c.durationMs)<=0||!Number.isSafeInteger(c.staminaUnits)||Number(c.staminaUnits)<0))throw Error('invalid_employment_command');
+ if(c.kind==='start'&&(!Number.isSafeInteger(c.durationMs)||Number(c.durationMs)<=0||!Number.isSafeInteger(c.resourceUnits??c.staminaUnits)||Number(c.resourceUnits??c.staminaUnits)<0))throw Error('invalid_employment_command');
  if(c.kind==='prepare'&&(!ACTIVE_EMPLOYMENT_FAMILIES.some(f=>REFERENCE_JOBS[f].equipment.some(e=>e.id===c.equipment))||typeof c.approach!=='string'||!Object.hasOwn(APPROACHES,c.approach)))throw Error('invalid_employment_command');
  if(c.kind==='choose'&&(typeof c.choice!=='string'||!['safe','skilled','risky','examine','ignore','correct'].includes(c.choice)))throw Error('invalid_employment_command');
  return c as EmploymentCommand;
@@ -46,9 +46,9 @@ function publicOffer(c:ImmutableContract,inspected=false){
  const {incidentCatalogue,darkDescription:_,condition,knownFacts,...visible}=c;
  // Authored capability only; do not expose secret incident selections,
  // eligibility, cooldowns, weights or descriptions through a preview.
- const disclosed=c.notice.guard==='known-torn-sacks'?{knownTornSacks:true}:c.notice.guard==='known-blockage'?{knownBlockage:true}:c.notice.guard==='reported-pressure-leak'?{reportedPressureLeak:true}:c.notice.guard==='careful-seals'?{sealServiceInScope:true}:null;
+ const disclosed=c.notice.guard==='known-torn-sacks'?{knownTornSacks:true}:c.notice.guard==='known-blockage'?{knownBlockage:true}:c.notice.guard==='reported-pressure-leak'?{reportedPressureLeak:true}:c.notice.guard==='careful-seals'?{sealServiceInScope:true}:c.notice.guard==='known-missing-entries'?{knownMissingEntries:true}:null;
  const ordinary=incidentCatalogue.filter(incident=>incident.baseWeight.numerator>0);
- return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'||c.notice.guard==='known-blockage'?{condition}:{}),
+ return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'||c.notice.guard==='known-blockage'||c.notice.guard==='known-missing-entries'?{condition}:{}),
   ...(inspected?{knownFacts}:disclosed?{knownFacts:disclosed}:{}),incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
 }
 async function attributes(db:pg.PoolClient,id:string):Promise<Record<JobAttribute,number>>{
@@ -96,7 +96,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const city=await citySnapshot(db,id,CITY_OVERVIEW,undefined,false,new Date(runtime.employmentNowMs));
  const location:EmploymentLocation={id:city.currentLocationId,travelling:Boolean(city.journey)};
  // Enabled employers enter through the existing generation context's site registry.
- const site=generationContext(progression).availableSites.find(s=>s.workplace===location.id&&!location.travelling);
+ const sites=generationContext(progression).availableSites.filter(s=>s.workplace===location.id&&!location.travelling);
  const stats=await attributes(db,id);
  if(command&&!token!.replayed){
   if(saved.revision!==command.revision)throw Error('employment_revision_conflict');
@@ -106,22 +106,23 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   if('contractId' in c&&c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
   const work=runtime.persistedProductiveWork,current=runtime.currentProductiveState;
   if(c.kind==='request-work'||c.kind==='decline-work'){
-   if(!site||site.employer!==c.employerId)throw Error('employment_wrong_location');
+   const target=sites.find(s=>s.employer===c.employerId);
+   if(!target)throw Error('employment_wrong_location');
    if(accepted)throw Error('employment_already_accepted');
    if(c.kind==='request-work'){
     if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
-    const offers=issueEmploymentDirect(state.offers,location,generationContext(progression),drawIndex,issueId);
-    const contractId=offers.directOffers[site.employer]?.identity.contractId??null;
-    if(!directConversationAt(state,site,location)||state.directConversation?.contractId!==contractId)
-     state=say({...state,offers,directConversation:{...site,contractId},settlementDismissed:true},'Request work',true);
+    const offers=issueEmploymentDirect(state.offers,location,generationContext(progression),drawIndex,issueId,target.employer);
+    const contractId=offers.directOffers[target.employer]?.identity.contractId??null;
+    if(!directConversationAt(state,target,location)||state.directConversation?.contractId!==contractId)
+     state=say({...state,offers,directConversation:{...target,contractId},settlementDismissed:true},'Request work',true);
    }else{
-    if(!directConversationAt(state,site,location))throw Error('employment_request_required');
+    if(!directConversationAt(state,target,location))throw Error('employment_request_required');
     state={...state,directConversation:null,lastPlayerLine:null};
    }
   }else if(c.kind==='accept'){
    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
    const direct=Object.values(state.offers.directOffers).find(o=>o.identity.contractId===c.contractId);
-   if(direct?.identity.contractId===c.contractId&&(!site||!directConversationAt(state,site,location)||state.directConversation?.contractId!==c.contractId))
+   if(direct?.identity.contractId===c.contractId&&(!sites.some(site=>site.employer===direct.employer&&directConversationAt(state,site,location))||state.directConversation?.contractId!==c.contractId))
     throw Error('employment_request_required');
    const offers=acceptEmploymentOffer(state.offers,location,c.contractId);
    state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null,acceptanceEpisode:c.requestId};
@@ -145,7 +146,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
    const rank=progression.rank[contract.specialization],raw=progression.rawMajor[contract.major];
    const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
-   if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs.stamina)throw Error('employment_quote_changed');
+   const resourceUnits='resourceUnits' in c?c.resourceUnits:c.staminaUnits;
+   if(c.durationMs<quote.durationMs||resourceUnits<quote.costs[contract.resource])throw Error('employment_quote_changed');
    const distribution=employmentIncidentDistribution(contract,equipment,approach,rank,condition,state.history);
    const selection=selectEmploymentIncident(distribution,entropy(distribution.total));
    const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
@@ -217,7 +219,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const context=generationContext(progression);
  let offers=state.offers;
  if(!location.travelling&&location.id==='job-board')offers=issueEmploymentBoard(offers,location,context,drawIndex,issueId);
- if(site)offers=issueEmploymentDirect(offers,location,context,drawIndex,issueId);
+ for(const employer of sites)offers=issueEmploymentDirect(offers,location,context,drawIndex,issueId,employer.employer);
  if(offers!==state.offers){saved=await saveEmployment(db,id,saved,{...state,offers});state=saved.state;}
  // Reconcile stale conversation state if travel was settled outside this endpoint.
  if(state.directConversation&&(location.travelling||location.id!==state.directConversation.workplace)){
@@ -229,6 +231,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const reported=reportEmploymentArrival(state,id,location);
  if(reported!==state){saved=await saveEmployment(db,id,saved,reported);state=saved.state;}
  const a=state.offers.accepted;
+ const site=sites.find(x=>x.employer===state.directConversation?.employer)??sites[0];
  const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.directOffers[site.employer]?.identity.contractId??null));
  const direct=requested&&site?state.offers.directOffers[site.employer]??null:null;
  const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
@@ -250,7 +253,9 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const narrate=(description:string)=>selectedIncident?incidentOutcomeNarration(selectedIncident,description):description;
  const incidentFeedback=feedback?{...feedback,description:narrate(feedback.description)}:null;
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
-  direct:direct?visible(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
+  direct:direct?visible(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,
+  employers:sites.map(s=>{const family=ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===s.employer)!;return {employerId:s.employer,name:REFERENCE_JOBS[family].employerName};}),
+  directEmployerId:requested?site?.employer??null:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
   coins,progression,...await activityStatus(db,id,activity)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
