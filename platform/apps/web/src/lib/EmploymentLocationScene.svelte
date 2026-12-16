@@ -22,8 +22,8 @@
      <figure class="npc" class:multiple={site.npcs.length>1} class:chosen={selectedEmployer===npc.employerId}
       aria-label={npc.name}
       style:--npc-left={site.npcs.length===1?'20%':i===0?'20%':'59%'}
-      style:--npc-width={site.npcs.length===1?'36%':'35%'}
-      style:--npc-height={site.npcs.length===1?'94%':'84%'}>
+      style:--npc-width={site.npcs.length===1||i===0?'36%':'35%'}
+      style:--npc-height={site.npcs.length===1||i===0?'94%':'84%'}>
       <button type="button" class="npc-select" aria-label={npc.name}
        aria-pressed={selectedEmployer===npc.employerId}
        disabled={site.npcs.length===1}
