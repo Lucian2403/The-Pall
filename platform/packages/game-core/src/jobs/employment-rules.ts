@@ -140,7 +140,7 @@ export function employmentCorrection(incident:Incident,profile?:'skilled'|'risky
  if(profile==='risky'&&incident.riskyCorrection)return incident.riskyCorrection;
  const safe=incident.actions.find(a=>a.profile==='safe');
  if(!safe)throw Error('employment_correction_missing');
- return {label:safe.label,description:resolveEmploymentOrdinary(incident,safe,true).description};
+ return {label:safe.label,description:incident.correctionNarration??resolveEmploymentOrdinary(incident,safe,true).description};
 }
 export function resolveEmploymentOrdinary(incident:Incident,action:ActionMetadata,success:boolean){
   if(!incident.actions.includes(action))throw Error('invalid_employment_action');
@@ -205,6 +205,7 @@ export function evaluateEmploymentSettlement(contract:ImmutableContract,progress
   const o=contract.objectives;
   // Pump functionality follows the authored terminal 100-point loss; Coal
   // retains its original significant-cargo-loss threshold. No simulation.
+  // The authored 10/30/100 point consequences are shared by all families.
   const majorLoss=o.primary==='restore-functionality'||o.primary==='restore-without-additional-damage'?loss===100n:loss>=30n;
   let performance:Performance;
   if(abandoned)performance='abandoned';
