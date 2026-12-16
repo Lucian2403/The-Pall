@@ -60,7 +60,11 @@ export async function runCoalBrowser(characterId,advance,audit){
   // One Depot contains independent character layers. Their hit areas,
   // portraits and work contexts must remain separate at desktop and phone sizes.
   const clerkReady=()=>until(()=>evalJS("(()=>{const root=document.querySelector('.employment-location');if(!root)return false;const h=root.querySelector('[aria-label=\\\"Hector D. Smoke\\\"] img.portrait'),r=root.querySelector('[aria-label=\\\"Ruth Porter\\\"] img.portrait');if(!h?.complete||!h.naturalWidth||!r?.complete||r.naturalWidth!==1024||r.naturalHeight!==1536)return false;const a=root.querySelectorAll('figure.npc');if(a.length!==2)return false;const x=a[0].getBoundingClientRect(),y=a[1].getBoundingClientRect();return x.width>0&&y.width>0&&x.right<=y.left+1&&r.src.endsWith('/characters/ruth-porter/ruth-porter.webp')})()"),'two independent Depot NPCs decoded and nonoverlapping');
-  const chooseClerk=()=>until(()=>evalJS("(()=>{const b=document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]');if(!b||b.disabled)return false;b.click();return b.getAttribute('aria-pressed')==='true'||true})()"),'select Ruth Porter');
+  const chooseEmployer=async(name)=>{
+   const selector='button.npc-select[aria-label='+JSON.stringify(name)+']';
+   await until(()=>evalJS(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});if(!b||b.disabled)return false;b.click();return true})()`),'select '+name);
+   await until(()=>evalJS(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-pressed')==='true'`),'selected '+name);
+  };
   const reload=async()=>{await cmd('Page.reload');await depotReady();};
   const navigateLink=(label)=>until(()=>evalJS(`(()=>{const a=[...document.querySelectorAll('a.nav-entry')].find(a=>a.querySelector('.nav-text')?.textContent.trim()===${JSON.stringify(label)});if(!a)return false;a.click();return true})()`),'navigate '+label);
   const currentScene=async()=>{
@@ -88,6 +92,34 @@ export async function runCoalBrowser(characterId,advance,audit){
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
    const endpoint='/api/characters/'+characterId+'/free-play/employment';
+   if(records){
+    // Exercise both real employer conversations on a phone before the board
+    // lifecycle. Switching and reloading must retain each original offer.
+    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await clerkReady();
+    const directOffer=async(name,employerId)=>{
+     await chooseEmployer(name);await button('Request Work');
+     const offer=await until(async()=>{
+      const state=await evalJS(`fetch(${JSON.stringify(endpoint)},{cache:'no-store'}).then(r=>r.json())`);
+      return state.directRequested&&state.directEmployerId===employerId&&state.direct?.employer===employerId&&state.direct;
+     },'direct offer from '+name);
+     await text(offer.name);return offer;
+    };
+    const hector=await directOffer('Hector D. Smoke','depot-foreman');
+    const ruth=await directOffer('Ruth Porter','delivery-clerk');
+    assert.equal(hector.family,'coal-unloading');assert.equal(ruth.family,'checking-delivery-records');
+    assert.notEqual(hector.identity.contractId,ruth.identity.contractId);
+    await reload();await clerkReady();
+    await until(()=>evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')==='true'"),'Ruth conversation restored');
+    await text(ruth.name);
+    assert.deepEqual(await directOffer('Hector D. Smoke','depot-foreman'),hector,'Hector retained independent immutable offer');
+    assert.deepEqual(await directOffer('Ruth Porter','delivery-clerk'),ruth,'Ruth retained independent immutable offer');
+    await button('Decline');await text('Request Work');
+    assert.equal((await evalJS(`fetch(${JSON.stringify(endpoint)},{cache:'no-store'}).then(r=>r.json())`)).directRequested,false);
+    await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    await clerkReady();
+    console.log('PASS mobile Chromium independent Depot employment offers, immutable terms, employer selection and refresh recovery');
+   }
    const decision=()=>evalJS("document.querySelector('.activity-decision')?.innerText??null");
    const setSelect=(value)=>until(()=>evalJS(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===${JSON.stringify(value)}));if(!s)return false;s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),'select '+value);
    for(let job=0;job<40&&(checked<2||configurations.size<expectedConfigurations||ordinaryChecked===0);job++){
@@ -101,7 +133,7 @@ export async function runCoalBrowser(characterId,advance,audit){
      assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer.family,'checking-delivery-records');
      offered=board.board[records?2:1].offer;
     }else{
-     if(records){await chooseClerk();await until(()=>evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')==='true'"),'Clerk selection persists');}
+     if(records)await chooseEmployer('Ruth Porter');
      await button('Request Work');await text('Accept Job');
      offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
      if(records)assert.equal(offered.employer,'delivery-clerk');
