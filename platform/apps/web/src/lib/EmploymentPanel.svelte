@@ -293,6 +293,9 @@
  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;padding:clamp(14px,3vw,40px);background:#543721 var(--job-board-art) center/100% 100% no-repeat;border:4px solid #74583a}
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
+ .employment-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:8px;margin:0 0 12px}
+ .employment-roles :global(button){min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere}
+ .employment-roles :global(button[aria-pressed='true']){outline:2px solid #8d6035;outline-offset:-2px}
  .settlement{border-bottom:1px solid #a98a62;margin:0 0 18px;padding-bottom:12px}
  .rank-award{font-weight:700;color:#52361c}
  .activity-decision{margin:12px 0}

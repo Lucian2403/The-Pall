@@ -227,3 +227,20 @@ J1 prerequisite for J2; J2 for J3/J4/J5; J3 and J4 for real offer lifecycle, J5 
 For each test ID, the developer must supply actual test file/function, implementation files, dependency/fixture references, command and result, and commit/PR evidence. A row marked blocked must specify the unresolved source or technical choice. Parent requirements pass only when every applicable subtest passes; future-only entries remain deferred and must pass exclusion tests for the initial release. Never silently drop an owner-approved rule or example. If a source clause is not covered, add a trace ID rather than deleting or rewriting the design. Exact fixed-point/time representation, candidate history tie storage, live database preflight, and any actual legacy item access gate changes require technical review. No additional numerical calibration.
 
 The final prompt must explicitly require source-to-test coverage review against the exact 101-row XP table, 28-branch catalogue, six origin maps, 11 notice strings (original nine plus two Coal additions), 27 player lines, 24 employer lines plus contextual variants, 10 ordinary incident descriptions plus 3 dark descriptions, all action rows, all J1 technical clauses and all approved worked examples. Full source clause review is required before claiming exhaustive coverage; these are acceptance groups rather than already implemented individual test functions.
+
+
+## 2026-12-16 fourth-profession acceptance overlay — Rust Yard
+
+The matrix above is the historical three-family design baseline. The owner later authorized a **fourth**, distinct novice ordinary profession: [Strip a Condemned Pump](strip-condemned-pump-v0-1.md). This overlay changes the initial board's active count to **four** in slots 1–4, retaining two disabled positions; it does **not** rewrite historical approval tables, increase the board beyond six slots, or add a second job engine. The original Scrapper introductory job keeps its separate unpaid/no-ordinary-XP exception and unique storyline.
+
+| Overlay ID | Required evidence | Test entrypoint | Status |
+| --- | --- | --- | --- |
+| SAL-01 | Seven generated immutable titles, truthful condition and notices, 60/40 tools | `game-core/test/strip-condemned-pump.test.mjs` | CI PENDING |
+| SAL-02 | Four incidents, 20 exact outcomes, two Rusted Bolt corrections, loss10/0/10/30, XP and caps | `game-core/test/strip-condemned-pump.test.mjs` | CI PENDING |
+| SAL-03 | Shared generator/board slot 4 and independent retained direct offer at Ignatius | `game-core/test/employment-offers.test.mjs`, `verify-coal-employment.integration.test.ts` | CI PENDING |
+| SAL-04 | 55/40/5 genuine RNG, distributed cooldown, 60/40 equipment, 120-lifecycle isolation | `platform/scripts/verify-coal-incident-audit.ts` | CI PENDING |
+| SAL-05 | Desktop/390px Chromium, approved yard image and portrait, no interference with existing NPC | `platform/scripts/verify-coal-browser.mjs` | CI PENDING |
+| SAL-06 | Additive migration 0038, rollback, idempotency, active-run compatibility, zero character edits | `platform/scripts/verify-coal-employment.integration.test.ts` | CI PENDING |
+| SAL-07 | Legacy Coal, Pump, Records + Scrapper tutorial unchanged, no duplicate Industrial Machinery I | Existing full unit, integration, tutorial and frontend workflows | CI PENDING |
+
+**Geographic integration requiring manual acceptance:** Rust Yard is currently an employment subscene of the existing **Mechanical Yard** city point, using its real travel destination. Its distinct environment is the approved Scrapper-yard image. This is not a newly placed city POI; no unapproved map or supplied art edits were made. Mark SAL-05/manual acceptance complete only after owner review of this arrangement.
