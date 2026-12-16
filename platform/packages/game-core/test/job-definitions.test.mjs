@@ -26,7 +26,7 @@ test('GEN-01.01 / REF-01 exact approved version-1 definitions and required field
  assert.deepEqual(Object.keys(REFERENCE_JOBS),JOB_FAMILIES);
  assert.deepEqual(defs.map(d=>[d.name,d.major,d.specialization,d.employerName,d.workplaceName,d.resource,d.relevantAttribute]),[
  ['Coal Unloading','Industry','Hauling','Depot Foreman','Depot','stamina','STR'],
- ['Steam Pump Maintenance','Mechanics','Pressure Systems','Maintenance Foreman','Mechanical Yard','stamina','INT'],
+ ['Steam Pump Maintenance','Mechanics','Pressure Systems','Ignatius Smog','Mechanical Yard','stamina','INT'],
  ['Checking Delivery Records','Commerce','Contracts','Ruth Porter','Depot','composure','INT']]);
  for(const [i,d] of defs.entries()){
   assert.equal(validateDefinition(clone(d)),d);

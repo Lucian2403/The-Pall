@@ -50,7 +50,7 @@ export const employmentLocations={
    {employerId:'delivery-clerk',name:'Ruth Porter',portrait:'/characters/ruth-porter/ruth-porter.webp'},
   ]},
  'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'depot',
-  npcs:[{employerId:'maintenance-foreman',name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}]}
+  npcs:[{employerId:'maintenance-foreman',name:'Ignatius Smog',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}]}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
 export type EmploymentView='board'|'map'|EmploymentLocationId;

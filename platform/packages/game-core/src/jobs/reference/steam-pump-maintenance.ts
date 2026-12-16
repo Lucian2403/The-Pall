@@ -12,7 +12,7 @@ export const STEAM_PUMP_MAINTENANCE = {
   version: 1,
   name: "Steam Pump Maintenance",
   employer: "maintenance-foreman",
-  employerName: "Maintenance Foreman",
+  employerName: "Ignatius Smog",
   workplace: "mechanical-yard",
   workplaceName: "Mechanical Yard",
   difficulty: "novice",
