@@ -92,7 +92,7 @@ export function referenceOfferIssuer(
   return (candidate, source) => {
     // Re-derive candidate authority from the approved data before snapshotting.
     const terms = validateCandidate(candidate.terms);
-    const definition = REFERENCE_JOBS[terms.family];
+    const definition:Definition = REFERENCE_JOBS[terms.family];
     if (candidate.candidateId !== candidateId(terms) || candidate.family !== definition.id ||
         candidate.major !== definition.major || candidate.specialization !== definition.specialization ||
         candidate.employer !== definition.employer || candidate.workplace !== definition.workplace ||
