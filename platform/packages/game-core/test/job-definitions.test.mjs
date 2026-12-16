@@ -243,7 +243,8 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
    const lines=recordsCopy.filter(r=>r[0]===incident.name);
    const find=(profile,result)=>lines.find(r=>r[1]===incident.actions.find(a=>a.profile===profile).label&&r[2]===result)[3];
    assert.deepEqual(incident.narration,{safe:find('safe','Success'),skilled:{success:find('skilled','Success'),failure:find('skilled','Failure')},risky:{success:find('risky','Success'),failure:find('risky','Failure')}});
-   delete incident.narration;
+   assert.equal(incident.correctionNarration,lines.find(r=>r[1].includes('(correction)'))[3]);
+   delete incident.narration;delete incident.correctionNarration;
   }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
