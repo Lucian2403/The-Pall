@@ -112,8 +112,8 @@ async function act(id:string,s:any,kind:string,extra:Record<string,unknown>={},c
  return {command,s:await req(id,'/employment',command)};
 }
 const storedDirect=async(id:string)=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state.offers.directOffers['depot-foreman'];
-async function request(id:string,s:any,kind='request-work'){
- const command={kind,requestId:randomUUID(),revision:s.revision,employerId:s.requestWork?.employerId??'depot-foreman'};
+async function request(id:string,s:any,kind='request-work',employerId?:string){
+ const command={kind,requestId:randomUUID(),revision:s.revision,employerId:employerId??s.requestWork?.employerId??'depot-foreman'};
  return {command,s:await req(id,'/employment',command)};
 }
 const control=(s:any)=>({runId:s.activity.id,workRevision:s.activity.work.revision});
