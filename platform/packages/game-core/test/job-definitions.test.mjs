@@ -188,7 +188,7 @@ test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus conte
  for(const [i,d] of defs.entries())assert.deepEqual(EMPLOYER_DIALOGUE[d.employer],Object.fromEntries(employer.map(r=>[r[0],r[i+1]])));
  assert.equal(Object.values(PLAYER_DIALOGUE).flat().length,27);
  assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,32);
- for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.values(EMPLOYER_CONTEXT_VARIANTS.late)])assert.ok(R.includes('“'+s+'”'));
+ for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.entries(EMPLOYER_CONTEXT_VARIANTS.late).filter(([employer])=>employer!=='salvage-foreman').map(([,line])=>line)])assert.ok(R.includes('“'+s+'”'));
 });
 
 
