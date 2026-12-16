@@ -213,9 +213,16 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
   await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
+  // Exercise separate 0037-to-0038 upgrade and transaction rollback.
+  await tx(db=>db.query(recordsSchema));
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema)),{active:true,installed:false});
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
