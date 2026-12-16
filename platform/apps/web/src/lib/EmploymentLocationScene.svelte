@@ -8,7 +8,7 @@
  }=$props();
  const site=$derived(employmentLocations[location]);
  let failed=$state<string[]>([]);
- const environment=$derived([environmentOverride,site.environment,site.fallbackEnvironment].find(p=>p!==null&&!failed.includes(p)));
+ const environment=$derived([environmentOverride,site.environment,site.fallbackEnvironment].find((p):p is string=>typeof p==='string'&&!failed.includes(p)));
  function markFailed(path:string){if(!failed.includes(path))failed=[...failed,path];}
 </script>
 

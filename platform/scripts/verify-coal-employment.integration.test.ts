@@ -291,8 +291,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=await req(id,'/employment');
   const offer=s.board[0].offer;
   assert.equal(offer.family,'coal-unloading');
-  assert.equal(s.board.filter((x:any)=>x.offer).length,3);
-   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');
+  assert.equal(s.board.filter((x:any)=>x.offer).length,4);
+   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');assert.equal(s.board[3].offer.family,'strip-condemned-pump');
   assert.equal((await req(id,'/employment')).board[0].offer.identity.contractId,offer.identity.contractId);
   assert.equal('incidentCatalogue' in offer,false);
   assert.equal('darkDescription' in offer,false);

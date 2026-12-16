@@ -12,7 +12,9 @@ import {validateDefinition,validateCandidate,compatibleNotices,snapshotContract,
 const doc=name=>readFileSync(new URL('../../../../docs/05-gameplay/jobs/'+name,import.meta.url),'utf8');
 const rows=(text,re)=>text.split('\n').filter(line=>re.test(line)).map(line=>line.split('|').slice(1,-1).map(x=>x.trim()));
 const clone=x=>JSON.parse(JSON.stringify(x));
-const defs=Object.values(REFERENCE_JOBS);
+// Keep the pinned J3.1 baseline comparisons scoped to their original three definitions.
+// The fourth family has independent exhaustive acceptance tests.
+const defs=Object.values(REFERENCE_JOBS).slice(0,3);
 const coal={family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',
  availableEquipment:['manual-carrying','handcart'],knownFacts:{},notice:'coal-standard'};
 const pump={family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',

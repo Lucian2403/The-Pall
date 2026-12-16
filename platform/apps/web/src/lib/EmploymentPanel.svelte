@@ -33,7 +33,7 @@
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
  const accepted=$derived(snapshot?.accepted??null);
  const activeEmployer=$derived(accepted?.contract.employer??selectedNpc??snapshot?.directEmployerId??(snapshot?.showSettlement?snapshot.lastResult?.employer??null:null)??(mode!=='board'?employmentLocations[mode].npcs[0]?.employerId:null));
- const showRolePicker=$derived(mode!=='board'&&Boolean(snapshot?.employers?.length>employmentLocations[mode].npcs.length));
+ const showRolePicker=$derived(mode!=='board'&&(snapshot?.employers?.length??0)>employmentLocations[mode].npcs.length);
  const sceneOverride=$derived(activeEmployer==='salvage-foreman'?employmentAssets.salvage.environment:null);
  const npcHasWork=$derived(Boolean(snapshot?.requestWork&&snapshot.employers?.some(e=>e.employerId===activeEmployer)));
  const run=$derived(snapshot?.activity?.accountingPolicy==='productive_work'&&snapshot.activity.id===accepted?.runId?snapshot.activity:null);
