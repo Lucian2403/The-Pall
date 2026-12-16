@@ -48,7 +48,7 @@ export const employmentLocations={
   fallbackEnvironment:employmentAssets.coal.fallbackEnvironment,stageAspect:2,ambience:'depot',
   npc:{name:'Hector D. Smoke',portrait:'/characters/hector/hector-d-smoke.webp'}},
  'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'depot',
-  npc:{name:'Maintenance Foreman',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}}
+  npc:{name:'Ignatius Smog',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
 export type EmploymentView='board'|'map'|EmploymentLocationId;
