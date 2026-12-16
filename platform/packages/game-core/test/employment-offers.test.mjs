@@ -122,3 +122,43 @@ test('Pump second slot, retained offers per employer, cancellation and independe
   assert.equal(replacement.board.slots[0].offer,coal);assert.equal(replacement.board.slots[1].offer,pumpOffer);
  }
 });
+
+test('Records slot 3 and two independent Depot employers, identical retained snapshots and 60/40 configuration',()=>{
+ const records={family:'checking-delivery-records',workload:'medium',demand:'standard',condition:'complete',availableEquipment:['basic-records','complete-reference-ledger'],knownFacts:{ledgerComparison:true}};
+ const pump={family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',availableEquipment:['basic-tools','maintenance-toolkit'],knownFacts:{reportedPressureLeak:true}};
+ const ctx=employmentGenerationContext([circumstance,pump,records],progression,EMPLOYMENT_SITES,true);
+ for(const [index,count] of [[0,1],[59,1],[60,2],[99,2]]){
+  const id=allocate(),draw=n=>n===100?index:0;
+  let s=issueEmploymentBoard(initialEmploymentOffers('character'),boardLocation,ctx,draw,id);
+  assert.deepEqual(s.board.slots.map(x=>x.status),['offered','offered','offered','disabled','disabled','disabled']);
+  const boardRecords=s.board.slots[2].offer,coalBoard=s.board.slots[0].offer,pumpBoard=s.board.slots[1].offer;
+  assert.equal(boardRecords.employerName,'Ruth Porter');
+  assert.equal(boardRecords.resource,'composure');
+  assert.deepEqual(boardRecords.equipmentOptions.map(e=>e.id),count===1?['basic-records']:['basic-records','complete-reference-ledger']);
+  s=issueEmploymentDirect(s,depot,ctx,draw,id,'depot-foreman');
+  const coalDirect=s.directOffers['depot-foreman'];
+  s=issueEmploymentDirect(s,depot,ctx,draw,id,'delivery-clerk');
+  const recordsDirect=s.directOffers['delivery-clerk'];
+  assert.equal(recordsDirect.family,'checking-delivery-records');
+  assert.equal(recordsDirect.employer,'delivery-clerk');
+  assert.deepEqual(recordsDirect.equipmentOptions,boardRecords.equipmentOptions);
+  assert.equal(s.directOffers['depot-foreman'],coalDirect);
+  assert.equal(issueEmploymentDirect(s,depot,ctx,noDraw,id,'delivery-clerk'),s);
+  assert.equal(issueEmploymentDirect(s,depot,ctx,noDraw,id,'depot-foreman'),s);
+  const cancel=cancelEmploymentOffer(acceptEmploymentOffer(s,depot,recordsDirect.identity.contractId),recordsDirect.identity.contractId);
+  assert.deepEqual(cancel,s);
+  let a=acceptEmploymentOffer(s,depot,recordsDirect.identity.contractId);
+  assert.throws(()=>acceptEmploymentOffer(a,depot,coalDirect.identity.contractId),/already_accepted/);
+  a=reportEmploymentOffer(a,depot,recordsDirect.identity.contractId);
+  a=inspectEmploymentOffer(a,depot,recordsDirect.identity.contractId);
+  if(count===1)assert.throws(()=>prepareEmploymentOffer(a,depot,recordsDirect.identity.contractId,'complete-reference-ledger','standard'),/invalid_preparation/);
+  a=prepareEmploymentOffer(a,depot,recordsDirect.identity.contractId,recordsDirect.equipmentOptions.at(-1).id,'careful');
+  a=markEmploymentStarted(a,depot,recordsDirect.identity.contractId,'records-run');
+  const after=replaceSettledEmploymentOffer(a,recordsDirect.identity.contractId,'records-run',ctx,draw,id);
+  assert.equal(after.directOffers['depot-foreman'],coalDirect);
+  assert.equal(after.board.slots[0].offer,coalBoard);
+  assert.equal(after.board.slots[1].offer,pumpBoard);
+  assert.equal(after.board.slots[2].offer,boardRecords);
+  assert.notEqual(after.directOffers['delivery-clerk'].identity.contractId,recordsDirect.identity.contractId);
+ }
+});

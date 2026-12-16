@@ -310,7 +310,7 @@ test('J3.1.1 immutable board/direct snapshots preserve all eleven notices and co
           incidentCatalogue:d.incidents, darkDescription:d.darkDescription,
         };
         const actual = snapshotContract(identity, c);
-        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue){delete incident.narration;delete incident.riskyCorrection;}
+        const comparable=clone(actual);for(const incident of comparable.incidentCatalogue){delete incident.narration;delete incident.riskyCorrection;delete incident.correctionNarration;}
         assert.deepEqual(comparable, expected, c.notice + '/' + workload + '/' + demand + '/' + source.channel);
         assert.ok(Object.isFrozen(actual) && Object.isFrozen(actual.identity.source) &&
           Object.isFrozen(actual.requirements) && Object.isFrozen(actual.incidentCatalogue) &&

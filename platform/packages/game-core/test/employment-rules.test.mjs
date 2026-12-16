@@ -238,3 +238,46 @@ test('Pump objective predicates, approved equipment and distinct guaranteed corr
  assert.deepEqual(employmentCorrection(valve,'risky'),{label:'Repair valve',description:'The damaged valve has been repaired and is working properly again.'});
  assert.equal(employmentCorrection(c.incidentCatalogue[1],'risky').label,'Request replacement');
 });
+
+test('Records Composure resource, approved duration/cost fixture, corrections, objectives and outcomes',()=>{
+ const c=snapshotContract({characterId:'owner',contractId:'records',source:{channel:'board',slot:3}},
+  {family:'checking-delivery-records',workload:'medium',demand:'careful',condition:'complete',
+   availableEquipment:['basic-records','complete-reference-ledger'],knownFacts:{ledgerComparison:true},notice:'records-standard'});
+ assert.equal(c.employerName,'Ruth Porter');assert.equal(c.resource,'composure');
+ const standard=quoteEmploymentPlan(c,'basic-records','standard',0,condition(),true);
+ assert.equal(standard.durationMs,300000);assert.equal(standard.costs.stamina,0);assert.equal(standard.costs.composure,25*U);
+ const ledger=quoteEmploymentPlan(c,'complete-reference-ledger','careful',30,condition(0,40),true);
+ assert.equal(ledger.durationMs,316680);assert.equal(ledger.costs.composure,14.56*U);
+ assert.equal(ledger.costs.stamina,0);assert.equal(ledger.context,'mental');
+ assert.equal(ledger.checkpointMs,10000);
+ const d=employmentIncidentDistribution(c,'complete-reference-ledger','standard',0,condition(),history);
+ assert.deepEqual(d.entries.map(e=>Number(e.weight)*100/Number(d.total)),[55,10,10,10,10,5]);
+ const descriptions=[
+  ['The clerk confirms the delivery, and you complete the entry.',10,'poor'],
+  ["With the clerk's help, you sort out the invoices and correct the records.",30,'failed'],
+  ['You receive the results of the recount and enter the correct quantity.',30,'failed'],
+  ['You go through the entire entry again, find the mistake and correct it.',10,'poor']
+ ];
+ for(const [i,incident] of c.incidentCatalogue.entries()){
+  const [copy,loss,status]=descriptions[i];
+  assert.equal(employmentCorrection(incident,'skilled').description,copy);
+  const safe=incident.actions[0];assert.equal(resolveEmploymentOrdinary(incident,safe,true).description,incident.narration.safe);
+  assert.equal(employmentActionCost(safe).costs.composure,2*U);
+  assert.equal(employmentActionCost(safe).costs.stamina,0);
+  for(const profile of ['skilled','risky'])for(const success of [true,false]){
+   const action=incident.actions.find(a=>a.profile===profile);
+   const result=resolveEmploymentOrdinary(incident,action,success);
+   assert.equal(result.description,incident.narration[profile][success?'success':'failure']);
+   assert.equal(result.correctionRequired,!success&&profile==='skilled');
+   if(!success&&profile==='risky'){
+    assert.equal(result.lossPercentagePoints,loss);
+    assert.equal(evaluateEmploymentSettlement(c,ledger.durationMs,ledger.durationMs,0,loss,false).performance,status);
+   }
+  }
+ }
+ const satisfactory=evaluateEmploymentSettlement(c,ledger.durationMs,ledger.durationMs,1_000_000,0,false);
+ assert.equal(satisfactory.performance,'excellent'); // Careful quality bonus is non-temporal.
+ assert.equal(evaluateEmploymentSettlement(c,ledger.durationMs,ledger.durationMs,1_000_000,10,false).performance,'poor');
+ const failed=evaluateEmploymentSettlement(c,ledger.durationMs,ledger.durationMs,1_000_000,30,false);
+ assert.equal(failed.performance,'failed');assert.equal(failed.coins,12); // 33 * .5 * .7 rounds to 12.
+});
