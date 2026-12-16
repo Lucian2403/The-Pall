@@ -12,7 +12,7 @@ export const CHECKING_DELIVERY_RECORDS = {
   version: 1,
   name: "Checking Delivery Records",
   employer: "delivery-clerk",
-  employerName: "Delivery Clerk",
+  employerName: "Ruth Porter",
   workplace: "depot",
   workplaceName: "Depot",
   difficulty: "novice",
