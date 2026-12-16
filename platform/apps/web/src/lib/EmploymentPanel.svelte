@@ -19,8 +19,8 @@
 
  type Slot={position:number;status:'offered'|'reserved'|'unavailable'|'disabled';offer?:Offer};
  type Choice={id:string;label:string;durationSeconds:number;resource:string;costPoints:number;successPercent:number;failure?:string|null};
- type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string};
- type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;requestWork:{employerId:string}|null;
+ type Result={performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major:string;specialization:string;employer?:string};
+ type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;requestWork:{employerId:string}|null;availableEmployers:{employerId:string;displayName:string}[];selectedEmployerId:string|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
@@ -28,9 +28,13 @@
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
  let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
+ let employerChoice=$state<string|null>(null);
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
  const accepted=$derived(snapshot?.accepted??null);
+ const employerId=$derived(accepted?.contract.employer??(snapshot?.directRequested?snapshot?.direct?.employer??snapshot?.selectedEmployerId:null)??(snapshot?.showSettlement?snapshot?.lastResult?.employer:null)??employerChoice??snapshot?.selectedEmployerId??null);
+ const employerOptions=$derived(snapshot?.availableEmployers??[]);
+ const employerLabel=$derived(employerOptions.find(o=>o.employerId===employerId)?.displayName??employmentLocations[mode==='board'?'depot':mode].npcs.find(n=>n.employer===employerId)?.name??'Employer');
  const run=$derived(snapshot?.activity?.accountingPolicy==='productive_work'&&snapshot.activity.id===accepted?.runId?snapshot.activity:null);
  const active=$derived(Boolean(accepted?.phase==='started'&&run&&activityRunning(run)));
  function distance(offer:Offer){
@@ -48,7 +52,7 @@
   if(id==='approach')approach=value as EmploymentApproach;
  }
  function startWork(){
-  if(accepted&&quote)command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs.stamina,confirmed:true});
+  if(accepted&&quote)command('start',accepted.contract.identity.contractId,{durationMs:quote.durationMs,staminaUnits:quote.costs[accepted.contract.resource],confirmed:true});
  }
  function apply(next:Snapshot){
   if(disposed||snapshot&&(BigInt(next.revision)<BigInt(snapshot.revision)||Date.parse(next.serverNow)<Date.parse(snapshot.serverNow)))return;
@@ -116,9 +120,16 @@
   if(!snapshot||uncertain||busy)return;
   void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,contractId,...extra});
  }
- function employerCommand(kind:'request-work'|'decline-work'){
-  if(!snapshot?.requestWork||uncertain||busy)return;
-  void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,employerId:snapshot.requestWork.employerId});
+ function employerCommand(kind:'request-work'|'decline-work',target=employerId){
+  if(!snapshot?.requestWork||uncertain||busy||!target||!employerOptions.some(x=>x.employerId===target))return;
+  void send({kind,requestId:crypto.randomUUID(),revision:snapshot.revision,employerId:target});
+ }
+ function selectEmployer(target:string){
+  if(!employerOptions.some(x=>x.employerId===target)||busy||uncertain||accepted)return;
+  employerChoice=target;
+  // A requested conversation is employer-owned. Re-selecting another NPC
+  // performs that NPC's existing request command, retaining both offers.
+  if(snapshot?.directRequested&&target!==snapshot.selectedEmployerId)employerCommand('request-work',target);
  }
  function workCommand(kind:string,extra:Record<string,unknown>={}){
   if(accepted&&run)command(kind,accepted.contract.identity.contractId,{runId:run.id,workRevision:run.work.revision,...extra});
@@ -164,6 +175,14 @@
    {#if busy}<p role="status">Loading…</p>{:else if !error}<p>Work unavailable.</p>{/if}
    {#if !busy&&!uncertain}<button class="activity-action activity-secondary" onclick={()=>void refresh()}>Retry</button>{/if}
   {:else}
+   {#if !accepted&&employerOptions.length>1}
+    <nav class="employer-switch" aria-label="Depot employers">
+     {#each employerOptions as employer (employer.employerId)}
+      <button type="button" class:chosen={employerId===employer.employerId} aria-pressed={employerId===employer.employerId}
+       disabled={busy||!!uncertain} onclick={()=>selectEmployer(employer.employerId)}>{employer.displayName}</button>
+     {/each}
+    </nav>
+   {/if}
    {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted}
     <section aria-label="Employment settlement" class="settlement">
      <h2 class="activity-title">{titleCase(snapshot.lastResult.performance)}</h2>
@@ -230,6 +249,7 @@
      <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
    {:else if snapshot.requestWork}
+    {#if employerOptions.length>1}<p class="activity-explanation">Speak to {employerLabel}.</p>{/if}
     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>Request Work</button>
    {/if}
   {/if}
@@ -238,7 +258,7 @@
 
 <main class="employment second-job" class:depot={mode!=='board'} aria-label={mode==='board'?'Job Board':employmentLocations[mode].name} style:--activity-frame-art={activityFrameArt} style:--activity-secondary-frame-art={activitySecondaryFrameArt}>
  {#if mode!=='board'}
-  <EmploymentLocationScene location={mode} panel={workplacePanel}/>
+  <EmploymentLocationScene location={mode} panel={workplacePanel} selectedEmployer={employerId} onSelectEmployer={selectEmployer} selectionDisabled={Boolean(accepted)||busy||!!uncertain}/>
  {:else}
   {@render statusMessages()}
   {#if !snapshot}
@@ -281,6 +301,10 @@
  .unavailable{display:grid;place-content:center;text-align:center;min-height:76px;background:#30261e;border:1px dashed #a68965;opacity:.85}
  .depot-dialogue{margin:0}
  .settlement{border-bottom:1px solid #a98a62;margin:0 0 18px;padding-bottom:12px}
+ .employer-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+ .employer-switch button{flex:1 1 130px;min-height:40px;background:#d5bc8f;border:1px solid #86633d;color:#291b12;font:700 14px/1.35 var(--pall-font-reading,Georgia,serif)}
+ .employer-switch button.chosen{outline:2px solid #79532e;outline-offset:-4px}
+ .employer-switch button:focus-visible{outline:3px solid #996b31;outline-offset:2px}
  .rank-award{font-weight:700;color:#52361c}
  .activity-decision{margin:12px 0}
  .controls{display:grid;grid-template-columns:minmax(0,1fr)}
