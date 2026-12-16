@@ -544,8 +544,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // every Coal action branch through the real authenticated route and DB.
   const freshHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
   const full={stamina:100*U,composure:100*U,fatigue:0,stress:0,fatigueRemainder:0,stressRemainder:0};
-  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const){
-  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',slot=isPump?2:isRecords?3:1;
+  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const){
+  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',isSalvage=family==='strip-condemned-pump',slot=isPump?2:isRecords?3:isSalvage?4:1;
   const paths=coal.incidents.flatMap((incident,index)=>[
    {index,choice:'safe',success:true},{index,choice:'skilled',success:true},{index,choice:'skilled',success:false},
    {index,choice:'risky',success:true},{index,choice:'risky',success:false}
@@ -553,11 +553,11 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   let correctedPaths=0,darkPaths=0;
   for(const [i,scenario] of [...paths,{index:coal.incidents.length,choice:'examine',success:true},{index:coal.incidents.length,choice:'ignore',success:true},{index:0,choice:'abandon-before-trigger',success:true}].entries()){
    const probe=await seed();await travel(probe,'job-board');let snap=await req(probe,'/employment');
-   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':'coal-standard'});
+   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':isSalvage?'loose-mountings':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':isSalvage?'salvage-standard':'coal-standard'});
    await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,ARRAY['offers','board','slots',$3,'offer'],$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms),String(slot-1)]);
    snap=await prepare(probe,await req(probe,'/employment'),terms.identity.contractId);
    const approach=(['careful','standard','rushed'] as const)[i%3] as EmploymentApproach;
-   const equipment=(isPump||isRecords?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
+   const equipment=(isPump||isRecords||isSalvage?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
    snap=(await act(probe,snap,'prepare',{equipment,approach})).s;
    const quote=snap.quote,initialCoins=snap.coins;
    const distribution=employmentIncidentDistribution(terms,equipment,approach,0,full,freshHistory);
@@ -627,8 +627,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    if(failure?.correctionRequired){
     assert.equal(snap.activity.work.state.correctionPending,true);
     assert.deepEqual(snap.incident.choices.map((a:any)=>a.id),['correct']);
-    const distinct=isPump&&ordinary!.id==='stubborn-valve'&&scenario.choice==='risky';
-    assert.equal(snap.incident.choices[0].label,distinct?'Repair valve':ordinary!.actions[0].label);
+    const distinct=((isPump&&ordinary!.id==='stubborn-valve')||(isSalvage&&ordinary!.id==='rusted-bolt'))&&scenario.choice==='risky';
+    assert.equal(snap.incident.choices[0].label,distinct?ordinary!.riskyCorrection!.label:ordinary!.actions[0].label);
     actionFixtureEntropy=()=>{throw Error('Mandatory correction must never draw entropy');};
     const correct=await act(probe,snap,'choose',{...control(snap),choice:'correct'});
     assert.equal(correct.s.incidentFeedback,null);assert.deepEqual(await req(probe,'/employment',correct.command),correct.s);
@@ -637,7 +637,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(snap.incidentFeedback.spent[coal.resource],(meta.costPoints+2)*U);
     assert.equal(snap.incidentFeedback.lossPercentagePoints,0);
     assert.equal(snap.incidentFeedback.corrected,true);
-    assert.equal(snap.incidentFeedback.description,distinct?'The damaged valve has been repaired and is working properly again.':ordinary!.correctionNarration??ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
+    assert.equal(snap.incidentFeedback.description,distinct?ordinary!.riskyCorrection!.description:ordinary!.correctionNarration??ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
     correctedPaths++;
    }
    assert.equal(snap.activity.work.state.phase,'working');
@@ -661,7 +661,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.deepEqual((await state()).history,history);
   }
   actionFixtureEntropy=null;
-  assert.equal(correctedPaths,isPump?5:4);assert.equal(darkPaths,2);
+  assert.equal(correctedPaths,isPump||isSalvage?5:4);assert.equal(darkPaths,2);
   console.log('PASS '+family+' '+(coal.incidents.length*5+3)+' isolated action paths: all '+(coal.incidents.length*5)+' ordinary decisions, '+correctedPaths+' mandatory corrections, both dark choices, abandonment, exact costs/XP/settlement and notification read does not resolve');
   }
   // One isolated character, both employers, genuine retained offers and
