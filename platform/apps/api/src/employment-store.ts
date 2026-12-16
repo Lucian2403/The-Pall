@@ -16,7 +16,7 @@ export type ActiveEmployment={
  /** Committed receipt; visible only after its activity boundary. Absent on legacy saves. */
  feedback?:IncidentFeedback;
 };
-export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization'];workplace?:ImmutableContract['workplace']};
+export type EmploymentResult={runId:string;contractId:string;performance:Performance;coins:number;xp:ExactXp;rankGained:boolean;dialogue:string;major?:ImmutableContract['major'];specialization?:ImmutableContract['specialization'];workplace?:ImmutableContract['workplace'];employer?:ImmutableContract['employer']};
 /** Presentation only; not a reservation or generator input. */
 export type DirectConversation=EmployerSite&{contractId:string|null};
 export type EmploymentState={
@@ -61,6 +61,13 @@ export async function employmentReady(db:pg.PoolClient){
  AND to_regclass('player_character_employment_history') IS NOT NULL
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_employment_receipts') AND attname='response' AND NOT attisdropped)
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_character_notifications') AND attname='employment_workplace' AND NOT attisdropped) AS ready`);
+ return r.rows[0]?.ready===true;
+}
+/** Schema 0037 activation gate: never issue Records work before its activity key is installed. */
+export async function recordsReady(db:pg.PoolClient){
+ const r=await db.query<{ready:boolean}>(`SELECT EXISTS(SELECT 1 FROM pg_constraint c
+  JOIN pg_class t ON t.oid=c.conrelid WHERE t.oid=to_regclass('player_character_activity')
+  AND c.conname='activity_work_terminal_valid' AND pg_get_constraintdef(c.oid) LIKE '%work.checking-delivery-records%') AS ready`);
  return r.rows[0]?.ready===true;
 }
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{
@@ -175,7 +182,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
  const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
- const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec,workplace:contract.workplace};
+ const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec,workplace:contract.workplace,employer:contract.employer};
  // Append-only settlement identity; a second payment cannot commit for the
  // same run or contract even with a different network request ID.
  await db.query(`INSERT INTO player_character_employment_history

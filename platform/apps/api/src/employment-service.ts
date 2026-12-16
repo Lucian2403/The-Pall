@@ -13,7 +13,7 @@ import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {requireProgression} from './character-progression-store.js';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {addNotification,activityStatus} from './notification-store.js';
-import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,reportEmploymentArrival,employmentDialogue as say,
+import {ensureEmployment,saveEmployment,loadEmployment,employmentReady,recordsReady,generationContext,drawBelow,drawIndex,issueId,sumXp,directConversationAt,dismissEmploymentInteraction,reportEmploymentArrival,employmentDialogue as say,
  type EmploymentState,type SavedEmployment} from './employment-store.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,7 +82,7 @@ async function receipt(db:pg.PoolClient,id:string,c:EmploymentCommand){
  return {hash,replayed:Boolean(r),response:r?.response??null};
 }
 export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date,entropy=drawBelow){
- if(!await employmentReady(db))throw Error('employment_schema_missing');
+ if(!await employmentReady(db)||!await recordsReady(db))throw Error('employment_schema_missing');
  if(!await runtimeConditionActive(db,id))throw Error('condition_runtime_not_activated');
  await requireWorkAccounting(db);
  // The route has already authenticated and locked this character. Replay
@@ -96,7 +96,9 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const city=await citySnapshot(db,id,CITY_OVERVIEW,undefined,false,new Date(runtime.employmentNowMs));
  const location:EmploymentLocation={id:city.currentLocationId,travelling:Boolean(city.journey)};
  // Enabled employers enter through the existing generation context's site registry.
- const site=generationContext(progression).availableSites.find(s=>s.workplace===location.id&&!location.travelling);
+ const sites=generationContext(progression).availableSites.filter(s=>s.workplace===location.id&&!location.travelling);
+ const requestedEmployer=command&&'employerId' in command?command.employerId:null;
+ const site=sites.find(s=>s.employer===(requestedEmployer??saved.state.directConversation?.employer))??sites[0];
  const stats=await attributes(db,id);
  if(command&&!token!.replayed){
   if(saved.revision!==command.revision)throw Error('employment_revision_conflict');
@@ -106,22 +108,23 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   if('contractId' in c&&c.kind!=='accept'&&accepted?.contract.identity.contractId!==c.contractId)throw Error('employment_stale_contract');
   const work=runtime.persistedProductiveWork,current=runtime.currentProductiveState;
   if(c.kind==='request-work'||c.kind==='decline-work'){
-   if(!site||site.employer!==c.employerId)throw Error('employment_wrong_location');
+   const employerSite=sites.find(s=>s.employer===c.employerId);
+   if(!employerSite)throw Error('employment_wrong_location');
    if(accepted)throw Error('employment_already_accepted');
    if(c.kind==='request-work'){
     if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
-    const offers=issueEmploymentDirect(state.offers,location,generationContext(progression),drawIndex,issueId);
-    const contractId=offers.directOffers[site.employer]?.identity.contractId??null;
-    if(!directConversationAt(state,site,location)||state.directConversation?.contractId!==contractId)
-     state=say({...state,offers,directConversation:{...site,contractId},settlementDismissed:true},'Request work',true);
+    const offers=issueEmploymentDirect(state.offers,location,generationContext(progression),drawIndex,issueId,employerSite.employer);
+    const contractId=offers.directOffers[employerSite.employer]?.identity.contractId??null;
+    if(!directConversationAt(state,employerSite,location)||state.directConversation?.contractId!==contractId)
+     state=say({...state,offers,directConversation:{...employerSite,contractId},settlementDismissed:true},'Request work',true);
    }else{
-    if(!directConversationAt(state,site,location))throw Error('employment_request_required');
+    if(!directConversationAt(state,employerSite,location))throw Error('employment_request_required');
     state={...state,directConversation:null,lastPlayerLine:null};
    }
   }else if(c.kind==='accept'){
    if(activityRunning(runtime.snapshot.activity))throw Error('activity_in_progress');
    const direct=Object.values(state.offers.directOffers).find(o=>o.identity.contractId===c.contractId);
-   if(direct?.identity.contractId===c.contractId&&(!site||!directConversationAt(state,site,location)||state.directConversation?.contractId!==c.contractId))
+   if(direct?.identity.contractId===c.contractId&&(!state.directConversation||!directConversationAt(state,state.directConversation,location)||state.directConversation.contractId!==c.contractId))
     throw Error('employment_request_required');
    const offers=acceptEmploymentOffer(state.offers,location,c.contractId);
    state={...state,offers,settlementDismissed:true,lastPlayerLine:null,directConversation:null,acceptanceEpisode:c.requestId};
@@ -145,7 +148,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
    const rank=progression.rank[contract.specialization],raw=progression.rawMajor[contract.major];
    const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
-   if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs.stamina)throw Error('employment_quote_changed');
+   if(c.durationMs<quote.durationMs||c.staminaUnits<quote.costs[contract.resource])throw Error('employment_quote_changed');
    const distribution=employmentIncidentDistribution(contract,equipment,approach,rank,condition,state.history);
    const selection=selectEmploymentIncident(distribution,entropy(distribution.total));
    const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
@@ -217,7 +220,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const context=generationContext(progression);
  let offers=state.offers;
  if(!location.travelling&&location.id==='job-board')offers=issueEmploymentBoard(offers,location,context,drawIndex,issueId);
- if(site)offers=issueEmploymentDirect(offers,location,context,drawIndex,issueId);
+ // Each employer at a shared workplace owns an independently retained offer.
+ for(const employerSite of sites)offers=issueEmploymentDirect(offers,location,context,drawIndex,issueId,employerSite.employer);
  if(offers!==state.offers){saved=await saveEmployment(db,id,saved,{...state,offers});state=saved.state;}
  // Reconcile stale conversation state if travel was settled outside this endpoint.
  if(state.directConversation&&(location.travelling||location.id!==state.directConversation.workplace)){
@@ -229,8 +233,9 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const reported=reportEmploymentArrival(state,id,location);
  if(reported!==state){saved=await saveEmployment(db,id,saved,reported);state=saved.state;}
  const a=state.offers.accepted;
- const requested=Boolean(site&&directConversationAt(state,site,location)&&state.directConversation?.contractId===(state.offers.directOffers[site.employer]?.identity.contractId??null));
- const direct=requested&&site?state.offers.directOffers[site.employer]??null:null;
+ const currentSite=sites.find(s=>s.employer===state.directConversation?.employer);
+ const requested=Boolean(currentSite&&directConversationAt(state,currentSite,location)&&state.directConversation?.contractId===(state.offers.directOffers[currentSite.employer]?.identity.contractId??null));
+ const direct=requested&&currentSite?state.offers.directOffers[currentSite.employer]??null:null;
  const quote=a?.phase==='prepared'&&a.preparation?quoteEmploymentPlan(a.contract,a.preparation.equipment,a.preparation.approach,progression.rawMajor[a.contract.major],runtime.employmentCondition,false):null;
  const incident=choiceProjection(state,runtime,a?progression.rank[a.contract.specialization]:0,stats);
  const dialogue=a?EMPLOYER_DIALOGUE[a.contract.employer]:null;
@@ -250,7 +255,10 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const narrate=(description:string)=>selectedIncident?incidentOutcomeNarration(selectedIncident,description):description;
  const incidentFeedback=feedback?{...feedback,description:narrate(feedback.description)}:null;
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
-  direct:direct?visible(direct):null,directRequested:requested,requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
+  direct:direct?visible(direct):null,directRequested:requested,
+  availableEmployers:!a&&!activityRunning(activity.activity)?sites.map(s=>({employerId:s.employer,displayName:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===s.employer)!].employerName})):[],
+  selectedEmployerId:a?.contract.employer??(requested?currentSite?.employer:null)??(state.lastResult&&!state.settlementDismissed?state.lastResult.employer:null)??site?.employer??null,
+  requestWork:site&&!a&&!activityRunning(activity.activity)?{employerId:site.employer}:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
   coins,progression,...await activityStatus(db,id,activity)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
