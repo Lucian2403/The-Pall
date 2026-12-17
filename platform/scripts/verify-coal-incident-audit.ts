@@ -7,16 +7,25 @@ import {initialEmploymentOffers,issueEmploymentBoard,issueEmploymentDirect,valid
 const coalEquipment=['manual-carrying','wheelbarrow','handcart'] as const;
 const pumpEquipment=['basic-tools','maintenance-toolkit'] as const;
 const recordsEquipment=['basic-records','complete-reference-ledger'] as const;
+const salvageEquipment=['basic-yard-tools','salvage-toolkit'] as const;
 const approaches=['careful','standard','rushed'] as const;
 const coalCategories=['none','torn-sack','damaged-handcart','unstable-cargo','strange-markings'] as const;
 const pumpCategories=['none','stubborn-valve','damaged-tool','pressure-buildup','strange-markings'] as const;
 const recordsCategories=['none','missing-signature','duplicate-invoice','incorrect-cargo-quantity','incorrect-ledger-entry','strange-markings'] as const;
+const salvageCategories=['none','slipping-plate','rusted-bolt','hidden-crack','unclear-removal-mark','strange-markings'] as const;
+const salvageTitles=['Condemned Pump','Decommissioned Pump','Out-of-Service Pump','Scrapped Pump','Defective Pump','Unsafe Pump','Failed Pump'] as const;
 const fresh:IncidentHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
 const condition=(harm:number,mental=false):Condition=>({stamina:100*U,composure:100*U,fatigue:mental?0:harm*U,stress:mental?harm*U:0,fatigueRemainder:0,stressRemainder:0});
 const coalContract=snapshotContract({characterId:'audit',contractId:'audit',source:{channel:'board',slot:1}},{family:'coal-unloading',workload:'medium',demand:'standard',condition:'intact',availableEquipment:coalEquipment,knownFacts:{},notice:'coal-standard'});
 const pumpContract=snapshotContract({characterId:'audit',contractId:'audit-pump',source:{channel:'board',slot:2}},{family:'steam-pump-maintenance',workload:'medium',demand:'standard',condition:'pressure-leak',availableEquipment:pumpEquipment,knownFacts:{reportedPressureLeak:true},notice:'pump-leak'});
 const recordsContract=snapshotContract({characterId:'audit',contractId:'audit-records',source:{channel:'board',slot:3}},{family:'checking-delivery-records',workload:'medium',demand:'standard',condition:'complete',availableEquipment:recordsEquipment,knownFacts:{ledgerComparison:true},notice:'records-standard'});
-const families=[{contract:coalContract,equipment:coalEquipment,categories:coalCategories,slot:0,workplace:'depot',employer:'depot-foreman',expected:[.25,.35,.40]},{contract:pumpContract,equipment:pumpEquipment,categories:pumpCategories,slot:1,workplace:'mechanical-yard',employer:'maintenance-foreman',expected:[.60,.40]},{contract:recordsContract,equipment:recordsEquipment,categories:recordsCategories,slot:2,workplace:'depot',employer:'delivery-clerk',expected:[.60,.40]}] as const;
+const salvageContract=snapshotContract({characterId:'audit',contractId:'audit-salvage',source:{channel:'board',slot:4}},{family:'strip-condemned-pump',workload:'medium',demand:'standard',condition:'loose-mountings',availableEquipment:salvageEquipment,knownFacts:{},notice:'salvage-standard'});
+const families=[
+ {contract:coalContract,equipment:coalEquipment,categories:coalCategories,slot:0,workplace:'depot',employer:'depot-foreman',expected:[.25,.35,.40],avoidable:'unstable-cargo'},
+ {contract:pumpContract,equipment:pumpEquipment,categories:pumpCategories,slot:1,workplace:'mechanical-yard',employer:'maintenance-foreman',expected:[.60,.40],avoidable:'pressure-buildup'},
+ {contract:recordsContract,equipment:recordsEquipment,categories:recordsCategories,slot:2,workplace:'depot',employer:'delivery-clerk',expected:[.60,.40],avoidable:'incorrect-ledger-entry'},
+ {contract:salvageContract,equipment:salvageEquipment,categories:salvageCategories,slot:3,workplace:'mechanical-yard',employer:'salvage-foreman',expected:[.60,.40],avoidable:'slipping-plate'},
+] as const;
 type Fixture=typeof families[number];
 const fixtureFor=(c:ImmutableContract)=>families.find(f=>f.contract.family===c.family)!;
 const ready=(history:IncidentHistory,last:number|null|undefined,days:number)=>last==null||history.completedJobs-last>=days;
@@ -27,7 +36,7 @@ function expected(c:ImmutableContract,e:EquipmentId,a:EmploymentApproach,rank:nu
  const weights=ordinary.map((id,index)=>{
   const compatible=id!=='damaged-handcart'||e==='handcart';
   if(!compatible||!ready(h,h.lastOrdinary[id],2))return 0;
-  return index===ordinary.length-1?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):base;
+  return id===fixture.avoidable?base*(1-.05*rank)*({careful:.75,standard:1,rushed:1.25}[a])*(1+.004*fatigue):base;
  });
  const dark=ready(h,h.lastDark,5)&&ready(h,h.lastStrangeMarkings,30)?.05:0;
  return [1-weights.reduce((s,x)=>s+x,0)-dark,...weights,dark];
@@ -89,6 +98,7 @@ function equipmentStatistics(progression:any,fixture:Fixture){
    const next=channel==='board'?issueEmploymentBoard(state,{id:'job-board',travelling:false},context,drawIndex,allocate):issueEmploymentDirect(state,{id:workplace,travelling:false},context,drawIndex,allocate,employer);
    const offer=channel==='board'?('offer' in next.board.slots[slot]?next.board.slots[slot].offer:null):next.directOffers[employer];
    assert.ok(offer);
+   if(fixture.contract.family==='strip-condemned-pump')assert.ok((salvageTitles as readonly string[]).includes(offer.name));
    const ids=offer.equipmentOptions.map(e=>e.id),index=ids.length-1;
    assert.deepEqual(ids,equipment.slice(0,index+1));assert.ok(index>=0&&index<expected.length);counts[index]++;
    validateCandidate({family:offer.family,workload:offer.workload,demand:offer.demand,condition:offer.condition,knownFacts:offer.knownFacts,availableEquipment:ids,notice:offer.notice.id});
@@ -141,7 +151,7 @@ async function boardEquipmentLifecycles(f:any,fixture:Fixture){
   assert.equal(s.accepted,null);assert.ok(['excellent','satisfactory'].includes(s.lastResult.performance));
   assert.equal(s.coins,coins+s.lastResult.coins);assert.equal(s.progression.rank[contract.specialization],1);
   const saved=(await pool.query('SELECT contract FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].contract;
-  assert.deepEqual(saved.equipmentOptions,options);assert.equal(saved.identity.contractId,contractId);
+  assert.deepEqual(saved.equipmentOptions,options);assert.equal(saved.identity.contractId,contractId);assert.equal(saved.name,offer.name);
   const replacement=s.board[slot].offer;
   assert.notEqual(replacement.identity.contractId,contractId);
   await travel(id,'job-board');assert.deepEqual((await req(id,'/employment')).board[slot].offer,replacement);
@@ -168,7 +178,7 @@ async function runtimeAudit(f:any,fixture:Fixture){
  const notices=async(runId:string)=>(await pool.query('SELECT created_at,resolved_at FROM player_character_notifications WHERE character_id=$1 AND event_id=$2',[id,'employment.incident:'+runId])).rows;
  const groups=new Map<string,{equipment:string;approach:string;n:number;expected:number[];observed:number[]}>();
  const selectedCounts=categories.map(()=>0);const performances:Record<string,number>={};
- const runIds=new Set(),contractIds=new Set();let blocked=0,breaks=0,abandonedProbe=false,offlineProbe=false;
+ const runIds=new Set(),contractIds=new Set(),observedTitles=new Set<string>();let blocked=0,breaks=0,abandonedProbe=false,offlineProbe=false;
  let s=await req(id,'/employment');
  equipmentStatistics(s.progression,fixture);
  const availability=new Set<number>();
@@ -177,6 +187,7 @@ async function runtimeAudit(f:any,fixture:Fixture){
   const available=s.direct.equipmentOptions.map((o:any)=>o.id);
   availability.add(available.length);
   const issued=s.direct;
+  if(contract.family==='strip-condemned-pump'){assert.ok((salvageTitles as readonly string[]).includes(issued.name));observedTitles.add(issued.name);}
   assert.deepEqual((await req(id,'/employment')).direct,issued);
   if(i<3){
    s=(await act(id,s,'accept',{},issued.identity.contractId)).s;
@@ -279,6 +290,7 @@ async function runtimeAudit(f:any,fixture:Fixture){
   assert.deepEqual((await req(id,'/employment')).lastResult,s.lastResult);
  }
  assert.equal(availability.size,equipment.length,'All generated direct configurations');
+ if(contract.family==='strip-condemned-pump')assert.equal(observedTitles.size,7,'Every authored title generated by production RNG');
  assert.equal(runIds.size,120);assert.equal(contractIds.size,120);
  assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_employment_history WHERE character_id=$1',[id])).rows[0].n,120);
  assert.ok(blocked>0&&abandonedProbe&&offlineProbe);

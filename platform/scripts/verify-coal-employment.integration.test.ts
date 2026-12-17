@@ -174,7 +174,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -187,8 +187,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
   const preflight=migrationCli(['--check']);
   assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
   // Upgrade an actual 0034-only installation with old history and receipts.
   const legacyId=await seed(),legacyContract=randomUUID(),legacyRun=randomUUID(),legacyRequest=randomUUID();
@@ -198,24 +198,31 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await db.query('INSERT INTO player_character_employment(character_id,state) VALUES($1,$2::jsonb)',[legacyId,JSON.stringify({offers:initialEmploymentOffers(legacyId),lastResult:legacyResult,active:null,history:{completedJobs:1,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null},dialogue:{},lastPlayerLine:null})]);
    await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[legacyId,legacyRequest,'legacy-hash']);
   });
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
   // A real 0035 installation (the owner-accepted Coal release) must upgrade
   // independently without rewriting existing history or receipts.
   await tx(db=>db.query(closure));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
   assert.equal((await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='player_character_notifications'::regclass AND attname='employment_workplace' AND NOT attisdropped")).rowCount,0);
   // Explicit 0036-to-0037 upgrade, with rollback of new activity-key DDL.
   await tx(db=>db.query(universal));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
+  // Exercise separate 0037-to-0038 upgrade and transaction rollback.
+  await tx(db=>db.query(recordsSchema));
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema)),{active:true,installed:false});
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema)),{active:true,installed:false});
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
@@ -243,7 +250,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    for(const audit of [
     {family:'coal-unloading',employer:'depot-foreman',workplace:'depot',workplaceName:'Depot',configurations:3},
     {family:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2},
-    {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2}
+    {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2},
+     {family:'strip-condemned-pump',employer:'salvage-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2}
    ] as const){
    const browserId=await seed();
    await runCoalBrowser(browserId,advance,{...audit,readActive:async()=>{
@@ -291,8 +299,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=await req(id,'/employment');
   const offer=s.board[0].offer;
   assert.equal(offer.family,'coal-unloading');
-  assert.equal(s.board.filter((x:any)=>x.offer).length,3);
-   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');
+  assert.equal(s.board.filter((x:any)=>x.offer).length,4);
+   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');assert.equal(s.board[3].offer.family,'strip-condemned-pump');
   assert.equal((await req(id,'/employment')).board[0].offer.identity.contractId,offer.identity.contractId);
   assert.equal('incidentCatalogue' in offer,false);
   assert.equal('darkDescription' in offer,false);
@@ -536,8 +544,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // every Coal action branch through the real authenticated route and DB.
   const freshHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
   const full={stamina:100*U,composure:100*U,fatigue:0,stress:0,fatigueRemainder:0,stressRemainder:0};
-  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const){
-  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',slot=isPump?2:isRecords?3:1;
+  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const){
+  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',isSalvage=family==='strip-condemned-pump',slot=isPump?2:isRecords?3:isSalvage?4:1;
   const paths=coal.incidents.flatMap((incident,index)=>[
    {index,choice:'safe',success:true},{index,choice:'skilled',success:true},{index,choice:'skilled',success:false},
    {index,choice:'risky',success:true},{index,choice:'risky',success:false}
@@ -545,11 +553,11 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   let correctedPaths=0,darkPaths=0;
   for(const [i,scenario] of [...paths,{index:coal.incidents.length,choice:'examine',success:true},{index:coal.incidents.length,choice:'ignore',success:true},{index:0,choice:'abandon-before-trigger',success:true}].entries()){
    const probe=await seed();await travel(probe,'job-board');let snap=await req(probe,'/employment');
-   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':'coal-standard'});
+   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':isSalvage?'loose-mountings':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':isSalvage?'salvage-standard':'coal-standard'});
    await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,ARRAY['offers','board','slots',$3,'offer'],$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms),String(slot-1)]);
    snap=await prepare(probe,await req(probe,'/employment'),terms.identity.contractId);
    const approach=(['careful','standard','rushed'] as const)[i%3] as EmploymentApproach;
-   const equipment=(isPump||isRecords?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
+   const equipment=(isPump||isRecords||isSalvage?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
    snap=(await act(probe,snap,'prepare',{equipment,approach})).s;
    const quote=snap.quote,initialCoins=snap.coins;
    const distribution=employmentIncidentDistribution(terms,equipment,approach,0,full,freshHistory);
@@ -619,8 +627,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    if(failure?.correctionRequired){
     assert.equal(snap.activity.work.state.correctionPending,true);
     assert.deepEqual(snap.incident.choices.map((a:any)=>a.id),['correct']);
-    const distinct=isPump&&ordinary!.id==='stubborn-valve'&&scenario.choice==='risky';
-    assert.equal(snap.incident.choices[0].label,distinct?'Repair valve':ordinary!.actions[0].label);
+    const distinct=((isPump&&ordinary!.id==='stubborn-valve')||(isSalvage&&ordinary!.id==='rusted-bolt'))&&scenario.choice==='risky';
+    assert.equal(snap.incident.choices[0].label,distinct?ordinary!.riskyCorrection!.label:ordinary!.actions[0].label);
     actionFixtureEntropy=()=>{throw Error('Mandatory correction must never draw entropy');};
     const correct=await act(probe,snap,'choose',{...control(snap),choice:'correct'});
     assert.equal(correct.s.incidentFeedback,null);assert.deepEqual(await req(probe,'/employment',correct.command),correct.s);
@@ -629,7 +637,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(snap.incidentFeedback.spent[coal.resource],(meta.costPoints+2)*U);
     assert.equal(snap.incidentFeedback.lossPercentagePoints,0);
     assert.equal(snap.incidentFeedback.corrected,true);
-    assert.equal(snap.incidentFeedback.description,distinct?'The damaged valve has been repaired and is working properly again.':ordinary!.correctionNarration??ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
+    assert.equal(snap.incidentFeedback.description,distinct?ordinary!.riskyCorrection!.description:ordinary!.correctionNarration??ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
     correctedPaths++;
    }
    assert.equal(snap.activity.work.state.phase,'working');
@@ -653,7 +661,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.deepEqual((await state()).history,history);
   }
   actionFixtureEntropy=null;
-  assert.equal(correctedPaths,isPump?5:4);assert.equal(darkPaths,2);
+  assert.equal(correctedPaths,isPump||isSalvage?5:4);assert.equal(darkPaths,2);
   console.log('PASS '+family+' '+(coal.incidents.length*5+3)+' isolated action paths: all '+(coal.incidents.length*5)+' ordinary decisions, '+correctedPaths+' mandatory corrections, both dark choices, abandonment, exact costs/XP/settlement and notification read does not resolve');
   }
   // One isolated character, both employers, genuine retained offers and

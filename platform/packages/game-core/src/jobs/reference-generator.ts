@@ -60,7 +60,7 @@ export function enumerateReferenceCandidates(
     // means no candidate; contradictory/malformed authored inputs fail closed.
     for (const notice of compatibleNotices(circumstance)) {
       const terms = validateCandidate({...circumstance, notice: notice.id});
-      const definition = REFERENCE_JOBS[terms.family];
+      const definition:Definition = REFERENCE_JOBS[terms.family];
       const id = candidateId(terms);
       if (candidates.has(id)) continue;
       // Each approved reference module is checked against ProfessionIdentity.
@@ -92,7 +92,7 @@ export function referenceOfferIssuer(
   return (candidate, source) => {
     // Re-derive candidate authority from the approved data before snapshotting.
     const terms = validateCandidate(candidate.terms);
-    const definition = REFERENCE_JOBS[terms.family];
+    const definition:Definition = REFERENCE_JOBS[terms.family];
     if (candidate.candidateId !== candidateId(terms) || candidate.family !== definition.id ||
         candidate.major !== definition.major || candidate.specialization !== definition.specialization ||
         candidate.employer !== definition.employer || candidate.workplace !== definition.workplace ||
@@ -101,6 +101,9 @@ export function referenceOfferIssuer(
         candidate.minimumRank !== definition.requirements.minimumRank ||
         candidate.minimumGapException !== undefined || candidate.otherRequirementsMet !== true)
       throw Error('invalid_reference_generation_candidate');
-    return snapshotContract({contractId: allocateContractId(source), characterId, source}, drawEquipment?drawTerms(terms,definition,drawEquipment):terms);
+    const prepared=drawEquipment?drawTerms(terms,definition,drawEquipment):terms;
+    const titles:Definition['titleVariants']=definition.titleVariants;
+    const title=titles?.[drawEquipment?drawEquipment(titles.length):0];
+    return snapshotContract({contractId: allocateContractId(source), characterId, source}, prepared,title);
   };
 }

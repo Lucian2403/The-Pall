@@ -36,7 +36,8 @@ export const employmentAssets={
   // No additional SFX playback until files are supplied and enabled.
   optionalSfx:{workLoop:null,incident:null,settlement:null}
  },
- pump:{environment:'/locations/employment/pump/steam-pump-maintenance-yard.webp',incidents:{'stubborn-valve':'/locations/employment/pump/stubborn-valve.webp','damaged-tool':'/locations/employment/pump/damaged-tool.webp','pressure-buildup':'/locations/employment/pump/pressure-buildup.webp','strange-markings':'/locations/employment/pump/strange-markings.webp'},optionalSfx:{ambience:null,startCue:null}}
+ pump:{environment:'/locations/employment/pump/steam-pump-maintenance-yard.webp',incidents:{'stubborn-valve':'/locations/employment/pump/stubborn-valve.webp','damaged-tool':'/locations/employment/pump/damaged-tool.webp','pressure-buildup':'/locations/employment/pump/pressure-buildup.webp','strange-markings':'/locations/employment/pump/strange-markings.webp'},optionalSfx:{ambience:null,startCue:null}},
+ salvage:{environment:'/locations/origins/scrapper-yard.webp'}
 } as const;
 
 /** One physical scene per site. Employer NPCs are separate selectable layers,

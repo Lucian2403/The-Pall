@@ -2,10 +2,10 @@
 import type {MajorSkill, Specialization} from '../character/progression-identities.js';
 export type {MajorSkill, Specialization} from '../character/progression-identities.js';
 
-export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const);
+export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const);
 export type JobFamily=typeof JOB_FAMILIES[number];
 /** Runtime enablement, independent of the full reviewed reference catalogue. */
-export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records'] as const satisfies readonly JobFamily[]);
+export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const satisfies readonly JobFamily[]);
 export type ActiveEmploymentFamily=typeof ACTIVE_EMPLOYMENT_FAMILIES[number];
 export function activeEmploymentFamily(value:unknown):value is ActiveEmploymentFamily{return ACTIVE_EMPLOYMENT_FAMILIES.some(f=>f===value);}
 export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
@@ -14,13 +14,13 @@ export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
 export type Demand=typeof DEMANDS[number];
 export type JobResource='stamina'|'composure';
 export type JobAttribute='STR'|'DEX'|'INT';
-export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk';
+export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk'|'salvage-foreman';
 export type Workplace='depot'|'mechanical-yard';
-export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger';
-export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent';
-export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent';
-export type NoticeGuard='manual-only'|'wheelbarrow-only'|'handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection';
-export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies';
+export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger'|'basic-yard-tools'|'salvage-toolkit';
+export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent'|'rusted-fittings'|'loose-mountings'|'mixed-salvage'|'faded-removal-marks';
+export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent'|'salvage-standard'|'salvage-rusted'|'salvage-careful'|'salvage-urgent';
+export type NoticeGuard='manual-only'|'wheelbarrow-only'|'handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection'|'salvage-general'|'salvage-rusted'|'salvage-careful'|'salvage-urgent';
+export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies'|'strip-and-sort'|'strip-without-significant-damage'|'zero-additional-salvage-damage';
 export type Requirements=Readonly<{minimumMajor:0;recommendedMajor:5;minimumRank:0}>;
 export type EquipmentConfiguration=Readonly<{equipment:readonly EquipmentId[];weight:number}>;
 export type Equipment=Readonly<{id:EquipmentId;label:string;durationPercent:number;costPercent:number}>;
@@ -48,7 +48,7 @@ export type Incident=Readonly<{
  riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;
 export type Definition=Readonly<{
- id:JobFamily; version:1; name:string; employer:Employer; employerName:string; workplace:Workplace; workplaceName:string;
+ id:JobFamily; version:1; name:string; titleVariants?:readonly string[]; employer:Employer; employerName:string; workplace:Workplace; workplaceName:string;
  difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
  resource:JobResource; requirements:Requirements;
  workloads:Readonly<Record<Workload,WorkloadTerms>>; conditions:readonly ConditionId[];
@@ -141,6 +141,7 @@ export type KnownFacts=Readonly<{
  knownTornSacks?:boolean; shiftDeadlineRepresented?:boolean;
  reportedPressureLeak?:boolean; knownBlockage?:boolean; sealServiceInScope?:boolean;
  ledgerComparison?:boolean; knownMissingEntries?:boolean; collectionDeadlineRepresented?:boolean;
+ knownRustedFittings?:boolean; reusableSalvage?:boolean;
 }>;
 export type CandidateInput=Readonly<{
  family:JobFamily;workload:Workload;demand:Demand;condition:ConditionId;

@@ -257,7 +257,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
  const incidentFeedback=feedback?{...feedback,description:narrate(feedback.description)}:null;
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:sites.length&&!a&&!activityRunning(activity.activity)?{employerId:sites[0].employer}:null,
-  employers:sites.map(site=>({employerId:site.employer,name:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].employerName})),
+  employers:sites.map(site=>({employerId:site.employer,name:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].employerName,professionName:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].name})),
   directEmployerId:requested?interactionSite?.employer:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
   coins,progression,...await activityStatus(db,id,activity)};

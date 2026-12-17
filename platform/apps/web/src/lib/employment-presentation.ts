@@ -12,7 +12,10 @@ const objectives:Record<ImmutableContract['objectives']['primary'],string>={
  'restore-without-additional-damage':'Restore without additional damage',
  'resolve-all-existing-defects':'Resolve all existing defects',
  'verify-without-major-errors':'Verify without major errors',
- 'resolve-all-existing-discrepancies':'Resolve all existing discrepancies'
+ 'resolve-all-existing-discrepancies':'Resolve all existing discrepancies',
+ 'strip-and-sort':'Remove marked plates and fittings; sort usable metal',
+ 'strip-without-significant-damage':'Strip without significant damage to reusable metal',
+ 'zero-additional-salvage-damage':'No additional salvage damage'
 };
 const objectiveText=(id:ImmutableContract['objectives']['primary'])=>objectives[id]??titleCase(id);
 export function contractFacts(offer:Offer,accepted=false):ActivityFact[]{

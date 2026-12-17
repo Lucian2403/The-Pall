@@ -1,11 +1,11 @@
 import type pg from 'pg';
 import {requireWorkAccounting} from './productive-work-receipts.js';
 import {progressionActive,loadActiveProgression} from './character-progression-store.js';
-import {employmentReady,employmentUniversalReady,employmentRecordsReady} from './employment-store.js';
+import {employmentReady,employmentUniversalReady,employmentRecordsReady,employmentSalvageReady} from './employment-store.js';
 
 /** Explicit transaction, stopped writers and verified backup. No grants,
  * automatic offers or active work are created by schema installation. */
-export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:boolean,closureSchema:string,universalSchema:string,recordsSchema?:string){
+export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:boolean,closureSchema:string,universalSchema:string,recordsSchema?:string,salvageSchema?:string){
  await db.query('LOCK TABLE player_characters IN SHARE ROW EXCLUSIVE MODE');
  await requireWorkAccounting(db);
  if(!await progressionActive(db))throw Error('progression_not_activated');
@@ -29,21 +29,23 @@ export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:
  if(t.state){
   const invalid=await db.query(`SELECT a.character_id FROM player_character_activity a
    LEFT JOIN player_character_employment e ON e.character_id=a.character_id
-   WHERE a.activity_key IN ('work.coal-unloading','work.steam-pump-maintenance','work.checking-delivery-records') AND a.completed_at IS NULL AND a.work_abandoned_at IS NULL
+   WHERE a.activity_key IN ('work.coal-unloading','work.steam-pump-maintenance','work.checking-delivery-records','work.strip-condemned-pump') AND a.completed_at IS NULL AND a.work_abandoned_at IS NULL
     AND (e.character_id IS NULL OR e.state->'active'->>'runId' IS DISTINCT FROM a.run_id::text)`);
   if(invalid.rowCount)throw Error('employment_active_run_mismatch');
   if(closure.history&&await employmentUniversalReady(db)){
-   if(!recordsSchema||await employmentRecordsReady(db))return {active:true,installed:false};
+   if((!recordsSchema||await employmentRecordsReady(db))&&(!salvageSchema||await employmentSalvageReady(db)))return {active:true,installed:false};
    if(!activate)return {active:false,installed:false};
-   await db.query(recordsSchema);
-   if(!await employmentReady(db))throw Error('employment_schema_incomplete');
+   if(recordsSchema&&!await employmentRecordsReady(db))await db.query(recordsSchema);
+   if(salvageSchema&&!await employmentSalvageReady(db))await db.query(salvageSchema);
+   if(salvageSchema?!await employmentReady(db):recordsSchema?!await employmentRecordsReady(db):!await employmentUniversalReady(db))throw Error('employment_schema_incomplete');
    return {active:true,installed:true};
   }
   if(!activate)return {active:false,installed:false};
   if(!closure.history)await db.query(closureSchema);
   await db.query(universalSchema);
-  if(recordsSchema)await db.query(recordsSchema);
-  if(recordsSchema?!await employmentReady(db):!await employmentUniversalReady(db))throw Error('employment_schema_incomplete');
+  if(recordsSchema&&!await employmentRecordsReady(db))await db.query(recordsSchema);
+  if(salvageSchema&&!await employmentSalvageReady(db))await db.query(salvageSchema);
+  if(salvageSchema?!await employmentReady(db):recordsSchema?!await employmentRecordsReady(db):!await employmentUniversalReady(db))throw Error('employment_schema_incomplete');
   return {active:true,installed:true};
  }
  const ids=await db.query<{id:string}>("SELECT id FROM player_characters WHERE tutorial_stage=8 AND tutorial_status='COMPLETED'");
@@ -55,6 +57,7 @@ export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:
  await db.query(closureSchema);
  await db.query(universalSchema);
  if(recordsSchema)await db.query(recordsSchema);
- if(recordsSchema?!await employmentReady(db):!await employmentUniversalReady(db))throw Error('employment_schema_incomplete');
+ if(salvageSchema)await db.query(salvageSchema);
+ if(salvageSchema?!await employmentReady(db):recordsSchema?!await employmentRecordsReady(db):!await employmentUniversalReady(db))throw Error('employment_schema_incomplete');
  return {active:true,installed:true};
 }

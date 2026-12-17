@@ -14,7 +14,7 @@ test('GEN / LIFE physical board, persisted slot identity and exact free cancella
  assert.throws(()=>issueEmploymentBoard(empty,depot,context,first,id),/wrong_location/);
  assert.throws(()=>issueEmploymentBoard(empty,{...boardLocation,travelling:true},context,first,id),/wrong_location/);
  const issued=issueEmploymentBoard(empty,boardLocation,context,first,id);
- assert.deepEqual(issued.board.slots.map(s=>s.status),['offered','unavailable','unavailable','disabled','disabled','disabled']);
+ assert.deepEqual(issued.board.slots.map(s=>s.status),['offered','unavailable','unavailable','unavailable','disabled','disabled']);
  assert.equal(issueEmploymentBoard(issued,boardLocation,context,noDraw,()=>{throw Error('unexpected_id');}),issued);
  const offer=issued.board.slots[0].offer;
  assert.throws(()=>acceptEmploymentOffer(issued,depot,offer.identity.contractId),/wrong_location/);
@@ -100,7 +100,7 @@ test('Pump second slot, retained offers per employer, cancellation and independe
  for(const [drawIndex,expected] of [[0,1],[59,1],[60,2],[99,2]]){
   const draw=n=>n===100?drawIndex:0;
   let state=issueEmploymentBoard(initialEmploymentOffers('character'),boardLocation,ctx,draw,id);
-  assert.deepEqual(state.board.slots.map(s=>s.status),['offered','offered','unavailable','disabled','disabled','disabled']);
+  assert.deepEqual(state.board.slots.map(s=>s.status),['offered','offered','unavailable','unavailable','disabled','disabled']);
   const coal=state.board.slots[0].offer,pumpOffer=state.board.slots[1].offer;
   assert.equal(pumpOffer.family,pump.family);assert.equal(pumpOffer.equipmentOptions.length,expected);
   state=issueEmploymentDirect(state,depot,ctx,draw,id);
@@ -130,7 +130,7 @@ test('Records slot 3 and two independent Depot employers, identical retained sna
  for(const [index,count] of [[0,1],[59,1],[60,2],[99,2]]){
   const id=allocate(),draw=n=>n===100?index:0;
   let s=issueEmploymentBoard(initialEmploymentOffers('character'),boardLocation,ctx,draw,id);
-  assert.deepEqual(s.board.slots.map(x=>x.status),['offered','offered','offered','disabled','disabled','disabled']);
+  assert.deepEqual(s.board.slots.map(x=>x.status),['offered','offered','offered','unavailable','disabled','disabled']);
   const boardRecords=s.board.slots[2].offer,coalBoard=s.board.slots[0].offer,pumpBoard=s.board.slots[1].offer;
   assert.equal(boardRecords.employerName,'Ruth Porter');
   assert.equal(boardRecords.resource,'composure');

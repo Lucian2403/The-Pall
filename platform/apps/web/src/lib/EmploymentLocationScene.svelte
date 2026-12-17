@@ -3,12 +3,12 @@
  import ActivityLayout from './ActivityLayout.svelte';
  import {employmentLocations,type EmploymentLocationId} from './city-map-assets';
  import './pall-story-landscape.css';
- let {location,panel:dialoguePanel,selectedEmployer,onSelectEmployer}:{
-  location:EmploymentLocationId;panel:Snippet;selectedEmployer?:string|null;onSelectEmployer?:(employerId:string)=>void;
+ let {location,panel:dialoguePanel,selectedEmployer,onSelectEmployer,environmentOverride}:{
+  location:EmploymentLocationId;panel:Snippet;selectedEmployer?:string|null;onSelectEmployer?:(employerId:string)=>void;environmentOverride?:string|null;
  }=$props();
  const site=$derived(employmentLocations[location]);
  let failed=$state<string[]>([]);
- const environment=$derived([site.environment,site.fallbackEnvironment].find(p=>p!==null&&!failed.includes(p)));
+ const environment=$derived([environmentOverride,site.environment,site.fallbackEnvironment].find((p):p is string=>typeof p==='string'&&!failed.includes(p)));
  function markFailed(path:string){if(!failed.includes(path))failed=[...failed,path];}
 </script>
 
