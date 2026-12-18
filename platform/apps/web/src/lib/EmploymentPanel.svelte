@@ -204,6 +204,10 @@
      {/if}
      {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
+      {#if offer.employer==='claudia-cyka'&&offer.condition==='limited-linen'}
+       <p class="player-speech"><span>You</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedPlayer}”</p>
+       <blockquote class="npc-speech"><span>Claudia Cyka</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedClaudia}”</blockquote>
+      {/if}
       {#if offer.condition}<p class="activity-condition">{offer.employer==='claudia-cyka'?({
  'routine-round':'Routine dressing round.',
  'limited-linen':'Clean linen is running short.',
