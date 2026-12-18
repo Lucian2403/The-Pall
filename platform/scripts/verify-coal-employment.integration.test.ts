@@ -424,6 +424,14 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await req(id,'/employment',{kind:'start',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId,durationMs:1,staminaUnits:0,confirmed:true},owner,409);
   const start=await act(id,s,'start',{durationMs:plan.durationMs,staminaUnits:plan.costs.stamina,confirmed:true});
   s=start.s;const runId=s.activity.id;
+  // Registration cannot alter the exact in-flight immutable contract or episode.
+  const snapshotBeforeSync=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
+  const syncClient=await pool.connect();
+  try{await syncApprovedEmploymentRegistries(syncClient);}finally{syncClient.release();}
+  const snapshotAfterSync=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[id])).rows[0].state;
+  assert.deepEqual(snapshotAfterSync,snapshotBeforeSync);
+  assert.deepEqual(snapshotAfterSync.offers.accepted.contract,snapshotBeforeSync.offers.accepted.contract);
+
   assert.equal(s.activity.key,'work.coal-unloading');
   assert.equal(s.incident,null);assert.equal(s.activity.work.plan.checkpointMs,null);assert.equal(s.activity.work.checkpointId,null);assert.equal(s.activity.work.state.checkpointResolved,true);
   assert.equal(Date.parse(s.activity.work.nextBoundaryAt)-Date.parse(s.serverNow),10000);
