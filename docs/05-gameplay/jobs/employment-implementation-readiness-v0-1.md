@@ -132,3 +132,18 @@ The [expanded acceptance matrix](employment-acceptance-matrix-v0-1.md) maps all 
 5. Update the register with evidence and remaining gaps. Do not mark a requirement complete without verification; do not merge, deploy or proceed to the next stage without the agreed review gate.
 
 The expanded acceptance matrix is the current design handoff checklist. Exact source-clause and implementation-file/test mapping must be verified in each staged development prompt; no runtime changes are made here.
+
+
+## Employment registry foundation acceptance gate — 2026-12-18
+
+Owner-approved implementation branch `feature/employment-registry-foundation` (draft PR #107) starts from main after Morning Dressings PR #106. The historical gameplay decisions above remain normative. This refactor is not a new profession or rebalancing approval.
+
+| Gate | Required evidence | Verification |
+| --- | --- | --- |
+| Upgrade and preserve schemas 0036–0039 | 0040 isolated migration rollback, activity, notification and history parity | CI pending |
+| Database-enforced identity domains | Unknown activity/workplace FK denial; existing and synthetic sixth/seventh test identities accepted without DDL | CI pending |
+| Readiness and activation | Generic structural/content checks, no expensive per-request catalogue scan; transactional concurrent/idempotent sync | CI pending |
+| Local/production isolation | Local opt-in and target denial; actual PostgreSQL read-only production-role assertion | CI pending |
+| Immutable gameplay and saved boards | Five-profession regression, legacy disabled-slot reconciliation, accepted in-flight snapshot, receipts, atomic settlement and RNG | CI pending |
+
+No owner database was modified by the PR. Full [local PowerShell, deployment permissions, recovery and rollback](../../../platform/docs/employment-registry-foundation.md).

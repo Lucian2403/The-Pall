@@ -503,3 +503,10 @@ Draw authored weighted equipment configurations independently at genuine issuanc
 
 
 **2026-12-15 Pump activation amendment:** the shared employment lifecycle supports Coal and Pump, independent retained direct offers per employer, one accepted contract and one character-wide incident history. Pump equipment 60% basic / 40% basic plus toolkit; exact content and distinct guaranteed valve-repair correction are in [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md). No parallel gameplay engine or additional profession is authorized.
+
+
+## Employment registry architecture — owner-approved 2026-12-18
+
+An ordinary profession remains an independently authored, strictly validated reference definition and immutable accepted contract. The manifest in `platform/packages/game-core/src/jobs/definitions.ts` owns stable IDs, employers, workplaces, enablement and append-only initial-family ordering. The shared six-slot Job Board, diversity, incident/cooldown rules, wages, XP, settlement and legacy disabled-slot adapter are unchanged.
+
+One guarded structural migration, `0040_employment_registries.sql`, replaces the recurring profession and workplace `IN (...)` constraint edits with two PostgreSQL foreign-key-backed registries. All historical keys and workplaces remain valid indefinitely. Database membership alone never enables an offer. Local approved code identities may be synchronized on guarded development API startup; production registration is a separately authorized and privileged data operation. No runtime gameplay definitions are stored in the database. See [the complete operation and rollback procedure](../../../platform/docs/employment-registry-foundation.md).
