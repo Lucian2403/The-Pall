@@ -58,6 +58,6 @@ export async function migrateEmployment(db:pg.PoolClient,schema:string,activate:
  // 0040 upgrades 0036, 0037, 0038 or 0039 directly. Older migration files
  // remain immutable history and need not be re-applied.
  await db.query(foundationSchema);
- if(!await employmentStructuralReady(db)||!await employmentContentReady(db))throw Error('employment_schema_incomplete');
+ if(!await employmentStructuralReady(db)||!await employmentContentReady(db))throw Error('employment_schema_incomplete:structural='+await employmentStructuralReady(db)+':content='+await employmentContentReady(db));
  return {active:true,installed:true};
 }

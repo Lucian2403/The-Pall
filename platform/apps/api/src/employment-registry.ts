@@ -38,7 +38,16 @@ export async function employmentStructuralReady(db:pg.PoolClient):Promise<boolea
 }
 
 /** Cheap indexed membership, no catalogue inspections in ordinary requests. */
+const registryTableSeen=new WeakSet<pg.PoolClient>();
 export async function employmentContentReady(db:pg.PoolClient):Promise<boolean>{
+ // Pre-foundation transaction paths must never query missing relations:
+ // PostgreSQL would abort their transaction even if the driver catches 42P01.
+ if(!registryTableSeen.has(db)){
+  const exists=await db.query<{ready:boolean}>(`SELECT to_regclass('productive_work_activity_types') IS NOT NULL
+   AND to_regclass('employment_workplaces') IS NOT NULL AS ready`);
+  if(exists.rows[0]?.ready!==true)return false;
+  registryTableSeen.add(db);
+ }
  const approved=approvedEmploymentRegistration();
  try{
   const r=await db.query<{ready:boolean}>(`SELECT NOT EXISTS(
@@ -49,10 +58,7 @@ export async function employmentContentReady(db:pg.PoolClient):Promise<boolean>{
    WHERE NOT EXISTS(SELECT 1 FROM employment_workplaces w WHERE w.workplace_id=required.workplace_id)
   ) AS ready`,[approved.activityKeys,approved.workplaces]);
   return r.rows[0]?.ready===true;
- }catch(error){
-  if(error instanceof Error&&'code' in error&&error.code==='42P01')return false;
-  throw error;
- }
+ }catch(error){throw error;}
 }
 
 /** All writers (local startup and controlled registration) use this same path. */
