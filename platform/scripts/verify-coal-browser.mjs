@@ -198,7 +198,8 @@ export async function runCoalBrowser(characterId,advance,audit){
     await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
     await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
-    const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
+     const choice=selection.kind==='dark'?authoritative.incident.choices.find(c=>c.id==='ignore')?.label:authoritative.incident.choices[0].label;
+     assert.ok(choice,'Authoritative incident choice must have an approved label');
     if(selection.kind==='ordinary')ordinaryChecked++;
     await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
     const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
