@@ -88,6 +88,9 @@ on:
       - 'platform/db/migrations/0037_delivery_records.sql'
       - 'platform/db/migrations/0038_rust_yard_salvage.sql'
       - 'platform/db/migrations/0039_morning_dressings.sql'
+      - 'platform/db/migrations/0040_employment_registries.sql'
+      - 'platform/scripts/employment-register.ts'
+      - 'platform/scripts/verify-employment-registry.test.ts'
       - 'platform/packages/game-core/src/jobs/**'
       - 'platform/packages/game-core/test/morning-dressings.test.mjs'
       - 'platform/apps/web/src/lib/city-map-assets.ts'
@@ -130,6 +133,8 @@ jobs:
       - run: npm run build:packages
       - name: Contract and game-core unit tests (including J1.2, J2.1 and J3.1)
         run: npm run test:unit
+      - name: Employment registry manifest and local startup safety
+        run: node --import tsx --test scripts/verify-employment-registry.test.ts
       - name: J1.4 and J2.5 condition projection and snapshot ordering
         run: node --import tsx --test scripts/verify-j1-4-condition-view.test.ts
       - name: J1.5 shared clock deadline retries and reconnect

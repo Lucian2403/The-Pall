@@ -7,6 +7,8 @@ on:
       - 'platform/scripts/verify-coal-employment.integration.test.ts'
       - 'platform/packages/game-core/src/jobs/**'
       - 'platform/db/migrations/0039_morning_dressings.sql'
+      - 'platform/db/migrations/0040_employment_registries.sql'
+      - 'platform/apps/api/src/employment-*.ts'
       - 'platform/apps/web/src/lib/city-map-assets.ts'
       - '.github/workflows/verify-coal-incident-audit.yml'
   workflow_dispatch:

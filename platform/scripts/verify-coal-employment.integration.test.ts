@@ -14,6 +14,7 @@ import {registerMillhandStageRewindRoutes} from '../apps/api/src/millhand-stage-
 import {developerToolsEnabled} from '../apps/api/src/developer-timing.ts';
 import {registerPersonalJournalRoutes} from '../apps/api/src/personal-journal-routes.ts';
 import {migrateEmployment} from '../apps/api/src/employment-migration.ts';
+import {employmentStructuralReady,employmentContentReady,syncApprovedEmploymentRegistries,requireProductionRegistryReadOnly} from '../apps/api/src/employment-registry.ts';
 import {migrateProgression} from '../apps/api/src/character-progression-migration.ts';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
@@ -174,7 +175,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql'),dressingsSchema=sql('0039_morning_dressings.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql'),dressingsSchema=sql('0039_morning_dressings.sql'),foundationSchema=sql('0040_employment_registries.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -187,8 +188,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
   const preflight=migrationCli(['--check']);
   assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
   // Upgrade an actual 0034-only installation with old history and receipts.
   const legacyId=await seed(),legacyContract=randomUUID(),legacyRun=randomUUID(),legacyRequest=randomUUID();
@@ -198,37 +199,74 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await db.query('INSERT INTO player_character_employment(character_id,state) VALUES($1,$2::jsonb)',[legacyId,JSON.stringify({offers:initialEmploymentOffers(legacyId),lastResult:legacyResult,active:null,history:{completedJobs:1,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null},dialogue:{},lastPlayerLine:null})]);
    await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[legacyId,legacyRequest,'legacy-hash']);
   });
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
   // A real 0035 installation (the owner-accepted Coal release) must upgrade
   // independently without rewriting existing history or receipts.
   await tx(db=>db.query(closure));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
   assert.equal((await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='player_character_notifications'::regclass AND attname='employment_workplace' AND NOT attisdropped")).rowCount,0);
   // Explicit 0036-to-0037 upgrade, with rollback of new activity-key DDL.
   await tx(db=>db.query(universal));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   // Exercise separate 0037-to-0038 upgrade and transaction rollback.
   await tx(db=>db.query(recordsSchema));
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   await tx(db=>db.query(salvageSchema));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('dressings_rollback_probe');}),/dressings_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('dressings_rollback_probe');}),/dressings_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.morning-dressings%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
+  // 0039 is a distinct historical input: upgrade it directly to 0040, without replaying old DDL.
+  await tx(db=>db.query(dressingsSchema));
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('foundation_rollback_probe');}),/foundation_rollback_probe/);
+  assert.equal((await pool.query("SELECT to_regclass('productive_work_activity_types') AS name")).rows[0].name,null);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:true,installed:false});
-  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
-  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.morning-dressings%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
-  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%clinic%' AS ready FROM pg_constraint WHERE conname='player_character_notifications_employment_workplace_check' AND conrelid='player_character_notifications'::regclass")).rows[0].ready,true);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,foundationSchema)),{active:true,installed:false});
+  assert.equal(await tx(employmentStructuralReady),true);
+  assert.equal(await tx(employmentContentReady),true);
+  const afterConstraint=await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname");
+  assert.equal(afterConstraint.rowCount,3);
+  assert.equal(afterConstraint.rows.find(x=>x.conname==='activity_work_terminal_valid').definition.includes('work.morning-dressings'),false);
+  assert.ok(afterConstraint.rows.find(x=>x.conname==='productive_work_activity_registry_fk').definition.includes('FOREIGN KEY'));
+  assert.ok(afterConstraint.rows.find(x=>x.conname==='employment_notification_workplace_fk').definition.includes('FOREIGN KEY'));
+  await (async()=>{const conn=await pool.connect();try{await syncApprovedEmploymentRegistries(conn);}finally{conn.release();}})();
+  await (async()=>{const conn=await pool.connect();try{await syncApprovedEmploymentRegistries(conn);}finally{conn.release();}})();
+  const afterSecond=await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname");
+  assert.deepEqual(afterSecond.rows,afterConstraint.rows);
+  // Two concurrent content registrations serialize under an advisory transaction lock.
+  await Promise.all(Array.from({length:2},async()=>{
+   const conn=await pool.connect();
+   try{await syncApprovedEmploymentRegistries(conn);}finally{conn.release();}
+  }));
+  assert.equal(await tx(employmentContentReady),true);
+  const count=(await pool.query("SELECT count(*)::int n FROM productive_work_activity_types")).rows[0].n;
+  assert.equal(count,6);
+  // The registry supports sixth and seventh test identities independently of six board slots.
+  // No synthetic identity is added to the compiled production manifest.
+  await tx(async db=>{
+   await db.query("INSERT INTO productive_work_activity_types(activity_key,kind) VALUES('work.qa-sixth','employment'),('work.qa-seventh','employment')");
+   await db.query("INSERT INTO employment_workplaces(workplace_id) VALUES('qa-workplace')");
+  });
+  assert.equal((await pool.query("SELECT count(*)::int n FROM productive_work_activity_types")).rows[0].n,8);
+  assert.deepEqual((await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname")).rows,afterConstraint.rows);
+  await assert.rejects(tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-unregistered','employment.accepted','Unregistered','Denied',NOW(),'qa-unknown')",[id])),{code:'23503'});
+  await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','employment.accepted','Registered','Allowed',NOW(),'qa-workplace')",[id]));
+  const row=(await pool.query("SELECT employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-registered'",[id])).rows[0];
+  assert.equal(row.employment_workplace,'qa-workplace');
+  await assert.rejects(tx(db=>db.query("DELETE FROM employment_workplaces WHERE workplace_id='qa-workplace'")),{code:'23503'});
+  assert.equal(await tx(employmentContentReady),true);
+  console.log('PASS registry FK integrity, idempotent/concurrent sync, sixth/seventh identities, new workplace and unchanged constraints');
+
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
