@@ -198,8 +198,8 @@
     <section aria-label="Current employment">
      <h2 class="activity-title">{offer.name}</h2>
      {@render terms(offer,true)}
-     {#if snapshot.playerLine&&accepted.phase==='reported'&&offer.employer!=='claudia-cyka'}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
-     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||(offer.employer==='claudia-cyka'&&(accepted.phase==='prepared'||accepted.phase==='started')))}
+     {#if snapshot.playerLine&&accepted.phase==='reported'}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
+     {#if snapshot.employerLine}
       <blockquote class="npc-speech">“{snapshot.employerLine}”</blockquote>
      {/if}
      {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
