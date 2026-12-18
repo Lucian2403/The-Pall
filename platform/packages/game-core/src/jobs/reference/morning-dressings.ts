@@ -94,13 +94,25 @@ export const MORNING_DRESSINGS={
  },
 } as const satisfies Definition & ProfessionIdentity;
 export const MORNING_DRESSINGS_EMPLOYER_DIALOGUE={
- 'Report':"I've put the beds you're to see on the sheet. Look at the wounds before you start. I don't want to find out later that you've dressed something I ought to have seen.",
- 'Inspect / prepare':"Take what linen you need. If you spoil any, write it down. I'm not answering for it.",
- 'Start':"Go on, then. They're waiting.",
- 'Excellent':"No mistakes, and you've finished already. Here. I've put a little extra in.",
- 'Satisfactory':"Have you checked them all? Good. Here's your money.",
- 'Poor':"I've had to do some of your work again. I'm not paying you the full amount for that.",
- 'Failed':"Leave it. I'll see to the patients myself. You haven't done enough for the full wage.",
- 'Abandoned':"You're leaving? Fine. Put the linen back before you go.",
+ 'Report':"Look at each wound before you change the dressing. If you find anything unusual, come and get me. Don't guess.",
+ 'Inspect / prepare':"If you spoil any linen, write down how much.",
+ 'Start':"Well? Go and change the dressings.",
+ 'Excellent':"You've done well. I've included a little extra.",
+ 'Satisfactory':"Have you checked every dressing? Good. Here's your money.",
+ 'Poor':"You made a mistake. I'm paying you less.",
+ 'Failed':"Leave it. I'll finish the dressings myself.",
+ 'Abandoned':"You're leaving? Put the unused linen back.",
 } as const;
-export const MORNING_DRESSINGS_LATE_DIALOGUE="I needed those beds seen to earlier. You're getting less than we agreed.";
+export const MORNING_DRESSINGS_LATE_DIALOGUE="You took too long. I'm paying you less than we agreed.";
+export const MORNING_DRESSINGS_CONTEXT_DIALOGUE={
+ requestPlayer:"Is there work today?",
+ requestClaudia:"Yes. I've listed the beds on the sheet. Read it.",
+ limitedPlayer:"There's hardly any clean linen left.",
+ limitedClaudia:"I know. Use what you need. No more.",
+ discardPlayer:"Some linen touched the bed rail. I threw it away.",
+ discardClaudia:"How much did you throw away?",
+ trimPlayer:"I cut off the end that touched the rail.",
+ trimClaudia:"Did you record how much you cut off?",
+ correctedExcellent:"You finished early. Here's your pay, with the extra.",
+ completedFailed:"You've finished, but I'm not paying you the full wage.",
+} as const;

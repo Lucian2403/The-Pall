@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {activityRunning,cityWalkingSeconds,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance,type IncidentFeedback} from '@the-pall/game-core';
+ import {activityRunning,cityWalkingSeconds,type ActivityStatusSnapshot,type EmploymentApproach,type EquipmentId,type WorkPlan,type CityOverviewSnapshot,type ExactXp,type Performance,type IncidentFeedback,MORNING_DRESSINGS_CONTEXT_DIALOGUE} from '@the-pall/game-core';
  import {sampleActivityClock,type TimedActivityStatus} from './activity-clock';
  import ActivityProgress from './ActivityProgress.svelte';
  import ActivityIncidentOutcome from './ActivityIncidentOutcome.svelte';
@@ -23,7 +23,7 @@
  type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string;professionName:string}[];requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
-  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;coins:number};
+  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
@@ -198,19 +198,32 @@
     <section aria-label="Current employment">
      <h2 class="activity-title">{offer.name}</h2>
      {@render terms(offer,true)}
-     {#if snapshot.playerLine&&(accepted.phase==='reported')}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
-     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected')}
+     {#if snapshot.playerLine&&accepted.phase==='reported'&&offer.employer!=='claudia-cyka'}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
+     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||(offer.employer==='claudia-cyka'&&(accepted.phase==='prepared'||accepted.phase==='started')))}
       <blockquote class="npc-speech">“{snapshot.employerLine}”</blockquote>
      {/if}
-     {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>Inspect</button>
+     {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
-      {#if offer.condition}<p class="activity-condition">Condition: {offer.condition.replaceAll('-',' ')}.</p>{/if}
+      {#if offer.employer==='claudia-cyka'&&offer.condition==='limited-linen'}
+       <p class="player-speech"><span>You</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedPlayer}”</p>
+       <blockquote class="npc-speech">“{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedClaudia}”</blockquote>
+      {/if}
+      {#if offer.condition}<p class="activity-condition">{offer.employer==='claudia-cyka'?({
+ 'routine-round':'Routine dressing round.',
+ 'limited-linen':'Clean linen is running short.',
+ 'complex-notes':'Read the ward notes carefully.',
+ 'behind-schedule':'The dressing round is behind schedule.'
+} as Record<string,string>)[offer.condition]??'': 'Condition: '+offer.condition.replaceAll('-',' ')+'.'}</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}
        onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
       {#if snapshot.incidentFeedback}<ActivityIncidentOutcome description={snapshot.incidentFeedback.description}/>
       {:else if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<ActivityIncidentOutcome description={snapshot.actionOutcome}/>{/if}
+      {#if offer.employer==='claudia-cyka'&&snapshot.contextDialogue}
+       <p class="player-speech"><span>You</span> “{snapshot.contextDialogue.player}”</p>
+       <blockquote class="npc-speech">“{snapshot.contextDialogue.claudia}”</blockquote>
+      {/if}
       {#if snapshot.incident}
        <section class="activity-decision" aria-label="Required decision">
         {#if run.work.state.correctionPending&&!snapshot.incidentFeedback}<strong>Correction required</strong>{/if}
@@ -235,7 +248,8 @@
     </section>
    {:else if snapshot.directRequested&&snapshot.directEmployerId===activeEmployer}
     <section aria-label="Direct employment">
-     {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
+     {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{activeEmployer==='claudia-cyka'?MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestPlayer:snapshot.playerLine}”</p>{/if}
+     {#if activeEmployer==='claudia-cyka'&&snapshot.direct}<blockquote class="npc-speech">“{MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestClaudia}”</blockquote>{/if}
      {#if snapshot.direct}
       <h2 class="activity-title">{snapshot.direct.name}</h2>
       <p class="activity-explanation">{snapshot.direct.notice.text}</p>
@@ -245,7 +259,7 @@
      <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
    {:else if npcHasWork}
-    <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>Request Work</button>
+    <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask for work':'Request Work'}</button>
    {/if}
   {/if}
  </aside>

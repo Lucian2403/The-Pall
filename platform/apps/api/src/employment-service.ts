@@ -4,7 +4,7 @@ import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,activeEmploymentFamily,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentCorrectionCost,employmentDarkIncident,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
- exactXp,INCIDENT_BASE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
+ exactXp,INCIDENT_BASE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,MORNING_DRESSINGS_CONTEXT_DIALOGUE,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 import {serverTime} from './activity-engine.js';
@@ -260,10 +260,22 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
   state.active&&completedAction?.checkpointResolved&&completedAction.phase!=='resolving_incident'?state.active.feedback??null:null;
  const narrate=(description:string)=>selectedIncident?incidentOutcomeNarration(selectedIncident,description):description;
  const incidentFeedback=feedback?{...feedback,description:narrate(feedback.description)}:null;
+ // Dialogue is visible only after the corresponding linen treatment has resolved.
+ // Do not claim the worker discarded or trimmed linen merely because it was an option.
+ const linenOutcome=a?.contract.employer==='claudia-cyka'&&selection?.kind==='ordinary'&&selection.id==='contaminated-linen'&&
+  !completedAction?.correctionPending&&completedAction?.checkpointResolved&&incidentFeedback?.description
+   ?incidentFeedback.description:null;
+ const contextDialogue=linenOutcome&&(
+   linenOutcome.startsWith('You discard the affected linen')||linenOutcome.startsWith('You record the discarded linen')
+   ?{player:MORNING_DRESSINGS_CONTEXT_DIALOGUE.discardPlayer,claudia:MORNING_DRESSINGS_CONTEXT_DIALOGUE.discardClaudia}
+   :linenOutcome.startsWith('You cut away the contaminated end')
+   ?{player:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimPlayer,claudia:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimClaudia}
+   :null);
+
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:sites.length&&!a&&!activityRunning(activity.activity)?{employerId:sites[0].employer}:null,
   employers:sites.map(site=>({employerId:site.employer,name:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].employerName,professionName:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].name})),
-  directEmployerId:requested?interactionSite?.employer:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
+  contextDialogue,directEmployerId:requested?interactionSite?.employer:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
   coins,progression,...await activityStatus(db,id,activity)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
