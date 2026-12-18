@@ -255,6 +255,20 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   await (async()=>{const conn=await pool.connect();try{await syncApprovedEmploymentRegistries(conn);}finally{conn.release();}})();
   const afterSecond=await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname");
   assert.deepEqual(afterSecond.rows,afterConstraint.rows);
+  // Registration data and its FK enforcement are both necessary for readiness.
+  await assert.rejects(tx(async db=>{
+   await db.query("DELETE FROM productive_work_activity_types WHERE activity_key='work.morning-dressings'");
+   assert.equal(await employmentContentReady(db),false);
+   throw Error('registration_rollback_probe');
+  }),/registration_rollback_probe/);
+  await assert.rejects(tx(async db=>{
+   await db.query('ALTER TABLE player_character_notifications DROP CONSTRAINT employment_notification_workplace_fk');
+   assert.equal(await employmentStructuralReady(db),false);
+   throw Error('constraint_rollback_probe');
+  }),/constraint_rollback_probe/);
+  assert.equal(await tx(employmentStructuralReady),true);
+  assert.equal(await tx(employmentContentReady),true);
+
   // Two concurrent content registrations serialize under an advisory transaction lock.
   await Promise.all(Array.from({length:2},async()=>{
    const conn=await pool.connect();
