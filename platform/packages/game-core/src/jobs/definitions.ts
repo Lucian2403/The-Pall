@@ -4,7 +4,7 @@ export type {MajorSkill, Specialization} from '../character/progression-identiti
 
 /** Authoritative employment identity and append-only initial Job Board ordering.
  * Gameplay remains in independent reference modules. Never reorder existing IDs. */
-export const EMPLOYMENT_PROFESSIONS=Object.freeze([
+export const EMPLOYMENT_PROFESSIONS=deepFreeze([
  {id:'coal-unloading',employer:'depot-foreman',workplace:'depot',enabled:true},
  {id:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',enabled:true},
  {id:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',enabled:true},
