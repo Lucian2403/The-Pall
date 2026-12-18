@@ -1,6 +1,21 @@
-# The Pall — Spoken Dialogue Standard
+# The Pall — Game-wide Writing Standard
 
 **Status (updated 2026-10-22): GAME-WIDE SPOKEN AND INTERACTION WRITING STANDARD.** This standard applies to every NPC conversation, quest scene, event dialogue, combat encounter and in-world spoken exchange across the whole game, not only origin tutorials. The **Guther Anvil Stage 1 Revision 02 (2026-10-22) is approved**, while new character dialogue remains subject to individual approval. Do not copy Guther's precise personality into other characters.
+
+## Mandatory game-wide player-facing writing rules (owner directive, 2026-12-18)
+
+These rules are locked and apply without exception to dialogue, narration, item descriptions, tooltips, notifications, gameplay instructions, journals, combat logs, labels and all other player-facing text. They take precedence over conflicting earlier writing guidance.
+
+- Use concrete, literal language. No metaphors, personification, figurative expressions or abstract idioms.
+- Never attribute intentions, needs, emotions or agency to objects, concepts or events. Describe physical processes and actual actions literally.
+- Never introduce unspecified people, authorities, motivations or circumstances. Identify the established referent of pronouns such as “they”; omit unsupported references. Do not invent identities to satisfy this rule.
+- Characters must speak naturally and retain their individual established personalities. Do not substitute clinical or administrative recitations for conversation. Emotional detachment does not mean robotic speech.
+- Review every new or revised player-facing line against these requirements before approval. Existing approved wording that conflicts must be identified for owner review, not silently rewritten. This directive does not itself authorize changes to existing dialogue, combat logs or gameplay.
+
+Examples:
+- Reject “The mistake still stands.” Use “You made a mistake. I'm paying you less.”
+- Reject “Several ward notes require careful reading.” Use “Read the ward notes carefully.”
+- Reject “Good. They'll ask me where it went.” Use “How much linen did you throw away?”
 
 ## User's locked writing requirements
 
