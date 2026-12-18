@@ -27,3 +27,14 @@ test('local sync only with explicit dev opt-in, local DB target and API bind',()
   assert.throws(()=>requireLocalEmploymentSync({...base,...overrides}),/employment_dev_registry_sync_/);
  }
 });
+
+test('production registrar refuses absent or incomplete explicit authorization before opening a DB',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const {resolve}=await import('node:path');
+ const script=resolve(import.meta.dirname,'employment-register.ts');
+ const env={...process.env,NODE_ENV:'production',EMPLOYMENT_REGISTRATION_AUTHORIZED:'0',
+  DATABASE_URL:'postgres://no-connection:invalid@127.0.0.1:5432/qa'};
+ const denied=spawnSync(process.execPath,['--import','tsx',script,'--register'],{env,encoding:'utf8'});
+ assert.notEqual(denied.status,0);
+ assert.match(denied.stderr,/production_employment_registration_requires_explicit_authorization/);
+});
