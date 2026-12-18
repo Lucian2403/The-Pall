@@ -229,10 +229,22 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,foundationSchema)),{active:false,installed:false});
   await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,foundationSchema);throw Error('foundation_rollback_probe');}),/foundation_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('productive_work_activity_types') AS name")).rows[0].name,null);
+  // Preserve an existing character's historical activity and notification rows
+  // during the stored-column table rewrite and both CHECK->FK replacements.
+  const archiveRun=randomUUID(),archiveStarted=new Date(now-86400000),archiveEnded=new Date(now-86300000);
+  await tx(async db=>{
+   await db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at,accounting_policy) VALUES($1,$2,'rest.qa-archive',$3,$4,'legacy')",
+    [legacyId,archiveRun,archiveStarted,archiveEnded]);
+   await db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-historical','employment.accepted','Historical','Original notice',NOW(),'clinic')",[legacyId]);
+  });
+  const originalActivity=(await pool.query('SELECT character_id,run_id,activity_key,started_at,ends_at,accounting_policy FROM player_character_activity WHERE character_id=$1',[legacyId])).rows[0];
+  const originalNotification=(await pool.query("SELECT character_id,event_id,kind,title,message,created_at,employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-historical'",[legacyId])).rows[0];
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
   assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,foundationSchema)),{active:true,installed:false});
   assert.equal(await tx(employmentStructuralReady),true);
+  assert.deepEqual((await pool.query('SELECT character_id,run_id,activity_key,started_at,ends_at,accounting_policy FROM player_character_activity WHERE character_id=$1',[legacyId])).rows[0],originalActivity);
+  assert.deepEqual((await pool.query("SELECT character_id,event_id,kind,title,message,created_at,employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-historical'",[legacyId])).rows[0],originalNotification);
   assert.equal(await tx(employmentContentReady),true);
   const afterConstraint=await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname");
   assert.equal(afterConstraint.rowCount,3);
@@ -261,10 +273,37 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.deepEqual((await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname")).rows,afterConstraint.rows);
   await assert.rejects(tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-unregistered','employment.accepted','Unregistered','Denied',NOW(),'qa-unknown')",[id])),{code:'23503'});
   await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','employment.accepted','Registered','Allowed',NOW(),'qa-workplace')",[id]));
+  // An unregistered productive-work activity is rejected at the immediate FK.
+  await assert.rejects(tx(db=>db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,accounting_policy) VALUES($1,$2,'work.qa-unregistered',$3,'productive_work')",[id,randomUUID(),new Date(now)])),{code:'23503'});
+  // A registered sixth activity passes its immediate FK without any DDL; roll
+  // the test statement back before the deferred work-detail consistency trigger.
+  await tx(async db=>{
+   await db.query('SAVEPOINT registered_activity_probe');
+   await db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,accounting_policy) VALUES($1,$2,'work.qa-sixth',$3,'productive_work')",[id,randomUUID(),new Date(now)]);
+   await db.query('ROLLBACK TO SAVEPOINT registered_activity_probe');
+  });
   const row=(await pool.query("SELECT employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-registered'",[id])).rows[0];
   assert.equal(row.employment_workplace,'qa-workplace');
   await assert.rejects(tx(db=>db.query("DELETE FROM employment_workplaces WHERE workplace_id='qa-workplace'")),{code:'23503'});
   assert.equal(await tx(employmentContentReady),true);
+  // PostgreSQL ownership itself is forbidden for a normal production app role.
+  await assert.rejects(tx(requireProductionRegistryReadOnly),/production_employment_registry_role_writable/);
+  const readRole='qa_employment_reader_'+randomUUID().replaceAll('-','').slice(0,16);
+  await admin.query('CREATE ROLE '+readRole+' NOLOGIN');
+  try{
+   await admin.query('GRANT USAGE ON SCHEMA '+schema+' TO '+readRole);
+   await admin.query('GRANT SELECT ON '+schema+'.productive_work_activity_types,'+schema+'.employment_workplaces TO '+readRole);
+   const limited=await pool.connect();
+   try{
+    await limited.query('SET ROLE '+readRole);
+    await requireProductionRegistryReadOnly(limited);
+    assert.equal(await employmentContentReady(limited),true);
+    await assert.rejects(limited.query("INSERT INTO employment_workplaces(workplace_id) VALUES('qa-forbidden')"),{code:'42501'});
+   }finally{await limited.query('RESET ROLE');limited.release();}
+  }finally{
+   await admin.query('DROP OWNED BY '+readRole);
+   await admin.query('DROP ROLE '+readRole);
+  }
   console.log('PASS registry FK integrity, idempotent/concurrent sync, sixth/seventh identities, new workplace and unchanged constraints');
 
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];

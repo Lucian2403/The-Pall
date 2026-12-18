@@ -100,13 +100,13 @@ export function requireLocalEmploymentSync(env:NodeJS.ProcessEnv=process.env){
 }
 
 export async function initializeEmploymentRegistry(db:pg.PoolClient,env:NodeJS.ProcessEnv=process.env){
+ if(!await employmentStructuralReady(db))throw Error('employment_foundation_missing_run_employment_migrate');
  if(env.EMPLOYMENT_DEV_REGISTRY_SYNC==='1'){
   const expected=requireLocalEmploymentSync(env);
   const target=await db.query<{database:string}>('SELECT current_database() AS database');
   if(target.rows[0]?.database!==expected)throw Error('employment_dev_registry_sync_database_mismatch');
   await syncApprovedEmploymentRegistries(db);
  }else if(env.NODE_ENV==='production'){
-  if(!await employmentStructuralReady(db))throw Error('employment_foundation_missing_run_employment_migrate');
   await requireProductionRegistryReadOnly(db);
  }
  if(!await employmentContentReady(db))throw Error('employment_registry_content_missing_run_employment_register');
