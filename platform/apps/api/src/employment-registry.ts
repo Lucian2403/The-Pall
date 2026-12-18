@@ -39,6 +39,7 @@ export async function employmentStructuralReady(db:pg.PoolClient):Promise<boolea
 
 /** Cheap indexed membership, no catalogue inspections in ordinary requests. */
 const registryTableSeen=new WeakSet<pg.PoolClient>();
+const APPROVED_IDENTITY_ROWS=approvedEmploymentRegistration();
 export async function employmentContentReady(db:pg.PoolClient):Promise<boolean>{
  // Pre-foundation transaction paths must never query missing relations:
  // PostgreSQL would abort their transaction even if the driver catches 42P01.
@@ -48,7 +49,7 @@ export async function employmentContentReady(db:pg.PoolClient):Promise<boolean>{
   if(exists.rows[0]?.ready!==true)return false;
   registryTableSeen.add(db);
  }
- const approved=approvedEmploymentRegistration();
+ const approved=APPROVED_IDENTITY_ROWS;
  try{
   const r=await db.query<{ready:boolean}>(`SELECT NOT EXISTS(
    SELECT 1 FROM unnest($1::text[]) AS required(activity_key)
@@ -63,7 +64,7 @@ export async function employmentContentReady(db:pg.PoolClient):Promise<boolean>{
 
 /** All writers (local startup and controlled registration) use this same path. */
 export async function syncApprovedEmploymentRegistries(db:pg.PoolClient){
- const approved=approvedEmploymentRegistration();
+ const approved=APPROVED_IDENTITY_ROWS;
  await db.query('BEGIN');
  try{
   await db.query('SELECT pg_advisory_xact_lock(2403,4040)');
