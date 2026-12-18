@@ -182,7 +182,7 @@
    {#if snapshot.showSettlement&&snapshot.lastResult&&!accepted&&(!snapshot.lastResult.employer||snapshot.lastResult.employer===activeEmployer)}
     <section aria-label="Employment settlement" class="settlement">
      <h2 class="activity-title">{titleCase(snapshot.lastResult.performance)}</h2>
-     <blockquote class="npc-speech">{#if snapshot.lastResult.employer==='claudia-cyka'}<span>Claudia Cyka</span> {/if}“{snapshot.lastResult.dialogue}”</blockquote>
+     <blockquote class="npc-speech">“{snapshot.lastResult.dialogue}”</blockquote>
      <ActivityFacts items={rewardFacts(snapshot.lastResult)} layout="metrics"/>
      {#if snapshot.lastResult.rankGained}<p class="rank-award">{snapshot.lastResult.specialization} I acquired.</p>{/if}
     </section>
@@ -200,13 +200,13 @@
      {@render terms(offer,true)}
      {#if snapshot.playerLine&&accepted.phase==='reported'&&offer.employer!=='claudia-cyka'}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
      {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||(offer.employer==='claudia-cyka'&&(accepted.phase==='prepared'||accepted.phase==='started')))}
-      <blockquote class="npc-speech">{#if offer.employer==='claudia-cyka'}<span>Claudia Cyka</span> {/if}“{snapshot.employerLine}”</blockquote>
+      <blockquote class="npc-speech">“{snapshot.employerLine}”</blockquote>
      {/if}
      {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
       {#if offer.employer==='claudia-cyka'&&offer.condition==='limited-linen'}
        <p class="player-speech"><span>You</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedPlayer}”</p>
-       <blockquote class="npc-speech"><span>Claudia Cyka</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedClaudia}”</blockquote>
+       <blockquote class="npc-speech">“{MORNING_DRESSINGS_CONTEXT_DIALOGUE.limitedClaudia}”</blockquote>
       {/if}
       {#if offer.condition}<p class="activity-condition">{offer.employer==='claudia-cyka'?({
  'routine-round':'Routine dressing round.',
@@ -222,7 +222,7 @@
       {:else if snapshot.actionOutcome&&run.work.state.phase==='working'&&!snapshot.incident}<ActivityIncidentOutcome description={snapshot.actionOutcome}/>{/if}
       {#if offer.employer==='claudia-cyka'&&snapshot.contextDialogue}
        <p class="player-speech"><span>You</span> “{snapshot.contextDialogue.player}”</p>
-       <blockquote class="npc-speech"><span>Claudia Cyka</span> “{snapshot.contextDialogue.claudia}”</blockquote>
+       <blockquote class="npc-speech">“{snapshot.contextDialogue.claudia}”</blockquote>
       {/if}
       {#if snapshot.incident}
        <section class="activity-decision" aria-label="Required decision">
@@ -249,7 +249,7 @@
    {:else if snapshot.directRequested&&snapshot.directEmployerId===activeEmployer}
     <section aria-label="Direct employment">
      {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{activeEmployer==='claudia-cyka'?MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestPlayer:snapshot.playerLine}”</p>{/if}
-     {#if activeEmployer==='claudia-cyka'&&snapshot.direct}<blockquote class="npc-speech"><span>Claudia Cyka</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestClaudia}”</blockquote>{/if}
+     {#if activeEmployer==='claudia-cyka'&&snapshot.direct}<blockquote class="npc-speech">“{MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestClaudia}”</blockquote>{/if}
      {#if snapshot.direct}
       <h2 class="activity-title">{snapshot.direct.name}</h2>
       <p class="activity-explanation">{snapshot.direct.notice.text}</p>
