@@ -56,6 +56,8 @@ export async function runCoalBrowser(characterId,advance,audit){
   };
   const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
   const records=audit?.family==='checking-delivery-records',salvage=audit?.family==='strip-condemned-pump',dressings=audit?.family==='morning-dressings';
+   // Character-sheet physical ID differs from the employer-facing Clinic label.
+   const physicalLocation=workplace==='clinic'?'Clinic':workplaceName;
   const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard'&&!salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');
    if(salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location');const e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth>0&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'&&(['/locations/employment/pump/steam-pump-maintenance-yard.webp','/locations/origins/scrapper-yard.webp'].includes(new URL(e.src).pathname))})()"),'Rust Yard existing art and Ignatius portrait loaded');
    if(dressings)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth>0&&p?.complete&&p.naturalWidth>0&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/clinic/clinic-workshop-cold.webp'&&new URL(p.src).pathname==='/characters/claudia/claudia-front.webp'})()"),'Cinder Row infirmary ward and Claudia portrait loaded');};
@@ -194,7 +196,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.ok(shown.includes(authoritative.incident.description));
     assert.equal(authoritative.activity.work.state.progressMs,10000);
     await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
-    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
     const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
     if(selection.kind==='ordinary')ordinaryChecked++;
@@ -207,7 +209,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     const completed=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     assert.equal(feedback,completed.incidentFeedback.description);
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
-    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
