@@ -1,6 +1,6 @@
 import Fastify, {LogController} from 'fastify';
 import {getGameplayPool} from './database-pool.js';
-import {initializeEmploymentRegistry} from './employment-registry.js';
+import {initializeEmploymentRegistry,requireLocalEmploymentSync} from './employment-registry.js';
 import {createHash} from 'node:crypto';
 import {registerAuthRoutes} from './auth-routes.js';
 import {authPool} from './auth.js';
@@ -115,6 +115,7 @@ for(const signal of ['SIGINT','SIGTERM'] as const){
 }
 // No schema DDL here. Development sync is explicitly opt-in and local-only;
  // production checks actual role privileges and never mutates registry rows.
+if(process.env.EMPLOYMENT_DEV_REGISTRY_SYNC==='1')requireLocalEmploymentSync();
 const employmentDb=await gameplayDb.connect();
 try{await initializeEmploymentRegistry(employmentDb);}
 finally{employmentDb.release();}
