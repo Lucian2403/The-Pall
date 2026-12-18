@@ -107,7 +107,6 @@ export const MORNING_DRESSINGS_LATE_DIALOGUE="You took too long. I'm paying you 
 export const MORNING_DRESSINGS_CONTEXT_DIALOGUE={
  requestPlayer:"Is there work today?",
  requestClaudia:"Yes. I've listed the beds on the sheet. Read it.",
- reportPlayer:"Is there work today?",
  limitedPlayer:"There's hardly any clean linen left.",
  limitedClaudia:"I know. Use what you need. No more.",
  discardPlayer:"Some linen touched the bed rail. I threw it away.",
