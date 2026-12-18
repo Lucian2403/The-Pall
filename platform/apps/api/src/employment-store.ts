@@ -172,7 +172,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const guard=EMPLOYER_DIALOGUE_GUARDS[contract.employer];
  if(key==='Excellent'&&guard?.excellentWithinBaseDuration&&elapsedMs>contract.baseDurationSeconds*1000)key='Satisfactory';
  const late=contract.objectives.deadlineSeconds!==null&&elapsedMs>contract.objectives.deadlineSeconds*1000;
- let dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
+ let dialogue:string=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
   if(contract.employer==='claudia-cyka'){
    // These are presentation guards only. Settlement results, XP and wages remain unchanged.
    if(key==='Excellent'&&(run.corrections??0)>0)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.correctedExcellent;
