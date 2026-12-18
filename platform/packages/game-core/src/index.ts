@@ -48,7 +48,7 @@ export type {ResolutionContext,ProductiveWorkPhase,WorkState,WorkAction,WorkResu
 export {PROGRESSION_IDENTITIES} from './character/progression-identities.js';
 export type {MajorSkill, Specialization, ProfessionIdentity} from './character/progression-identities.js';
 // J3.1 pure authored content only; no employment route or progression owner.
-export {JOB_FAMILIES,ACTIVE_EMPLOYMENT_FAMILIES,activeEmploymentFamily,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT,NOVICE_REQUIREMENTS,ACTION_PROFILES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,contractWage,objectiveTerms} from './jobs/definitions.js';
+export {EMPLOYMENT_PROFESSIONS,JOB_FAMILIES,ACTIVE_EMPLOYMENT_FAMILIES,activeEmploymentFamily,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT,NOVICE_REQUIREMENTS,ACTION_PROFILES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,contractWage,objectiveTerms} from './jobs/definitions.js';
 export type {JobFamily,ActiveEmploymentFamily,Workload,Demand,Definition,JobResource,JobAttribute,Employer,Workplace,EquipmentId,ConditionId,NoticeId,NoticeGuard,Objective,Requirements,Equipment,WorkloadTerms,Notice,ActionProfile,ActionMetadata,Incident,ApproachTerms,ObjectiveTerms,KnownFacts,CandidateInput,ContractSource,ContractIdentity,ImmutableContract} from './jobs/definitions.js';
 export {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_DIALOGUE_GUARDS,EMPLOYER_CONTEXT_VARIANTS} from './jobs/reference-catalogue.js';
 export {validateDefinition,compatibleNotices,validateCandidate,meetsNoviceSkillRequirements,snapshotContract} from './jobs/contract-validation.js';
