@@ -131,10 +131,10 @@ export async function runCoalBrowser(characterId,advance,audit){
     if(fromBoard){
      await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
      await selectLocation('Job Board');await button('Walk there');
-     await text(records?'Checking Delivery Records':salvage?'Pump':dressings?'Morning Dressings':'Steam Pump Maintenance');
      const board=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
      assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer.family,'checking-delivery-records');
      assert.equal(board.board[3].offer.family,'strip-condemned-pump');assert.equal(board.board[4].offer.family,'morning-dressings');offered=board.board[salvage?3:records?2:dressings?4:1].offer;
+     await text(offered.name); // Match the immutable server-issued title, including Dressings variants.
     }else{
      if(records)await chooseEmployer('Ruth Porter');
      if(salvage){await button('Strip a Condemned Pump');await salvageReady();}
