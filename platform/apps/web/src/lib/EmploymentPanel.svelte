@@ -199,7 +199,7 @@
      <h2 class="activity-title">{offer.name}</h2>
      {@render terms(offer,true)}
      {#if snapshot.playerLine&&accepted.phase==='reported'&&offer.employer!=='claudia-cyka'}<p class="player-speech"><span>You</span> “{snapshot.playerLine}”</p>{/if}
-     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||accepted.phase==='prepared'||accepted.phase==='started')}
+     {#if snapshot.employerLine&&(accepted.phase==='reported'||accepted.phase==='inspected'||(offer.employer==='claudia-cyka'&&(accepted.phase==='prepared'||accepted.phase==='started')))}
       <blockquote class="npc-speech">{#if offer.employer==='claudia-cyka'}<span>Claudia Cyka</span> {/if}“{snapshot.employerLine}”</blockquote>
      {/if}
      {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
@@ -259,7 +259,7 @@
      <button class="activity-action activity-secondary" disabled={busy||!!uncertain||!snapshot.requestWork} onclick={()=>employerCommand('decline-work')}>{snapshot.direct?'Decline':'Close'}</button>
     </section>
    {:else if npcHasWork}
-    <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask Claudia for work':'Request Work'}</button>
+    <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask for work':'Request Work'}</button>
    {/if}
   {/if}
  </aside>
