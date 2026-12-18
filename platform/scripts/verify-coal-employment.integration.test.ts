@@ -286,7 +286,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.equal((await pool.query("SELECT count(*)::int n FROM productive_work_activity_types")).rows[0].n,8);
   assert.deepEqual((await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname")).rows,afterConstraint.rows);
   await assert.rejects(tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-unregistered','qa.registry','Unregistered','Denied',NOW(),'qa-unknown')",[id])),{code:'23503'});
-  await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','qa.registry','Registered','Allowed',NOW(),'qa-workplace')",[id]));
+  await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','qa.registry','Registered','Allowed',NOW(),'qa-workplace')",[legacyId]));
   // An unregistered productive-work activity is rejected at the immediate FK.
   await assert.rejects(tx(db=>db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,accounting_policy) VALUES($1,$2,'work.qa-unregistered',$3,'productive_work')",[id,randomUUID(),new Date(now)])),{code:'23503'});
   // A registered sixth activity passes its immediate FK without any DDL; roll
@@ -296,7 +296,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,accounting_policy) VALUES($1,$2,'work.qa-sixth',$3,'productive_work')",[id,randomUUID(),new Date(now)]);
    await db.query('ROLLBACK TO SAVEPOINT registered_activity_probe');
   });
-  const row=(await pool.query("SELECT employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-registered'",[id])).rows[0];
+  const row=(await pool.query("SELECT employment_workplace FROM player_character_notifications WHERE character_id=$1 AND event_id='qa-registered'",[legacyId])).rows[0];
   assert.equal(row.employment_workplace,'qa-workplace');
   await assert.rejects(tx(db=>db.query("DELETE FROM employment_workplaces WHERE workplace_id='qa-workplace'")),{code:'23503'});
   assert.equal(await tx(employmentContentReady),true);
