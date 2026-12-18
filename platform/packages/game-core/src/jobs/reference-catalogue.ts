@@ -1,15 +1,17 @@
 /** Initial approved version-1 reference registry. Content, not a generator. */
-import {deepFreeze, type Definition, type JobFamily} from './definitions.js';
+import {deepFreeze, type Definition, type JobFamily, type Employer} from './definitions.js';
 import {COAL_UNLOADING, COAL_UNLOADING_EMPLOYER_DIALOGUE, COAL_UNLOADING_LATE_DIALOGUE, COAL_MANUAL_ONLY_DIALOGUE, COAL_WHEELBARROW_DIALOGUE} from './reference/coal-unloading.js';
 import {STEAM_PUMP_MAINTENANCE, STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE, STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE} from './reference/steam-pump-maintenance.js';
 import {CHECKING_DELIVERY_RECORDS, CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE, CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE} from './reference/checking-delivery-records.js';
 import {STRIP_CONDEMNED_PUMP, STRIP_CONDEMNED_PUMP_EMPLOYER_DIALOGUE, STRIP_CONDEMNED_PUMP_LATE_DIALOGUE} from './reference/strip-condemned-pump.js';
+import {MORNING_DRESSINGS, MORNING_DRESSINGS_EMPLOYER_DIALOGUE, MORNING_DRESSINGS_LATE_DIALOGUE} from './reference/morning-dressings.js';
 
 export const REFERENCE_JOBS = deepFreeze({
   'coal-unloading': COAL_UNLOADING,
   'steam-pump-maintenance': STEAM_PUMP_MAINTENANCE,
   'checking-delivery-records': CHECKING_DELIVERY_RECORDS,
   'strip-condemned-pump': STRIP_CONDEMNED_PUMP,
+  'morning-dressings': MORNING_DRESSINGS,
 } satisfies Record<JobFamily, Definition>);
 
 export const PLAYER_DIALOGUE = deepFreeze({
@@ -65,7 +67,12 @@ export const EMPLOYER_DIALOGUE = deepFreeze({
   'maintenance-foreman': STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE,
   'delivery-clerk': CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE,
   'salvage-foreman': STRIP_CONDEMNED_PUMP_EMPLOYER_DIALOGUE,
+  'claudia-cyka': MORNING_DRESSINGS_EMPLOYER_DIALOGUE,
 } as const);
+
+export const EMPLOYER_DIALOGUE_GUARDS:Readonly<Partial<Record<Employer,Readonly<{excellentWithinBaseDuration:true}>>>>=deepFreeze({
+ 'claudia-cyka': {excellentWithinBaseDuration: true},
+});
 
 export const EMPLOYER_CONTEXT_VARIANTS = deepFreeze({
   manualOnly: COAL_MANUAL_ONLY_DIALOGUE,
@@ -75,5 +82,6 @@ export const EMPLOYER_CONTEXT_VARIANTS = deepFreeze({
     'maintenance-foreman': STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE,
     'delivery-clerk': CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE,
     'salvage-foreman': STRIP_CONDEMNED_PUMP_LATE_DIALOGUE,
+    'claudia-cyka': MORNING_DRESSINGS_LATE_DIALOGUE,
   },
 } as const);

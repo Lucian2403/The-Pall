@@ -7,7 +7,7 @@
  import JobNoticeCard from './JobNoticeCard.svelte';
  import EmploymentLocationScene from './EmploymentLocationScene.svelte';
  import {employmentAssets,employmentLocations,type EmploymentLocationId} from './city-map-assets';
- import {claimDepotAmbience,playEmploymentStartCue} from './pall-audio';
+ import {claimDepotAmbience,claimMedicalClinicAmbience,playEmploymentStartCue} from './pall-audio';
  import type {PreviewJob} from './job-board-preview';
  import {formatDuration} from './format-duration';
  import ActivityFacts from './ActivityFacts.svelte';
@@ -143,7 +143,9 @@
  // A workplace can change without this component remounting. Svelte cleans up
  // the prior claim when the destination changes or the scene is left.
  $effect(()=>{
-  if(mode!=='board'&&employmentLocations[mode].ambience==='depot')return claimDepotAmbience();
+  if(mode==='board')return;
+  if(employmentLocations[mode].ambience==='clinic')return claimMedicalClinicAmbience();
+  if(employmentLocations[mode].ambience==='depot')return claimDepotAmbience();
  });
  onMount(()=>{
   void refresh();

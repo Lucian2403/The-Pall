@@ -3,8 +3,8 @@
 import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,activeEmploymentFamily,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
- quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
- exactXp,STRANGE_MARKINGS,INCIDENT_BASE,CORRECTION_PROFILE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
+ quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentCorrectionCost,employmentDarkIncident,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
+ exactXp,INCIDENT_BASE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,CONDITION_UNITS_PER_POINT as U,
  type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 import {serverTime} from './activity-engine.js';
@@ -45,10 +45,10 @@ export function parseEmploymentCommand(input:unknown):EmploymentCommand{
  return c as EmploymentCommand;
 }
 function publicOffer(c:ImmutableContract,inspected=false){
- const {incidentCatalogue,darkDescription:_,condition,knownFacts,...visible}=c;
+ const {incidentCatalogue,darkDescription:_,darkIncident:__,condition,knownFacts,...visible}=c;
  // Authored capability only; do not expose secret incident selections,
  // eligibility, cooldowns, weights or descriptions through a preview.
- const disclosed=c.notice.guard==='known-torn-sacks'?{knownTornSacks:true}:c.notice.guard==='known-blockage'?{knownBlockage:true}:c.notice.guard==='reported-pressure-leak'?{reportedPressureLeak:true}:c.notice.guard==='careful-seals'?{sealServiceInScope:true}:c.notice.guard==='known-missing-entries'?{knownMissingEntries:true}:null;
+ const disclosed=c.notice.guard==='known-torn-sacks'?{knownTornSacks:true}:c.notice.guard==='known-blockage'?{knownBlockage:true}:c.notice.guard==='reported-pressure-leak'?{reportedPressureLeak:true}:c.notice.guard==='careful-seals'?{sealServiceInScope:true}:c.notice.guard==='known-missing-entries'?{knownMissingEntries:true}:c.notice.guard==='dressings-limited'?{limitedLinen:true}:c.notice.guard==='dressings-careful'?{complexWardNotes:true}:c.notice.guard==='dressings-urgent'?{dressingDeadlineRepresented:true}:null;
  const ordinary=incidentCatalogue.filter(incident=>incident.baseWeight.numerator>0);
  return {...visible,...(inspected||c.notice.guard==='known-torn-sacks'||c.notice.guard==='known-blockage'?{condition}:{}),
   ...(inspected?{knownFacts}:disclosed?{knownFacts:disclosed}:{}),incidentRules:{possible:INCIDENT_BASE.darkPercent>0||ordinary.length>0,avoidable:ordinary.some(incident=>incident.classification==='avoidable')}};
@@ -63,11 +63,15 @@ function choiceProjection(state:EmploymentState,runtime:ConditionActivityRuntime
  if(w.correctionPending){
   const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
   if(!incident||!active.correctionRequired)throw Error('employment_correction_missing');
-  return {description:active.feedback?null:active.outcome?incidentOutcomeNarration(incident,active.outcome):null,choices:[{id:'correct',label:employmentCorrection(incident,active.correctionProfile).label,durationSeconds:CORRECTION_PROFILE.durationSeconds,resource:a.contract.resource,costPoints:CORRECTION_PROFILE.costPoints,successPercent:100}]};
+  const correction=employmentCorrectionCost(incident);
+  return {description:active.feedback?null:active.outcome?incidentOutcomeNarration(incident,active.outcome):null,choices:[{id:'correct',label:employmentCorrection(incident,active.correctionProfile).label,durationSeconds:correction.durationMs/1000,resource:a.contract.resource,costPoints:a.contract.resource==='stamina'?correction.costs.stamina/U:correction.costs.composure/U,successPercent:100}]};
  }
- if(active.selection.kind==='dark')return {description:a.contract.darkDescription,choices:[
-  {id:'examine',label:'Examine markings',durationSeconds:STRANGE_MARKINGS.examine.durationSeconds,resource:'composure',costPoints:STRANGE_MARKINGS.examine.costPoints,successPercent:100},
-  {id:'ignore',label:'Ignore',durationSeconds:0,resource:'composure',costPoints:0,successPercent:100}]};
+ if(active.selection.kind==='dark'){
+  const dark=employmentDarkIncident(a.contract);
+  return {description:a.contract.darkDescription,choices:[
+   {id:'examine',label:dark.examine.label,durationSeconds:dark.examine.durationSeconds,resource:dark.examine.resource,costPoints:dark.examine.costPoints,successPercent:100},
+   {id:'ignore',label:dark.ignore.label,durationSeconds:0,resource:dark.examine.resource,costPoints:0,successPercent:100}]};
+ }
  const incident=a.contract.incidentCatalogue.find(i=>i.id===('id' in active.selection?active.selection.id:null));
  if(!incident)throw Error('employment_incident_missing');
  return {description:incident.description,choices:incident.actions.map(action=>{
@@ -156,7 +160,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    const plan=quoteEmploymentPlan(contract,equipment,approach,raw,condition,selection.kind!=='none');
    const runId=randomUUID();
    state=say({...state,offers:markEmploymentStarted(state.offers,location,c.contractId,runId),
-    active:{runId,selection,rawAtStart:raw,triggered:false,actionXp:exactXp(0n),loss:0,correctionRequired:false,outcome:null},lastResult:null,lastIncidentFeedback:null},'Start work');
+    active:{runId,selection,rawAtStart:raw,triggered:false,actionXp:exactXp(0n),loss:0,correctionRequired:false,corrections:0,outcome:null},lastResult:null,lastIncidentFeedback:null},'Start work');
    // Commit metadata before creating the slot; both writes are in this transaction.
    saved=await saveEmployment(db,id,saved,state);
    await runtime.startProductiveWork(runId,plan,plan.checkpointMs===null?null:randomUUID(),c.durationMs,true,contract.family);
@@ -171,17 +175,18 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
     const contract=accepted.contract;
     if(current.correctionPending){
      if(c.choice!=='correct'||!run.correctionRequired)throw Error('employment_invalid_choice');
-     action={kind:'resolve',durationMs:CORRECTION_PROFILE.durationSeconds*1000,context:contract.resource==='stamina'?'physical':'mental',costs:{stamina:contract.resource==='stamina'?CORRECTION_PROFILE.costPoints*U:0,composure:contract.resource==='composure'?CORRECTION_PROFILE.costPoints*U:0}};
      const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
      if(!incident)throw Error('employment_correction_missing');
+     action={kind:'resolve',...employmentCorrectionCost(incident)};
      const correction=employmentCorrection(incident,run.correctionProfile);
      const {correctionProfile:_,...rest}=run;
-     run={...rest,correctionRequired:false,outcome:correction.description};
+     run={...rest,correctionRequired:false,corrections:(run.corrections??0)+1,outcome:correction.description};
     }else if(run.selection.kind==='dark'){
      if(c.choice!=='examine'&&c.choice!=='ignore')throw Error('employment_invalid_choice');
-     action=c.choice==='examine'?{kind:'resolve',durationMs:STRANGE_MARKINGS.examine.durationSeconds*1000,context:'mental',costs:{stamina:0,composure:STRANGE_MARKINGS.examine.costPoints*U}}:
+     const dark=employmentDarkIncident(contract);
+     action=c.choice==='examine'?{kind:'resolve',durationMs:dark.examine.durationSeconds*1000,context:dark.examine.resource==='stamina'?'physical':'mental',costs:{stamina:dark.examine.resource==='stamina'?dark.examine.costPoints*U:0,composure:dark.examine.resource==='composure'?dark.examine.costPoints*U:0}}:
       {kind:'resolve',durationMs:0,context:'passive',costs:{stamina:0,composure:0}};
-     run={...run,outcome:c.choice==='examine'?'You examine the markings.':'You ignore the markings.'};
+     run={...run,outcome:c.choice==='examine'?dark.examine.outcome:dark.ignore.outcome};
     }else{
      const incident=contract.incidentCatalogue.find(i=>i.id===('id' in run.selection?run.selection.id:null));
      const chosen=incident?.actions.find(a=>a.profile===c.choice);

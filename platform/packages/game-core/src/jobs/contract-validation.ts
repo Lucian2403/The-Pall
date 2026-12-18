@@ -28,6 +28,7 @@ const FACT_KEYS:Readonly<Record<JobFamily,readonly (keyof KnownFacts)[]>>=Object
  'steam-pump-maintenance':Object.freeze(['reportedPressureLeak','knownBlockage','sealServiceInScope'] as const),
  'checking-delivery-records':Object.freeze(['ledgerComparison','knownMissingEntries','collectionDeadlineRepresented'] as const),
  'strip-condemned-pump':Object.freeze(['knownRustedFittings','reusableSalvage'] as const),
+ 'morning-dressings':Object.freeze(['limitedLinen','complexWardNotes','dressingDeadlineRepresented'] as const),
 });
 // These predicates are shared by fact validation and notice compatibility.
 function isDamagedCargo(condition: ConditionId): boolean {
@@ -58,7 +59,10 @@ function validateFacts(family:JobFamily,condition:ConditionId,demand:CandidateIn
     (facts.knownMissingEntries&&!isIncompleteRecords(condition))||
     (facts.collectionDeadlineRepresented&&!isUrgentDemand(demand))||
     (facts.knownRustedFittings&&condition!=='rusted-fittings')||
-    (facts.reusableSalvage&&condition!=='mixed-salvage'))return fail('incompatible_job_known_facts');
+    (facts.reusableSalvage&&condition!=='mixed-salvage')||
+    (facts.limitedLinen&&condition!=='limited-linen')||
+    (facts.complexWardNotes&&condition!=='complex-notes')||
+    (facts.dressingDeadlineRepresented&&!isUrgentDemand(demand)))return fail('incompatible_job_known_facts');
  return {...facts};
 }
 type Circumstances=Omit<CandidateInput,'notice'>;
@@ -94,6 +98,10 @@ function guard(notice:Notice,c:Circumstances):boolean {
   case 'salvage-rusted':return c.family==='strip-condemned-pump'&&c.condition==='rusted-fittings'&&f.knownRustedFittings===true;
   case 'salvage-careful':return c.family==='strip-condemned-pump'&&isCarefulDemand(c.demand)&&c.condition==='mixed-salvage'&&f.reusableSalvage===true;
   case 'salvage-urgent':return c.family==='strip-condemned-pump'&&isUrgentDemand(c.demand);
+  case 'dressings-general':return c.family==='morning-dressings';
+  case 'dressings-limited':return c.family==='morning-dressings'&&c.condition==='limited-linen'&&f.limitedLinen===true;
+  case 'dressings-careful':return c.family==='morning-dressings'&&isCarefulDemand(c.demand)&&c.condition==='complex-notes'&&f.complexWardNotes===true;
+  case 'dressings-urgent':return c.family==='morning-dressings'&&isUrgentDemand(c.demand)&&c.condition==='behind-schedule'&&f.dressingDeadlineRepresented===true;
  }
 }
 /** Returns only compatible reviewed copy, in authored order. Empty means no offer.
@@ -153,5 +161,6 @@ export function snapshotContract(identityInput:unknown,candidateInput:unknown,di
   resource:d.resource,wageCoins:contractWage(candidate.workload,candidate.demand),
   objectives:objectiveTerms(d,candidate.workload,candidate.demand),
   incidentCatalogue:d.incidents,darkDescription:d.darkDescription,
+  ...(d.darkIncident?{darkIncident:d.darkIncident}:{}),
  });
 }

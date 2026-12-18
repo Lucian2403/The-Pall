@@ -18,7 +18,7 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateWorkPersistence,migrateWorkAccounting} from '../apps/api/src/productive-work-migration.ts';
 import {insertProgression} from '../apps/api/src/character-progression-store.ts';
-import {employmentWorkloadXp,employmentActionXp,employmentIncidentDistribution,evaluateEmploymentSettlement,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract,CONDITION_UNITS_PER_POINT as U,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
+import {employmentWorkloadXp,employmentActionXp,employmentIncidentDistribution,employmentDarkIncident,evaluateEmploymentSettlement,REFERENCE_JOBS,exactXp,accumulateXp,PLAYER_DIALOGUE,activityRunning,initialEmploymentOffers,snapshotContract,CONDITION_UNITS_PER_POINT as U,type EmploymentApproach,type EquipmentId} from '@the-pall/game-core';
 import {runCoalBrowser} from './verify-coal-browser.mjs';
 import {runRandomIncidentAudit} from './verify-coal-incident-audit.ts';
 
@@ -174,7 +174,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await migrateProgression(db,sql('0033_authoritative_progression.sql'),true);
   });
   const id=await seed();
-  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql');
+  const migration=sql('0034_coal_employment.sql'),closure=sql('0035_employment_closure.sql'),universal=sql('0036_universal_employment.sql'),recordsSchema=sql('0037_delivery_records.sql'),salvageSchema=sql('0038_rust_yard_salvage.sql'),dressingsSchema=sql('0039_morning_dressings.sql');
   const activation=['--activate','--writers-stopped-backup-verified'];
   const production=migrationCli(activation,{NODE_ENV:'production'});
   assert.notEqual(production.status,0);assert.match(production.output,/Local non-production/);
@@ -187,8 +187,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   assert.notEqual(unconfirmed.status,0);assert.match(unconfirmed.output,/writers-stopped-backup-verified/);
   const preflight=migrationCli(['--check']);
   assert.equal(preflight.status,0,preflight.output);assert.match(preflight.output,/active: false, installed: false/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('rollback_probe');}),/rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('rollback_probe');}),/rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment') AS name")).rows[0].name,null);
   // Upgrade an actual 0034-only installation with old history and receipts.
   const legacyId=await seed(),legacyContract=randomUUID(),legacyRun=randomUUID(),legacyRequest=randomUUID();
@@ -198,31 +198,37 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    await db.query('INSERT INTO player_character_employment(character_id,state) VALUES($1,$2::jsonb)',[legacyId,JSON.stringify({offers:initialEmploymentOffers(legacyId),lastResult:legacyResult,active:null,history:{completedJobs:1,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null},dialogue:{},lastPlayerLine:null})]);
    await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash) VALUES($1,$2,$3)',[legacyId,legacyRequest,'legacy-hash']);
   });
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('closure_rollback_probe');}),/closure_rollback_probe/);
   assert.equal((await pool.query("SELECT to_regclass('player_character_employment_history') AS name")).rows[0].name,null);
   if(process.env.GITHUB_ACTIONS==='true'){await verifyBackupRestore(backupTables);console.log('PASS physical pre-closure backup and restore');}
   // A real 0035 installation (the owner-accepted Coal release) must upgrade
   // independently without rewriting existing history or receipts.
   await tx(db=>db.query(closure));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('universal_rollback_probe');}),/universal_rollback_probe/);
   assert.equal((await pool.query("SELECT 1 FROM pg_attribute WHERE attrelid='player_character_notifications'::regclass AND attname='employment_workplace' AND NOT attisdropped")).rowCount,0);
   // Explicit 0036-to-0037 upgrade, with rollback of new activity-key DDL.
   await tx(db=>db.query(universal));
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('records_rollback_probe');}),/records_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   // Exercise separate 0037-to-0038 upgrade and transaction rollback.
   await tx(db=>db.query(recordsSchema));
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.checking-delivery-records%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema)),{active:false,installed:false});
-  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('salvage_rollback_probe');}),/salvage_rollback_probe/);
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
+  await tx(db=>db.query(salvageSchema));
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,false,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:false,installed:false});
+  await assert.rejects(tx(async db=>{await migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema);throw Error('dressings_rollback_probe');}),/dressings_rollback_probe/);
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.morning-dressings%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,false);
   const installed=migrationCli(activation);
   assert.equal(installed.status,0,installed.output);assert.match(installed.output,/active: true, installed: true/);
-  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema)),{active:true,installed:false});
+  assert.deepEqual(await tx(db=>migrateEmployment(db,migration,true,closure,universal,recordsSchema,salvageSchema,dressingsSchema)),{active:true,installed:false});
   assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.strip-condemned-pump%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%work.morning-dressings%' AS ready FROM pg_constraint WHERE conname='activity_work_terminal_valid' AND conrelid='player_character_activity'::regclass")).rows[0].ready,true);
+  assert.equal((await pool.query("SELECT pg_get_constraintdef(oid) LIKE '%clinic%' AS ready FROM pg_constraint WHERE conname='player_character_notifications_employment_workplace_check' AND conrelid='player_character_notifications'::regclass")).rows[0].ready,true);
   const legacy=(await pool.query('SELECT * FROM player_character_employment_history WHERE character_id=$1',[legacyId])).rows[0];
   assert.equal(legacy.legacy,true);assert.equal(legacy.contract,null);assert.deepEqual(legacy.result,legacyResult);
   assert.equal((await pool.query('SELECT response FROM player_character_employment_receipts WHERE character_id=$1',[legacyId])).rows[0].response,null);
@@ -231,13 +237,13 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // Register the real capability endpoint queried by TutorialShell, just as
   // index.ts does. The completed QA character has no clinic visit to rewind.
   // Never substitute an unconditional enabled response or weaken loopback gates.
-  if(process.env.COAL_BROWSER==='1'||process.env.COAL_INCIDENT_AUDIT==='1')
-   assert.ok(developerToolsEnabled(),'Coal browser requires local non-production API configuration');
+  if(process.env.COAL_BROWSER==='1'||process.env.COAL_INCIDENT_AUDIT==='1'||process.env.MORNING_BROWSER_ONLY==='1')
+   assert.ok(developerToolsEnabled(),'Employment browser requires local non-production API configuration');
   registerMillhandStageRewindRoutes(app,{pool,resolveSession:resolver});
-  if(process.env.COAL_INCIDENT_AUDIT==='1'){
+  if(process.env.COAL_INCIDENT_AUDIT==='1'||process.env.MORNING_BROWSER_ONLY==='1'){
    // The audit deliberately registers the ordinary RNG path: clock/auth are
    // test dependencies, but there is NO testEmploymentEntropy argument.
-   if(process.env.GITHUB_ACTIONS!=='true'||new URL(connection!).hostname!=='127.0.0.1')throw Error('Audit requires disposable CI PostgreSQL');
+   if(process.env.COAL_INCIDENT_AUDIT==='1'&&(process.env.GITHUB_ACTIONS!=='true'||new URL(connection!).hostname!=='127.0.0.1'))throw Error('Audit requires disposable CI PostgreSQL');
    registerFreePlayRoutes(app,{pool,resolveSession:resolver,testClock:()=>new Date(now)});
    registerCharacterRoutes(app,{pool,resolveSession:resolver});
    registerPersonalJournalRoutes(app,{pool,resolveSession:resolver});
@@ -245,14 +251,16 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    const capability=await app.inject({url:'/api/characters/'+id+'/dev/rewind-stage',headers:{'x-test-owner':owner}});
    assert.equal(capability.statusCode,200,capability.body);
    assert.deepEqual(capability.json(),{enabled:true,canRewind:false,stage:8,targetStage:null});
-   await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
+   if(process.env.COAL_INCIDENT_AUDIT==='1')await runRandomIncidentAudit({pool,seed,req,travel,act,request,control,advance,now:()=>now});
    await app.listen({host:'127.0.0.1',port:8788});
-   for(const audit of [
+   const audits=[
     {family:'coal-unloading',employer:'depot-foreman',workplace:'depot',workplaceName:'Depot',configurations:3},
     {family:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2},
     {family:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',workplaceName:'Depot',configurations:2},
-     {family:'strip-condemned-pump',employer:'salvage-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2}
-   ] as const){
+     {family:'strip-condemned-pump',employer:'salvage-foreman',workplace:'mechanical-yard',workplaceName:'Mechanical Yard',configurations:2},
+     {family:'morning-dressings',employer:'claudia-cyka',workplace:'clinic',workplaceName:'Cinder Row Infirmary',configurations:2}
+   ] as const;
+   for(const audit of process.env.MORNING_BROWSER_ONLY==='1'?audits.slice(4):audits){
    const browserId=await seed();
    await runCoalBrowser(browserId,advance,{...audit,readActive:async()=>{
     const state=(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[browserId])).rows[0].state;
@@ -299,11 +307,11 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   s=await req(id,'/employment');
   const offer=s.board[0].offer;
   assert.equal(offer.family,'coal-unloading');
-  assert.equal(s.board.filter((x:any)=>x.offer).length,4);
-   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');assert.equal(s.board[3].offer.family,'strip-condemned-pump');
+  assert.equal(s.board.filter((x:any)=>x.offer).length,5);
+   assert.equal(s.board[1].offer.family,'steam-pump-maintenance');assert.equal(s.board[2].offer.family,'checking-delivery-records');assert.equal(s.board[3].offer.family,'strip-condemned-pump');assert.equal(s.board[4].offer.family,'morning-dressings');
   assert.equal((await req(id,'/employment')).board[0].offer.identity.contractId,offer.identity.contractId);
   assert.equal('incidentCatalogue' in offer,false);
-  assert.equal('darkDescription' in offer,false);
+  assert.equal('darkDescription' in offer,false);assert.equal('darkIncident' in offer,false);
   assert.deepEqual(offer.incidentRules,{possible:true,avoidable:true});
   // Two concurrent requests using the same revision: only one acceptance.
   const commands=Array.from({length:2},()=>({kind:'accept',requestId:randomUUID(),revision:s.revision,contractId:offer.identity.contractId}));
@@ -544,8 +552,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   // every Coal action branch through the real authenticated route and DB.
   const freshHistory={completedJobs:0,lastOrdinary:{},lastDark:null,lastStrangeMarkings:null};
   const full={stamina:100*U,composure:100*U,fatigue:0,stress:0,fatigueRemainder:0,stressRemainder:0};
-  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const){
-  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',isSalvage=family==='strip-condemned-pump',slot=isPump?2:isRecords?3:isSalvage?4:1;
+  for(const family of ['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump','morning-dressings'] as const){
+  const coal=REFERENCE_JOBS[family],isPump=family==='steam-pump-maintenance',isRecords=family==='checking-delivery-records',isSalvage=family==='strip-condemned-pump',isDressings=family==='morning-dressings',slot=isPump?2:isRecords?3:isSalvage?4:isDressings?5:1;
   const paths=coal.incidents.flatMap((incident,index)=>[
    {index,choice:'safe',success:true},{index,choice:'skilled',success:true},{index,choice:'skilled',success:false},
    {index,choice:'risky',success:true},{index,choice:'risky',success:false}
@@ -553,11 +561,11 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   let correctedPaths=0,darkPaths=0;
   for(const [i,scenario] of [...paths,{index:coal.incidents.length,choice:'examine',success:true},{index:coal.incidents.length,choice:'ignore',success:true},{index:0,choice:'abandon-before-trigger',success:true}].entries()){
    const probe=await seed();await travel(probe,'job-board');let snap=await req(probe,'/employment');
-   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':isSalvage?'loose-mountings':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':isSalvage?'salvage-standard':'coal-standard'});
+   const terms=snapshotContract({characterId:probe,contractId:randomUUID(),source:{channel:'board',slot}},{family,workload:'medium',demand:'standard',condition:isPump?'pressure-leak':isRecords?'complete':isSalvage?'loose-mountings':isDressings?'routine-round':'intact',availableEquipment:coal.equipment.map(e=>e.id),knownFacts:isPump?{reportedPressureLeak:true}:isRecords?{ledgerComparison:true}:{},notice:isPump?'pump-leak':isRecords?'records-standard':isSalvage?'salvage-standard':isDressings?'dressings-standard':'coal-standard'});
    await pool.query("UPDATE player_character_employment SET state=jsonb_set(state,ARRAY['offers','board','slots',$3,'offer'],$2::jsonb) WHERE character_id=$1",[probe,JSON.stringify(terms),String(slot-1)]);
    snap=await prepare(probe,await req(probe,'/employment'),terms.identity.contractId);
    const approach=(['careful','standard','rushed'] as const)[i%3] as EmploymentApproach;
-   const equipment=(isPump||isRecords||isSalvage?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
+   const equipment=(isPump||isRecords||isSalvage||isDressings?coal.equipment[Math.floor(i/3)%2].id:scenario.index===1?'handcart':(['manual-carrying','wheelbarrow','handcart'] as const)[Math.floor(i/3)%3]) as EquipmentId;
    snap=(await act(probe,snap,'prepare',{equipment,approach})).s;
    const quote=snap.quote,initialCoins=snap.coins;
    const distribution=employmentIncidentDistribution(terms,equipment,approach,0,full,freshHistory);
@@ -567,7 +575,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(upper,distribution.total);
     return distribution.entries.slice(0,at).reduce((sum,x)=>sum+x.weight,0n);
    };
-   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,...(isRecords?{composureUnits:quote.costs.composure}:{staminaUnits:quote.costs.stamina}),confirmed:true})).s;
+   snap=(await act(probe,snap,'start',{durationMs:quote.durationMs,...(isRecords||isDressings?{composureUnits:quote.costs.composure}:{staminaUnits:quote.costs.stamina}),confirmed:true})).s;
    const runId=snap.activity.id;
    const state=async()=>(await pool.query('SELECT state FROM player_character_employment WHERE character_id=$1',[probe])).rows[0].state;
    const notices=async()=>(await pool.query('SELECT resolved_at FROM player_character_notifications WHERE character_id=$1 AND event_id=$2',[probe,'employment.incident:'+runId])).rows;
@@ -586,7 +594,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    const authored=ordinary?.actions.find(a=>a.profile===scenario.choice);
    const meta=snap.incident.choices.find((a:any)=>a.id===scenario.choice);
    assert.ok(meta);assert.equal(meta.durationSeconds,authored?.durationSeconds??(scenario.choice==='examine'?15:0));
-   assert.equal(meta.costPoints,authored?.costPoints??(scenario.choice==='examine'?2:0));
+   assert.equal(meta.costPoints,authored?.costPoints??(scenario.choice==='examine'?(isDressings?4:2):0));
    assert.equal(meta.resource,ordinary?coal.resource:'composure');
    assert.equal(snap.incident.description,ordinary?.description??coal.darkDescription);
    const invalid={kind:'choose',requestId:randomUUID(),revision:snap.revision,contractId:terms.identity.contractId,...control(snap),choice:'correct'};
@@ -621,7 +629,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.equal(feedback.durationMs,elapsed);assert.equal(feedback.lossPercentagePoints,loss);
    assert.equal(feedback.spent[resource],meta.costPoints*U);
    assert.equal(feedback.correctionRequired,Boolean(failure?.correctionRequired));
-   assert.equal(feedback.description,ordinary?(scenario.choice==='safe'?ordinary.narration.safe:ordinary.narration[scenario.choice as 'skilled'|'risky'][scenario.success?'success':'failure']):scenario.choice==='examine'?'You examine the markings.':'You ignore the markings.');
+   const darkIncident=employmentDarkIncident(terms);
+   assert.equal(feedback.description,ordinary?(scenario.choice==='safe'?ordinary.narration.safe:ordinary.narration[scenario.choice as 'skilled'|'risky'][scenario.success?'success':'failure']):scenario.choice==='examine'?darkIncident.examine.outcome:darkIncident.ignore.outcome);
    assert.deepEqual((await req(probe,'/employment')).incidentFeedback,feedback);
    let correctionMs=0;
    if(failure?.correctionRequired){
@@ -634,8 +643,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
     assert.equal(correct.s.incidentFeedback,null);assert.deepEqual(await req(probe,'/employment',correct.command),correct.s);
     advance(45000);correctionMs=45000;snap=await req(probe,'/employment');
     assert.equal(snap.incidentFeedback.durationMs,elapsed+45000);
-    assert.equal(snap.incidentFeedback.spent[coal.resource],(meta.costPoints+2)*U);
-    assert.equal(snap.incidentFeedback.lossPercentagePoints,0);
+    assert.equal(snap.incidentFeedback.spent[coal.resource],(meta.costPoints+ordinary!.actions[0].costPoints)*U);
+    assert.equal(snap.incidentFeedback.lossPercentagePoints,loss);
     assert.equal(snap.incidentFeedback.corrected,true);
     assert.equal(snap.incidentFeedback.description,distinct?ordinary!.riskyCorrection!.description:ordinary!.correctionNarration??ordinary!.narration.safe);assert.equal(snap.incidentFeedback.correctionRequired,false);
     correctedPaths++;
@@ -649,7 +658,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.equal((await pool.query('SELECT count(*)::int n FROM player_character_journal WHERE character_id=$1',[probe])).rows[0].n,beforeJournal);
    if(!ordinary)darkPaths++;
    advance(quote.durationMs-10000);snap=await req(probe,'/employment');
-   const expected=evaluateEmploymentSettlement(terms,quote.durationMs,quote.durationMs,quote.durationMs+elapsed+correctionMs,loss,false);
+   const expected=evaluateEmploymentSettlement(terms,quote.durationMs,quote.durationMs,quote.durationMs+elapsed+correctionMs,loss,false,correctionMs?1:0);
    assert.equal(snap.lastResult.performance,expected.performance);
    assert.equal(snap.lastResult.coins,expected.coins);assert.equal(snap.coins,initialCoins+expected.coins);
    assert.equal(snap.progression.rank[coal.specialization],['excellent','satisfactory'].includes(expected.performance)?1:0);
@@ -661,7 +670,7 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
    assert.deepEqual((await state()).history,history);
   }
   actionFixtureEntropy=null;
-  assert.equal(correctedPaths,isPump||isSalvage?5:4);assert.equal(darkPaths,2);
+  assert.equal(correctedPaths,isPump||isSalvage?5:isDressings?8:4);assert.equal(darkPaths,2);
   console.log('PASS '+family+' '+(coal.incidents.length*5+3)+' isolated action paths: all '+(coal.incidents.length*5)+' ordinary decisions, '+correctedPaths+' mandatory corrections, both dark choices, abandonment, exact costs/XP/settlement and notification read does not resolve');
   }
   // One isolated character, both employers, genuine retained offers and

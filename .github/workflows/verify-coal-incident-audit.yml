@@ -5,6 +5,9 @@ on:
       - 'platform/scripts/verify-coal-incident-audit.ts'
       - 'platform/scripts/verify-coal-browser.mjs'
       - 'platform/scripts/verify-coal-employment.integration.test.ts'
+      - 'platform/packages/game-core/src/jobs/**'
+      - 'platform/db/migrations/0039_morning_dressings.sql'
+      - 'platform/apps/web/src/lib/city-map-assets.ts'
       - '.github/workflows/verify-coal-incident-audit.yml'
   workflow_dispatch:
 permissions:

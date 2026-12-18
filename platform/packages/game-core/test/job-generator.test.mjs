@@ -290,13 +290,13 @@ test('GEN-01.02 / GEN-04.03 enumerate only approved compatible notice tuples, st
   assert.ok(referencePool.every(x=>x.minimumMajor===0&&x.minimumRank===0&&x.recommendedMajor===5));
 });
 
-test('GEN-04.01/.02/.03 initial three family exception: real immutable terms, three disabled positions',()=>{
+test('GEN-04.01/.02/.03 initial three family exception: real immutable terms, disabled slot compatibility',()=>{
   const issue=referenceIssuer();
   const before=emptyBoard('character','initial');
   const result=generateBoard(before,referenceContext(),noDraw,issue);
   assert.equal(result.slots.length,6);
   assert.deepEqual(occupied(result).map(x=>x.family),Object.keys(REFERENCE_JOBS).slice(0,3));
-  assert.deepEqual(result.slots.slice(3),[{position:4,status:'unavailable'},{position:5,status:'disabled'},{position:6,status:'disabled'}]);
+  assert.deepEqual(result.slots.slice(3),[{position:4,status:'unavailable'},{position:5,status:'unavailable'},{position:6,status:'disabled'}]);
   assert.equal(result.history.ordinal,3);
   assert.equal(new Set(occupied(result).map(professionKey)).size,3);
   for(const offer of occupied(result)){
@@ -312,7 +312,7 @@ test('GEN-04.01/.02/.03 initial three family exception: real immutable terms, th
   assert.equal(generateBoard(result,referenceContext([]),noDraw,issue),result);
   const blocked=generateBoard(before,referenceContext(referencePool,progression(),[]),noDraw,issue);
   assert.equal(occupied(blocked).length,0);
-  assert.deepEqual(blocked.slots.map(s=>s.status),['unavailable','unavailable','unavailable','unavailable','disabled','disabled']);
+  assert.deepEqual(blocked.slots.map(s=>s.status),['unavailable','unavailable','unavailable','unavailable','unavailable','disabled']);
   assert.equal(blocked.history.ordinal,0);
 });
 

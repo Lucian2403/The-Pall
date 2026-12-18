@@ -119,7 +119,7 @@ test('City map has a shared acknowledged catalogue, explicit travel action and d
  assert.equal(CITY_OVERVIEW.pointsOfInterest[0].name,'Home');
  assert.equal(CITY_OVERVIEW.pointsOfInterest.length,16);
  assert.equal(new Set(CITY_OVERVIEW.pointsOfInterest.map(p=>p.id)).size,16);
- assert.equal(CITY_OVERVIEW.pointsOfInterest.filter(p=>p.availability==='available').length,2);
+ assert.equal(CITY_OVERVIEW.pointsOfInterest.filter(p=>p.availability==='available').length,3);
  assert.ok(types.includes('pointsOfInterest:readonly CityPointOfInterest[]'));
  assert.match(city,/['"]\/free-play\/city['"]/);
  assert.ok(city.includes('filtered as point (point.id)'));
@@ -145,7 +145,7 @@ test('Journey requires a distinct available destination and settles once at its 
  const catalogue:CityCatalogue={...CITY_OVERVIEW,pointsOfInterest:[home,fixture]};
  const state={currentLocationId:home.id,revision:0,journey:null};
  const now=new Date('2026-11-25T12:00:00Z');
- assert.throws(()=>startCityJourney(state,CITY_OVERVIEW,'clinic',now),/destination_unavailable/);
+ assert.throws(()=>startCityJourney(state,CITY_OVERVIEW,'inn',now),/destination_unavailable/);
  assert.throws(()=>startCityJourney(state,catalogue,home.id,now),/already_at_destination/);
  const started=startCityJourney(state,catalogue,fixture.id,now);
  assert.equal(started.currentLocationId,home.id);
@@ -356,7 +356,7 @@ test('Player-facing durations are human readable without changing underlying tim
  assert.equal(currentSceneHref('qa',state),root+'/home');
  assert.equal(currentSceneHref('qa',{...state,currentLocationId:'job-board'}),root+'/overview?view=jobs');
  assert.equal(currentSceneHref('qa',{...state,currentLocationId:'depot'}),root+'/overview?view=depot');
- assert.equal(currentSceneHref('qa',{...state,currentLocationId:'clinic'}),root+'/overview');
+ assert.equal(currentSceneHref('qa',{...state,currentLocationId:'clinic'}),root+'/overview?view=clinic');
  assert.equal(cityLocationHref('qa',{...points[0],availability:'available',destination:'nonexistent'}),null);
  const travelling={...state,journey:{originId:state.currentLocationId,destinationId:'depot',startedAt:state.serverNow,arrivesAt:new Date(1000).toISOString()}};
  assert.equal(currentSceneHref('qa',travelling),root+'/overview');
