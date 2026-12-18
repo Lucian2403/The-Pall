@@ -2,7 +2,7 @@
 -- Run only with writers stopped and a verified backup. The generated column rewrites
 -- player_character_activity under ACCESS EXCLUSIVE lock: schedule maintenance downtime.
 CREATE TABLE productive_work_activity_types (
- activity_key TEXT PRIMARY KEY CHECK(activity_key ~ '^work\\.[a-z0-9]+(-[a-z0-9]+)*$'),
+ activity_key TEXT PRIMARY KEY CHECK(activity_key ~ '^work\.[a-z0-9]+(-[a-z0-9]+)*$'),
  kind TEXT NOT NULL CHECK(kind IN ('fixture','employment')),
  CHECK(kind<>'fixture' OR activity_key='work.fixture')
 );
