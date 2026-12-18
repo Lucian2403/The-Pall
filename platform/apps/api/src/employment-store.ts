@@ -3,7 +3,7 @@
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {EMPLOYMENT_SITES,WORKLOADS,DEMANDS,REFERENCE_JOBS,employmentGenerationContext,initialEmploymentOffers,replaceSettledEmploymentOffer,reportEmploymentOffer,
-  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_DIALOGUE_GUARDS,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
+  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_DIALOGUE_GUARDS,EMPLOYER_CONTEXT_VARIANTS,MORNING_DRESSINGS_CONTEXT_DIALOGUE,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance,type ImmutableContract,ACTIVE_EMPLOYMENT_FAMILIES,type Definition,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
@@ -172,7 +172,13 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const guard=EMPLOYER_DIALOGUE_GUARDS[contract.employer];
  if(key==='Excellent'&&guard?.excellentWithinBaseDuration&&elapsedMs>contract.baseDurationSeconds*1000)key='Satisfactory';
  const late=contract.objectives.deadlineSeconds!==null&&elapsedMs>contract.objectives.deadlineSeconds*1000;
- const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
+ let dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
+  if(contract.employer==='claudia-cyka'){
+   // These are presentation guards only. Settlement results, XP and wages remain unchanged.
+   if(key==='Excellent'&&run.corrections>0)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.correctedExcellent;
+   if(key==='Failed'&&next.progressMs>=previous.plan.durationMs)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.completedFailed;
+   if(late&&run.loss===0&&next.phase==='completed'&&key!=='Failed')dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }
  const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec,workplace:contract.workplace,employer:contract.employer};
  // Append-only settlement identity; a second payment cannot commit for the
  // same run or contract even with a different network request ID.
