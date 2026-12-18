@@ -2,11 +2,21 @@
 import type {MajorSkill, Specialization} from '../character/progression-identities.js';
 export type {MajorSkill, Specialization} from '../character/progression-identities.js';
 
-export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump','morning-dressings'] as const);
-export type JobFamily=typeof JOB_FAMILIES[number];
-/** Runtime enablement, independent of the full reviewed reference catalogue. */
-export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump','morning-dressings'] as const satisfies readonly JobFamily[]);
-export type ActiveEmploymentFamily=typeof ACTIVE_EMPLOYMENT_FAMILIES[number];
+/** Authoritative employment identity and append-only initial Job Board ordering.
+ * Gameplay remains in independent reference modules. Never reorder existing IDs. */
+export const EMPLOYMENT_PROFESSIONS=deepFreeze([
+ {id:'coal-unloading',employer:'depot-foreman',workplace:'depot',enabled:true},
+ {id:'steam-pump-maintenance',employer:'maintenance-foreman',workplace:'mechanical-yard',enabled:true},
+ {id:'checking-delivery-records',employer:'delivery-clerk',workplace:'depot',enabled:true},
+ {id:'strip-condemned-pump',employer:'salvage-foreman',workplace:'mechanical-yard',enabled:true},
+ {id:'morning-dressings',employer:'claudia-cyka',workplace:'clinic',enabled:true},
+] as const);
+export type JobFamily=typeof EMPLOYMENT_PROFESSIONS[number]['id'];
+export type Employer=typeof EMPLOYMENT_PROFESSIONS[number]['employer'];
+export type Workplace=typeof EMPLOYMENT_PROFESSIONS[number]['workplace'];
+export const JOB_FAMILIES:readonly JobFamily[]=Object.freeze(EMPLOYMENT_PROFESSIONS.map(p=>p.id));
+export const ACTIVE_EMPLOYMENT_FAMILIES:readonly JobFamily[]=Object.freeze(EMPLOYMENT_PROFESSIONS.filter(p=>p.enabled).map(p=>p.id));
+export type ActiveEmploymentFamily=JobFamily;
 export function activeEmploymentFamily(value:unknown):value is ActiveEmploymentFamily{return ACTIVE_EMPLOYMENT_FAMILIES.some(f=>f===value);}
 export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
 export type Workload=typeof WORKLOADS[number];
@@ -14,8 +24,6 @@ export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
 export type Demand=typeof DEMANDS[number];
 export type JobResource='stamina'|'composure';
 export type JobAttribute='STR'|'DEX'|'INT';
-export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk'|'salvage-foreman'|'claudia-cyka';
-export type Workplace='depot'|'mechanical-yard'|'clinic';
 export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger'|'basic-yard-tools'|'salvage-toolkit'|'manual-dressings'|'prepared-dressings';
 export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent'|'rusted-fittings'|'loose-mountings'|'mixed-salvage'|'faded-removal-marks'|'routine-round'|'limited-linen'|'complex-notes'|'behind-schedule';
 export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent'|'salvage-standard'|'salvage-rusted'|'salvage-careful'|'salvage-urgent'|'dressings-standard'|'dressings-limited'|'dressings-careful'|'dressings-urgent';

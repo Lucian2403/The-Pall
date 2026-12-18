@@ -1,5 +1,5 @@
 /** Initial approved version-1 reference registry. Content, not a generator. */
-import {deepFreeze, type Definition, type JobFamily, type Employer} from './definitions.js';
+import {deepFreeze, EMPLOYMENT_PROFESSIONS, type Definition, type JobFamily, type Employer} from './definitions.js';
 import {COAL_UNLOADING, COAL_UNLOADING_EMPLOYER_DIALOGUE, COAL_UNLOADING_LATE_DIALOGUE, COAL_MANUAL_ONLY_DIALOGUE, COAL_WHEELBARROW_DIALOGUE} from './reference/coal-unloading.js';
 import {STEAM_PUMP_MAINTENANCE, STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE, STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE} from './reference/steam-pump-maintenance.js';
 import {CHECKING_DELIVERY_RECORDS, CHECKING_DELIVERY_RECORDS_EMPLOYER_DIALOGUE, CHECKING_DELIVERY_RECORDS_LATE_DIALOGUE} from './reference/checking-delivery-records.js';
@@ -13,6 +13,15 @@ export const REFERENCE_JOBS = deepFreeze({
   'strip-condemned-pump': STRIP_CONDEMNED_PUMP,
   'morning-dressings': MORNING_DRESSINGS,
 } satisfies Record<JobFamily, Definition>);
+
+/** Registration authority: profession definitions must match the identity manifest.
+ * This does not deserialize gameplay content or authorize database entries. */
+for(const identity of EMPLOYMENT_PROFESSIONS){
+ const definition=REFERENCE_JOBS[identity.id];
+ if(!definition||definition.id!==identity.id||definition.employer!==identity.employer||definition.workplace!==identity.workplace)
+  throw Error('invalid_employment_profession_manifest');
+}
+
 
 export const PLAYER_DIALOGUE = deepFreeze({
   "Request work": [

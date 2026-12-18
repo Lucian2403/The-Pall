@@ -56,6 +56,8 @@ export async function runCoalBrowser(characterId,advance,audit){
   };
   const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
   const records=audit?.family==='checking-delivery-records',salvage=audit?.family==='strip-condemned-pump',dressings=audit?.family==='morning-dressings';
+   // Character-sheet physical ID differs from the employer-facing Clinic label.
+   const physicalLocation=workplace==='clinic'?'Clinic':workplaceName;
   const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard'&&!salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');
    if(salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location');const e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth>0&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'&&(['/locations/employment/pump/steam-pump-maintenance-yard.webp','/locations/origins/scrapper-yard.webp'].includes(new URL(e.src).pathname))})()"),'Rust Yard existing art and Ignatius portrait loaded');
    if(dressings)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth>0&&p?.complete&&p.naturalWidth>0&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/clinic/clinic-workshop-cold.webp'&&new URL(p.src).pathname==='/characters/claudia/claudia-front.webp'})()"),'Cinder Row infirmary ward and Claudia portrait loaded');};
@@ -131,10 +133,10 @@ export async function runCoalBrowser(characterId,advance,audit){
     if(fromBoard){
      await cmd('Page.navigate',{url:rootHref+'?view=jobs'});
      await selectLocation('Job Board');await button('Walk there');
-     await text(records?'Checking Delivery Records':salvage?'Pump':dressings?'Morning Dressings':'Steam Pump Maintenance');
      const board=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
      assert.equal(board.board[0].offer.family,'coal-unloading');assert.equal(board.board[1].offer.family,'steam-pump-maintenance');assert.equal(board.board[2].offer.family,'checking-delivery-records');
      assert.equal(board.board[3].offer.family,'strip-condemned-pump');assert.equal(board.board[4].offer.family,'morning-dressings');offered=board.board[salvage?3:records?2:dressings?4:1].offer;
+     await text(offered.name); // Match the immutable server-issued title, including Dressings variants.
     }else{
      if(records)await chooseEmployer('Ruth Porter');
      if(salvage){await button('Strip a Condemned Pump');await salvageReady();}
@@ -194,9 +196,10 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.ok(shown.includes(authoritative.incident.description));
     assert.equal(authoritative.activity.work.state.progressMs,10000);
     await reload();await until(decision,'incident survives refresh');assert.equal(await decision(),shown);
-    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     await until(decision,'incident survives scene navigation');assert.equal(await decision(),shown);
-    const choice=selection.kind==='dark'?'Ignore':authoritative.incident.choices[0].label;
+     const choice=selection.kind==='dark'?authoritative.incident.choices.find(c=>c.id==='ignore')?.label:authoritative.incident.choices[0].label;
+     assert.ok(choice,'Authoritative incident choice must have an approved label');
     if(selection.kind==='ordinary')ordinaryChecked++;
     await until(()=>evalJS(`(()=>{const b=[...document.querySelectorAll('.activity-choice')].find(b=>!b.disabled&&b.querySelector('span')?.textContent===${JSON.stringify(choice)});if(!b)return false;b.click();return true;})()`),'resolve random incident');
     const seconds=selection.kind==='dark'?0:authoritative.incident.choices[0].durationSeconds;
@@ -207,7 +210,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     const completed=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
     assert.equal(feedback,completed.incidentFeedback.description);
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
-    await navigateLink('Character');await characterReady(workplaceName);await currentScene();await depotReady();
+    await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
     advance(duration-10000);await reload();await text('Request Work');checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
@@ -248,10 +251,11 @@ export async function runCoalBrowser(characterId,advance,audit){
   await until(()=>evalJS("!!document.querySelector('[data-job] .accept')"),'notice directly actionable');
   assert.equal(await evalJS("document.querySelector('[data-job] .notice-select')===null"),true);
   await until(()=>evalJS("(()=>{const card=document.querySelector('[data-job]'),icons=[...card.querySelectorAll('.terms [data-ui-icon]')],frame=card.querySelector('.accept .action-frame');return icons.length===3&&icons.every(i=>i.querySelector('img').naturalWidth===1254)&&frame?.naturalWidth===2048&&frame.naturalHeight===682})()"),'supplied notice icons and action frame decoded');
-  assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job]')].map(card=>[...card.querySelectorAll('.terms [data-ui-icon]')].map(i=>i.dataset.uiIcon))"),[['pay','work','distance'],['pay','work','distance'],['pay','work','distance'],['pay','work','distance']]);
+  assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job]')].map(card=>[...card.querySelectorAll('.terms [data-ui-icon]')].map(i=>i.dataset.uiIcon))"),[['pay','work','distance'],['pay','work','distance'],['pay','work','distance'],['pay','work','distance'],['pay','work','distance']]);
   assert.deepEqual(await evalJS("[...document.querySelectorAll('[data-job]')].slice(0,3).map(card=>['Coal Unloading','Steam Pump Maintenance','Checking Delivery Records'].find(name=>card.innerText.includes(name)))"),['Coal Unloading','Steam Pump Maintenance','Checking Delivery Records']);
    assert.ok(['Condemned Pump','Decommissioned Pump','Out-of-Service Pump','Scrapped Pump','Defective Pump','Unsafe Pump','Failed Pump'].includes(await evalJS("[...document.querySelectorAll('[data-job]')][3]?.querySelector('.title')?.textContent.trim()")));
-   assert.equal(await evalJS("document.querySelectorAll('[data-job]').length"),4);
+   assert.ok(['Morning Dressings','Evening Dressings','Ward Dressings','Change Wound Dressings','Clean and Dress Wounds','Charity Ward Round'].includes(await evalJS("[...document.querySelectorAll('[data-job]')][4]?.querySelector('.title')?.textContent.trim()")));
+   assert.equal(await evalJS("document.querySelectorAll('[data-job]').length"),5);
   assert.equal(await evalJS("(()=>{const icons=[...document.querySelectorAll('[data-job] .terms [data-ui-icon]')];return icons.every(i=>i.offsetWidth===28&&i.offsetHeight===28&&getComputedStyle(i.querySelector('img')).objectFit==='contain')})()"),true);
   assert.equal(await evalJS("(()=>{const r=document.querySelector('[data-job] .accept .action-frame').getBoundingClientRect();return Math.abs(r.width/r.height-2048/682)<.01})()"),true);
   assert.equal(await evalJS("(()=>{const s=getComputedStyle(document.querySelector('[data-job] .accept'));return s.fontWeight==='700'&&s.webkitTextStrokeWidth==='0.12px'&&s.fontSynthesisWeight==='none'&&s.textShadow==='none'})()"),true);

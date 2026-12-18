@@ -98,6 +98,15 @@ test('GEN-03.01 / GEN-05 eligibility, correct specialization, compatible employe
   assert.equal(eligibleCandidates(context([{...a,recommendedMajor:6,minimumGapException:true}])).length,1);
 });
 
+test('nine registered candidates never expand the six-slot general board',()=>{
+ const pool=[a,b,c,d,e,f,g,h,i];
+ const board=generateBoard(emptyBoard('character','general'),context(pool),first,issueFixture());
+ assert.equal(pool.length,9);
+ assert.equal(board.slots.length,6);
+ assert.equal(occupied(board).length,6);
+ assert.equal(board.history.ordinal,6);
+ assert.equal(generateBoard(board,context(pool),first,issueFixture()),board);
+});
 test('GEN-02.03 / GEN-03.01/.02 feasible 2–2–2 and diversity across all eight Major Skills',()=>{
   const p=progression({Arms:30,Industry:25,Mechanics:10,Commerce:5});
   const board=generateBoard(emptyBoard('character','general'),context([a,b,c,d,e,f,g,h,i],p),first,issueFixture());

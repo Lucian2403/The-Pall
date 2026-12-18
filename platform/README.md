@@ -746,3 +746,8 @@ npm run employment:migrate -- --activate --writers-stopped-backup-verified
 Verify the custom-format archive with `pg_restore --list "$backup"`; for a stronger rehearsal, restore it into a separate disposable database and test before activation.
 
 Do not run the activation command until the backup is independently restored or otherwise verified and the owner has approved the cutover. Restart API and web after a successful migration.
+
+
+## Registry-backed employment — foundational PR #107
+
+After Morning Dressings, the one-time `0040_employment_registries.sql` replaces activity and notification workplace allowlists with FK-backed registries. Approved ordinary profession/workplace additions no longer require schema migrations. Existing contracts, board compatibility and settlement remain untouched. [Migration, PowerShell development startup, production role controls and rollback](docs/employment-registry-foundation.md). Do not run on owner/production data without separate authorization.
