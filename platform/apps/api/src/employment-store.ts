@@ -175,7 +175,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  let dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
   if(contract.employer==='claudia-cyka'){
    // These are presentation guards only. Settlement results, XP and wages remain unchanged.
-   if(key==='Excellent'&&run.corrections>0)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.correctedExcellent;
+   if(key==='Excellent'&&(run.corrections??0)>0)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.correctedExcellent;
    if(key==='Failed'&&next.progressMs>=previous.plan.durationMs)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.completedFailed;
    if(late&&run.loss===0&&next.phase==='completed'&&key!=='Failed')dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
   }
