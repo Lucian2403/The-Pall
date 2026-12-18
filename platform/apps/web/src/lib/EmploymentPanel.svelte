@@ -205,10 +205,10 @@
      {#if accepted.phase==='reported'}<button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>command('inspect',offer.identity.contractId)}>{offer.employer==='claudia-cyka'?'Inspect assigned beds':'Inspect'}</button>
      {:else if accepted.phase==='inspected'||accepted.phase==='prepared'}
       {#if offer.condition}<p class="activity-condition">{offer.employer==='claudia-cyka'?({
- 'routine-round':'Supplies and ward notes are ready.',
+ 'routine-round':'Routine dressing round.',
  'limited-linen':'Clean linen is running short.',
  'complex-notes':'Read the ward notes carefully.',
- 'behind-schedule':'The dressing round is overdue.'
+ 'behind-schedule':'The dressing round is behind schedule.'
 } as Record<string,string>)[offer.condition]??'': 'Condition: '+offer.condition.replaceAll('-',' ')+'.'}</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}
        onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
@@ -245,7 +245,7 @@
    {:else if snapshot.directRequested&&snapshot.directEmployerId===activeEmployer}
     <section aria-label="Direct employment">
      {#if snapshot.playerLine}<p class="player-speech"><span>You</span> “{activeEmployer==='claudia-cyka'?MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestPlayer:snapshot.playerLine}”</p>{/if}
-     {#if activeEmployer==='claudia-cyka'}<blockquote class="npc-speech"><span>Claudia Cyka</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestClaudia}”</blockquote>{/if}
+     {#if activeEmployer==='claudia-cyka'&&snapshot.direct}<blockquote class="npc-speech"><span>Claudia Cyka</span> “{MORNING_DRESSINGS_CONTEXT_DIALOGUE.requestClaudia}”</blockquote>{/if}
      {#if snapshot.direct}
       <h2 class="activity-title">{snapshot.direct.name}</h2>
       <p class="activity-explanation">{snapshot.direct.notice.text}</p>
