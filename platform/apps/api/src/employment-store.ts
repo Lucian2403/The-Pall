@@ -3,7 +3,7 @@
 import type pg from 'pg';
 import {randomInt,randomUUID,randomBytes} from 'node:crypto';
 import {EMPLOYMENT_SITES,WORKLOADS,DEMANDS,REFERENCE_JOBS,employmentGenerationContext,initialEmploymentOffers,replaceSettledEmploymentOffer,reportEmploymentOffer,
-  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
+  progressionView,accumulateXp,exactXp,employmentWorkloadXp,evaluateEmploymentSettlement,EMPLOYER_DIALOGUE,EMPLOYER_DIALOGUE_GUARDS,EMPLOYER_CONTEXT_VARIANTS,PLAYER_DIALOGUE,
   type EmploymentOffers,type IncidentHistory,type IncidentSelection,type IncidentFeedback,type ExactXp,type ReferenceCircumstance,type ProgressionLevels,
   type Performance,type ImmutableContract,ACTIVE_EMPLOYMENT_FAMILIES,type Definition,type EmploymentLocation,type EmployerSite} from '@the-pall/game-core';
 import {loadActiveProgression,writeProgression} from './character-progression-store.js';
@@ -12,7 +12,7 @@ import type {PersistedWork} from './productive-work-store.js';
 
 export type ActiveEmployment={
  runId:string;selection:IncidentSelection;rawAtStart:number;triggered:boolean;
- actionXp:ExactXp;loss:number;correctionRequired:boolean;outcome:string|null;correctionProfile?:'skilled'|'risky';
+ actionXp:ExactXp;loss:number;correctionRequired:boolean;corrections?:number;outcome:string|null;correctionProfile?:'skilled'|'risky';
  /** Committed receipt; visible only after its activity boundary. Absent on legacy saves. */
  feedback?:IncidentFeedback;
 };
@@ -84,8 +84,22 @@ export async function employmentSalvageReady(db:pg.PoolClient){
  ) AS ready`);
  return result.rows[0]?.ready===true;
 }
+export async function employmentDressingsReady(db:pg.PoolClient){
+ const result=await db.query<{ready:boolean}>(`SELECT EXISTS(
+  SELECT 1 FROM pg_constraint
+  WHERE conrelid=to_regclass('player_character_activity')
+    AND conname='activity_work_terminal_valid'
+    AND pg_get_constraintdef(oid) LIKE '%work.morning-dressings%'
+ ) AND EXISTS(
+  SELECT 1 FROM pg_constraint
+  WHERE conrelid=to_regclass('player_character_notifications')
+    AND conname='player_character_notifications_employment_workplace_check'
+    AND pg_get_constraintdef(oid) LIKE '%clinic%'
+ ) AS ready`);
+ return result.rows[0]?.ready===true;
+}
 export async function employmentReady(db:pg.PoolClient){
- return await employmentUniversalReady(db)&&await employmentRecordsReady(db)&&await employmentSalvageReady(db);
+ return await employmentUniversalReady(db)&&await employmentRecordsReady(db)&&await employmentSalvageReady(db)&&await employmentDressingsReady(db);
 }
 
 export async function loadEmployment(db:pg.PoolClient,id:string):Promise<SavedEmployment|null>{
@@ -181,7 +195,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
   if(state!==saved.state)await saveEmployment(db,id,saved,state);
   return true;
  }
- const result=evaluateEmploymentSettlement(contract,next.progressMs,previous.plan.durationMs,next.terminalAtMs!-previous.startedAtMs,run.loss,next.phase==='abandoned');
+ const result=evaluateEmploymentSettlement(contract,next.progressMs,previous.plan.durationMs,next.terminalAtMs!-previous.startedAtMs,run.loss,next.phase==='abandoned',run.corrections??0);
  const xp=sumXp(employmentWorkloadXp(contract,next.progressMs,previous.plan.durationMs,run.rawAtStart),run.actionXp);
  const progression=await loadActiveProgression(db,id);
  const major=contract.major,spec=contract.specialization;
@@ -197,8 +211,11 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  if(run.triggered&&run.selection.kind==='dark')history={...history,lastDark:count,lastStrangeMarkings:count};
  const offers=replaceSettledEmploymentOffer(state.offers,contract.identity.contractId,run.runId,generationContext(progressionView(updated,progression.revision)),drawIndex,issueId);
  const lines=EMPLOYER_DIALOGUE[contract.employer];
- const key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
- const late=contract.objectives.deadlineSeconds!==null&&next.terminalAtMs!-previous.startedAtMs>contract.objectives.deadlineSeconds*1000;
+ let key=({excellent:'Excellent',satisfactory:'Satisfactory',poor:'Poor',failed:'Failed',abandoned:'Abandoned'} as const)[result.performance];
+ const elapsedMs=next.terminalAtMs!-previous.startedAtMs;
+ const guard=EMPLOYER_DIALOGUE_GUARDS[contract.employer];
+ if(key==='Excellent'&&guard?.excellentWithinBaseDuration&&elapsedMs>contract.baseDurationSeconds*1000)key='Satisfactory';
+ const late=contract.objectives.deadlineSeconds!==null&&elapsedMs>contract.objectives.deadlineSeconds*1000;
  const dialogue=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
  const lastResult:EmploymentResult={runId:run.runId,contractId:contract.identity.contractId,performance:result.performance,coins:result.coins,xp,rankGained,dialogue,major,specialization:spec,workplace:contract.workplace,employer:contract.employer};
  // Append-only settlement identity; a second payment cannot commit for the

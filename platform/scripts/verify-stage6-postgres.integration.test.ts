@@ -3622,11 +3622,11 @@ test('Free Play is owner-scoped, phase-checked, idempotent and has no economic e
  assert.equal(snapshot.body?.currentLocationId,'starter-rented-room');
  assert.equal(snapshot.body?.journey,null);
  assert.equal(snapshot.body?.pointsOfInterest.length,16);
- assert.equal(snapshot.body?.pointsOfInterest.filter((p:any)=>p.availability==='available').length,2);
+ assert.equal(snapshot.body?.pointsOfInterest.filter((p:any)=>p.availability==='available').length,3);
  const travel=city+'/travel';
  const command={destinationId:'job-board',expectedRevision:0,requestId:randomUUID()};
  assert.equal((await request('POST',travel,stranger,command)).status,404);
- assert.equal((await request('POST',travel,owner,{...command,destinationId:'clinic'})).body?.error,'destination_unavailable');
+ assert.equal((await request('POST',travel,owner,{...command,destinationId:'inn'})).body?.error,'destination_unavailable');
  assert.equal((await request('POST',travel,owner,{...command,destinationId:'starter-rented-room'})).body?.error,'already_at_destination');
  assert.equal((await request('GET',city)).body?.revision,0);
  assert.equal((await request('GET',city,stranger)).status,404);
@@ -3705,7 +3705,7 @@ test('Developer time switch instant city travel retains location, ownership and 
  const debug={cookie:'pall_timed_actions=off'};
  const start={destinationId:'job-board',expectedRevision:0,requestId:randomUUID()};
  assert.equal((await request('POST',root+'/city/travel',stranger,start,debug)).status,404);
- assert.equal((await request('POST',root+'/city/travel',owner,{...start,destinationId:'clinic'},debug)).body?.error,'destination_unavailable');
+ assert.equal((await request('POST',root+'/city/travel',owner,{...start,destinationId:'inn'},debug)).body?.error,'destination_unavailable');
  const result=await request('POST',root+'/city/travel',owner,start,debug);
  assert.equal(result.status,200,JSON.stringify(result.body));
  assert.equal(result.body?.currentLocationId,'job-board');

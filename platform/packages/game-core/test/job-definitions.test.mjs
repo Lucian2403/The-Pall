@@ -187,8 +187,8 @@ test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus conte
  assert.deepEqual(PLAYER_DIALOGUE,Object.fromEntries(player.map(([k,...v])=>[k,v])));
  for(const [i,d] of defs.entries())assert.deepEqual(EMPLOYER_DIALOGUE[d.employer],Object.fromEntries(employer.map(r=>[r[0],r[i+1]])));
  assert.equal(Object.values(PLAYER_DIALOGUE).flat().length,27);
- assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,32);
- for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.entries(EMPLOYER_CONTEXT_VARIANTS.late).filter(([employer])=>employer!=='salvage-foreman').map(([,line])=>line)])assert.ok(R.includes('“'+s+'”'));
+ assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,40);
+ for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.entries(EMPLOYER_CONTEXT_VARIANTS.late).filter(([employer])=>!['salvage-foreman','claudia-cyka'].includes(employer)).map(([,line])=>line)])assert.ok(R.includes('“'+s+'”'));
 });
 
 
@@ -203,6 +203,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   // to the owner-authored documentation, then compare every unchanged field.
   const amended=clone(REFERENCE_JOBS);
    delete amended['strip-condemned-pump']; // The historical J3.1 baseline contained three professions.
+   delete amended['morning-dressings'];
   const coalDef=amended['coal-unloading'];
   assert.deepEqual(coalDef.equipmentConfigurations,[{equipment:['manual-carrying'],weight:25},{equipment:['manual-carrying','wheelbarrow'],weight:35},{equipment:['manual-carrying','wheelbarrow','handcart'],weight:40}]);
   delete coalDef.equipmentConfigurations;
@@ -251,8 +252,8 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
-  oldVariants.late={...oldVariants.late};delete oldVariants.late['salvage-foreman'];
-  const oldEmployerDialogue=Object.fromEntries(Object.entries(EMPLOYER_DIALOGUE).filter(([employer])=>employer!=='salvage-foreman'));
+  oldVariants.late={...oldVariants.late};delete oldVariants.late['salvage-foreman'];delete oldVariants.late['claudia-cyka'];
+  const oldEmployerDialogue=Object.fromEntries(Object.entries(EMPLOYER_DIALOGUE).filter(([employer])=>!['salvage-foreman','claudia-cyka'].includes(employer)));
   const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE:oldEmployerDialogue, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
   function assertDeeplyFrozen(value) {
     if (value !== null && typeof value === 'object') {

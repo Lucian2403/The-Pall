@@ -23,7 +23,7 @@ try{
   console.log('Employment migration target:',database);
   await db.query('BEGIN');
   // Activation runs the same prerequisite checks inside its DDL transaction.
-  const result=await migrateEmployment(db,readFileSync(resolve(import.meta.dirname,'../db/migrations/0034_coal_employment.sql'),'utf8'),activate,readFileSync(resolve(import.meta.dirname,'../db/migrations/0035_employment_closure.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0036_universal_employment.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0037_delivery_records.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0038_rust_yard_salvage.sql'),'utf8'));
+  const result=await migrateEmployment(db,readFileSync(resolve(import.meta.dirname,'../db/migrations/0034_coal_employment.sql'),'utf8'),activate,readFileSync(resolve(import.meta.dirname,'../db/migrations/0035_employment_closure.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0036_universal_employment.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0037_delivery_records.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0038_rust_yard_salvage.sql'),'utf8'),readFileSync(resolve(import.meta.dirname,'../db/migrations/0039_morning_dressings.sql'),'utf8'));
   await db.query(activate?'COMMIT':'ROLLBACK');
   console.log(activate?'Employment schema ready':'Employment preflight (no writes)',result);
  }catch(error){await db.query('ROLLBACK');throw error;}

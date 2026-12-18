@@ -41,6 +41,11 @@ function initialFamily(position: BoardPosition): JobFamily | undefined {
 function isDisabled(mode: BoardMode, position: BoardPosition): boolean {
   return mode === 'initial' && initialFamily(position) === undefined;
 }
+/** A persisted initial board may predate a newly authored slot. Its disabled
+ * marker remains loadable until the ordinary fill pass upgrades that source. */
+function isLegacyDisabledSlot(boardMode:BoardMode,position:BoardPosition,status:BoardSlot<GeneratedOffer>['status']){
+ return boardMode==='initial'&&status==='disabled'&&initialFamily(position)!==undefined;
+}
 function validateInitialOffer(offer: GeneratedOffer, position: BoardPosition): void {
   const family = initialFamily(position);
   const definition = family === undefined ? undefined : REFERENCE_JOBS[family];
@@ -80,7 +85,8 @@ function validateBoard<O extends GeneratedOffer>(board: BoardState<O>): void {
     const slot = board.slots[position - 1];
     if (!slot || slot.position !== position || !['disabled', 'unavailable', 'offered', 'reserved'].includes(slot.status))
       throw Error('invalid_board_slot');
-    if (isDisabled(board.mode, position) !== (slot.status === 'disabled'))
+    if (isDisabled(board.mode, position) !== (slot.status === 'disabled')&&
+        !isLegacyDisabledSlot(board.mode,position,slot.status))
       throw Error('invalid_board_slot');
     if (hasOffer(slot)) {
       validateOffer(slot.offer, board.characterId, {channel: 'board', slot: position});
@@ -140,7 +146,7 @@ export function generateBoard<T, O extends GeneratedOffer>(
   board: BoardState<O>, context: GenerationContext<T>, draw: DrawIndex, issue: IssueOffer<T, O>,
 ): BoardState<O> {
   validateBoard(board);
-  const positions = board.slots.filter(s => s.status === 'unavailable').map(s => s.position);
+  const positions = board.slots.filter(s => s.status === 'unavailable'||isLegacyDisabledSlot(board.mode,s.position,s.status)).map(s => s.position);
   return fillSlots(board, positions, context, draw, issue);
 }
 

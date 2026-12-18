@@ -724,3 +724,25 @@ The ZIP must be extracted and all three WebP assets **committed to the same PR b
 The fourth novice family, `strip-condemned-pump`, extends the shared employment runtime, board slot 4, persistent direct offers, incident and settlement systems. Gameplay authority: [canonical Rust Yard profession](../docs/05-gameplay/jobs/strip-condemned-pump-v0-1.md). The existing 16-place city map has no separate Rust Yard destination: select the existing Mechanical Yard, then **Strip a Condemned Pump** in Ignatius's employment panel. Pump Maintenance stays separately available through the same character, without replacing his chosen portrait. Rust Yard reuses the approved Scrapper-yard background, not new or AI-created artwork.
 
 **Local isolated migration (no live character changes performed in PR):** The additive activity-key migration is `db/migrations/0038_rust_yard_salvage.sql` and follows `0037_delivery_records.sql`. Follow the existing stopped-writers, verified-backup and `npm run employment:migrate -- --check` preflight first, then the existing explicitly guarded activation command when authorized. Do not run on owner/production databases without explicit approval. No inventory/crafting schema is introduced. The complete PostgreSQL, actual Chromium and production-RNG regression commands remain in the **Verify Free Play entry** and **Audit Coal incident production RNG** CI workflows. The PR stays draft until integrated tests, UI, migration and Scrapper tutorial invariants are verified.
+
+## Morning Dressings — fifth ordinary employment profession
+
+The fifth novice family, `morning-dressings`, is the canonical [paid Cinder Row infirmary profession](../docs/05-gameplay/jobs/morning-dressings-v0-1.md). It reuses the ward, Claudia portraits, register, wash basin, dressings and medical-clinic ambience; the map's **Cinder Row Infirmary** destination opens the same NPC employment lifecycle used by Job Board offers. The existing Stitcher tutorial remains its separate unpaid charity-bed cover round with zero ordinary Medicine XP.
+
+The additive `db/migrations/0039_morning_dressings.sql` only permits the `work.morning-dressings` activity key. No character, progression, inventory or tutorial data is rewritten. Existing initial boards with a pre-fifth-profession disabled slot remain valid and gain the fifth offer during the normal fill pass without replacing retained contracts.
+
+**Owner activation:** stop API/gameplay writers first and create a verified PostgreSQL backup outside the repository. From `platform`, load the existing `.env` database URL and write the backup beside it (never inside Git):
+
+```powershell
+$dbLine = Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=' } | Select-Object -First 1
+$env:DATABASE_URL = $dbLine.Substring('DATABASE_URL='.Length).Trim('"')
+$backup = Join-Path $HOME ("pall-employment-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".dump")
+pg_dump --dbname="$env:DATABASE_URL" --format=custom --no-owner --no-acl --file="$backup"
+if ($LASTEXITCODE -ne 0) { throw "Backup failed" }
+npm run employment:migrate -- --check
+npm run employment:migrate -- --activate --writers-stopped-backup-verified
+```
+
+Verify the custom-format archive with `pg_restore --list "$backup"`; for a stronger rehearsal, restore it into a separate disposable database and test before activation.
+
+Do not run the activation command until the backup is independently restored or otherwise verified and the owner has approved the cutover. Restart API and web after a successful migration.

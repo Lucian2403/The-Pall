@@ -31,20 +31,20 @@ Mandatory: identity and description, difficulty, workload, duration, primary obj
 
 ### Reference jobs
 
-| Parameter | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records |
-| --- | --- | --- | --- |
-| Major skill | Industry | Mechanics | Commerce |
-| Specialization | Hauling | Pressure Systems | Contracts |
-| Relevant attribute | STR | INT | INT |
-| Workload | Coal shipment | Repair work | Paperwork |
-| Initial condition example | Damaged sacks | Pressure leak | Missing entries |
-| Equipment example | Handcart | Toolkit | Ledger |
-| Primary resource | Stamina | Stamina | Composure |
-| Overexertion | Fatigue | Fatigue | Stress |
-| Primary objective | Unload coal | Restore pump | Verify records |
-| Failure example | Cargo loss | Unrepaired pump | Incorrect records |
+| Parameter | Coal Unloading | Steam Pump Maintenance | Checking Delivery Records | Morning Dressings |
+| --- | --- | --- | --- | --- |
+| Major skill | Industry | Mechanics | Commerce | Medicine |
+| Specialization | Hauling | Pressure Systems | Contracts | First Aid |
+| Relevant attribute | STR | INT | INT | INT / DEX |
+| Workload | Coal shipment | Repair work | Paperwork | Dressing round |
+| Initial condition example | Damaged sacks | Pressure leak | Missing entries | Limited linen |
+| Equipment example | Handcart | Toolkit | Ledger | Prepared dressings |
+| Primary resource | Stamina | Stamina | Composure | Composure |
+| Overexertion | Fatigue | Fatigue | Stress | Stress |
+| Primary objective | Unload coal | Restore pump | Verify records | Complete assigned round |
+| Failure example | Cargo loss | Unrepaired pump | Incorrect records | Correctable care errors |
 
-These examples describe the approved conceptual foundations, not exact costs, skill thresholds, severity boundaries or finalized outcomes. See [Coal Unloading](coal-unloading-v0-1.md), [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md) and [Checking Delivery Records](checking-delivery-records-v0-1.md).
+These examples describe the approved conceptual foundations, not exact costs, skill thresholds, severity boundaries or finalized outcomes. See [Coal Unloading](coal-unloading-v0-1.md), [Steam Pump Maintenance](steam-pump-maintenance-v0-1.md), [Checking Delivery Records](checking-delivery-records-v0-1.md) and [Morning Dressings](morning-dressings-v0-1.md).
 
 ### Definition versus contract
 

@@ -2,10 +2,10 @@
 import type {MajorSkill, Specialization} from '../character/progression-identities.js';
 export type {MajorSkill, Specialization} from '../character/progression-identities.js';
 
-export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const);
+export const JOB_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump','morning-dressings'] as const);
 export type JobFamily=typeof JOB_FAMILIES[number];
 /** Runtime enablement, independent of the full reviewed reference catalogue. */
-export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump'] as const satisfies readonly JobFamily[]);
+export const ACTIVE_EMPLOYMENT_FAMILIES=Object.freeze(['coal-unloading','steam-pump-maintenance','checking-delivery-records','strip-condemned-pump','morning-dressings'] as const satisfies readonly JobFamily[]);
 export type ActiveEmploymentFamily=typeof ACTIVE_EMPLOYMENT_FAMILIES[number];
 export function activeEmploymentFamily(value:unknown):value is ActiveEmploymentFamily{return ACTIVE_EMPLOYMENT_FAMILIES.some(f=>f===value);}
 export const WORKLOADS=Object.freeze(['small','medium','large'] as const);
@@ -14,16 +14,16 @@ export const DEMANDS=Object.freeze(['standard','urgent','careful'] as const);
 export type Demand=typeof DEMANDS[number];
 export type JobResource='stamina'|'composure';
 export type JobAttribute='STR'|'DEX'|'INT';
-export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk'|'salvage-foreman';
-export type Workplace='depot'|'mechanical-yard';
-export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger'|'basic-yard-tools'|'salvage-toolkit';
-export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent'|'rusted-fittings'|'loose-mountings'|'mixed-salvage'|'faded-removal-marks';
-export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent'|'salvage-standard'|'salvage-rusted'|'salvage-careful'|'salvage-urgent';
-export type NoticeGuard='manual-only'|'wheelbarrow-only'|'handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection'|'salvage-general'|'salvage-rusted'|'salvage-careful'|'salvage-urgent';
-export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies'|'strip-and-sort'|'strip-without-significant-damage'|'zero-additional-salvage-damage';
+export type Employer='depot-foreman'|'maintenance-foreman'|'delivery-clerk'|'salvage-foreman'|'claudia-cyka';
+export type Workplace='depot'|'mechanical-yard'|'clinic';
+export type EquipmentId='manual-carrying'|'wheelbarrow'|'handcart'|'basic-tools'|'maintenance-toolkit'|'basic-records'|'complete-reference-ledger'|'basic-yard-tools'|'salvage-toolkit'|'manual-dressings'|'prepared-dressings';
+export type ConditionId='intact'|'damaged'|'poorly-secured'|'pressure-leak'|'blocked-valve'|'loose-connection'|'worn-seal'|'complete'|'incomplete'|'inconsistent'|'rusted-fittings'|'loose-mountings'|'mixed-salvage'|'faded-removal-marks'|'routine-round'|'limited-linen'|'complex-notes'|'behind-schedule';
+export type NoticeId='coal-manual'|'coal-wheelbarrow'|'coal-standard'|'coal-urgent'|'coal-damaged'|'pump-leak'|'pump-valve'|'pump-careful'|'records-standard'|'records-incomplete'|'records-urgent'|'salvage-standard'|'salvage-rusted'|'salvage-careful'|'salvage-urgent'|'dressings-standard'|'dressings-limited'|'dressings-careful'|'dressings-urgent';
+export type NoticeGuard='manual-only'|'wheelbarrow-only'|'handcart-available'|'urgent-shift'|'known-torn-sacks'|'reported-pressure-leak'|'known-blockage'|'careful-seals'|'ledger-comparison'|'known-missing-entries'|'urgent-collection'|'salvage-general'|'salvage-rusted'|'salvage-careful'|'salvage-urgent'|'dressings-general'|'dressings-limited'|'dressings-careful'|'dressings-urgent';
+export type Objective='deliver-cargo'|'restore-functionality'|'verify-records'|'deliver-without-significant-loss'|'zero-additional-loss'|'restore-without-additional-damage'|'resolve-all-existing-defects'|'verify-without-major-errors'|'resolve-all-existing-discrepancies'|'strip-and-sort'|'strip-without-significant-damage'|'zero-additional-salvage-damage'|'complete-dressing-round'|'complete-without-care-errors'|'no-additional-corrections';
 export type Requirements=Readonly<{minimumMajor:0;recommendedMajor:5;minimumRank:0}>;
 export type EquipmentConfiguration=Readonly<{equipment:readonly EquipmentId[];weight:number}>;
-export type Equipment=Readonly<{id:EquipmentId;label:string;durationPercent:number;costPercent:number}>;
+export type Equipment=Readonly<{id:EquipmentId;label:string;durationPercent:number;costPercent:number;materialUse?:'lower'|'higher'}>;
 export type WorkloadTerms=Readonly<{durationSeconds:number;resourcePoints:number;baseCoins:number}>;
 export type Notice=Readonly<{id:NoticeId;text:string;guard:NoticeGuard}>;
 export type ActionProfile='safe'|'skilled'|'risky';
@@ -47,6 +47,10 @@ export type Incident=Readonly<{
  skilledFailure:Readonly<{description:string;correctionRequired:true}>;
  riskyFailure:Readonly<{description:string;correctionRequired:boolean;irreversibleLossPercentagePoints:0|10|30|100; lossCondition?:'pump-non-operational'}>;
 }>;
+export type DarkIncident=Readonly<{
+ id:string; examine:Readonly<{label:string;outcome:string;durationSeconds:number;resource:JobResource;costPoints:number}>;
+ ignore:Readonly<{label:string;outcome:string}>;
+}>;
 export type Definition=Readonly<{
  id:JobFamily; version:1; name:string; titleVariants?:readonly string[]; employer:Employer; employerName:string; workplace:Workplace; workplaceName:string;
  difficulty:'novice'; major:MajorSkill; specialization:Specialization; relevantAttribute:JobAttribute;
@@ -57,7 +61,7 @@ export type Definition=Readonly<{
  equipment:readonly Equipment[]; equipmentConfigurations?:readonly EquipmentConfiguration[]; notices:readonly Notice[];
  objectives:Readonly<{standardPrimary:Objective; carefulPrimary:Objective; carefulBonus:Objective}>;
  incidents:readonly Incident[];
- darkDescription:string;
+ darkDescription:string; darkIncident?:DarkIncident;
 }>;
 export type ApproachTerms=Readonly<{durationPercent:number;costPercent:number;avoidableRiskPercent:number}>;
 export const APPROACHES=Object.freeze({
@@ -83,6 +87,8 @@ type AuthoredAction = Readonly<{
   attribute?: JobAttribute | null;
   focus?: boolean;
   ceilingPercent?: number;
+  durationSeconds?: number;
+  costPoints?: number;
   basePracticeXp: ActionMetadata['basePracticeXp'];
 }>;
 
@@ -92,6 +98,8 @@ export function createIncidentAction(profile: ActionProfile, action: AuthoredAct
     profile,
     ...ACTION_PROFILES[profile],
     resource: action.resource,
+    durationSeconds: action.durationSeconds ?? ACTION_PROFILES[profile].durationSeconds,
+    costPoints: action.costPoints ?? ACTION_PROFILES[profile].costPoints,
     ceilingPercent: action.ceilingPercent ?? 100,
     attribute: action.attribute ?? null,
     focus: action.focus ?? (profile === 'skilled'),
@@ -142,6 +150,7 @@ export type KnownFacts=Readonly<{
  reportedPressureLeak?:boolean; knownBlockage?:boolean; sealServiceInScope?:boolean;
  ledgerComparison?:boolean; knownMissingEntries?:boolean; collectionDeadlineRepresented?:boolean;
  knownRustedFittings?:boolean; reusableSalvage?:boolean;
+ limitedLinen?:boolean; complexWardNotes?:boolean; dressingDeadlineRepresented?:boolean;
 }>;
 export type CandidateInput=Readonly<{
  family:JobFamily;workload:Workload;demand:Demand;condition:ConditionId;
@@ -156,7 +165,7 @@ export type ImmutableContract=Readonly<{
  workload:Workload;demand:Demand;condition:ConditionId;knownFacts:KnownFacts;
  notice:Notice;equipmentOptions:readonly Equipment[];approaches:typeof APPROACHES;
  baseDurationSeconds:number;baseResourcePoints:number;resource:JobResource;wageCoins:number;
- objectives:ObjectiveTerms;incidentCatalogue:readonly Incident[];darkDescription:string;
+ objectives:ObjectiveTerms;incidentCatalogue:readonly Incident[];darkDescription:string;darkIncident?:DarkIncident;
 }>;
 export function deepFreeze<T>(value:T):T {
  if(value!==null&&typeof value==='object'){

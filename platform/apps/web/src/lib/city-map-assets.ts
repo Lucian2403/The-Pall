@@ -37,7 +37,12 @@ export const employmentAssets={
   optionalSfx:{workLoop:null,incident:null,settlement:null}
  },
  pump:{environment:'/locations/employment/pump/steam-pump-maintenance-yard.webp',incidents:{'stubborn-valve':'/locations/employment/pump/stubborn-valve.webp','damaged-tool':'/locations/employment/pump/damaged-tool.webp','pressure-buildup':'/locations/employment/pump/pressure-buildup.webp','strange-markings':'/locations/employment/pump/strange-markings.webp'},optionalSfx:{ambience:null,startCue:null}},
- salvage:{environment:'/locations/origins/scrapper-yard.webp'}
+ salvage:{environment:'/locations/origins/scrapper-yard.webp'},
+ medical:{
+  environment:'/locations/clinic/clinic-workshop-cold.webp',
+  items:{register:'/locations/stitcher/ward-register.webp',basin:'/locations/stitcher/wash-basin.webp'},
+  optionalSfx:{ambience:'/audio/the-pall/medical-clinic-ambience.mp3',startCue:null}
+ }
 } as const;
 
 /** One physical scene per site. Employer NPCs are separate selectable layers,
@@ -51,7 +56,9 @@ export const employmentLocations={
    {employerId:'delivery-clerk',name:'Ruth Porter',portrait:'/characters/ruth-porter/ruth-porter.webp'},
   ]},
  'mechanical-yard':{name:'Mechanical Yard',environment:employmentAssets.pump.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'depot',
-  npcs:[{employerId:'maintenance-foreman',name:'Ignatius Smog',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}]}
+  npcs:[{employerId:'maintenance-foreman',name:'Ignatius Smog',portrait:'/characters/maintenance-foreman/maintenance-foreman.webp'}]},
+ clinic:{name:'Cinder Row Infirmary',environment:employmentAssets.medical.environment,fallbackEnvironment:null,stageAspect:1671/941,ambience:'clinic',
+  npcs:[{employerId:'claudia-cyka',name:'Claudia Cyka',portrait:'/characters/claudia/claudia-front.webp'}]}
 } as const;
 export type EmploymentLocationId=keyof typeof employmentLocations;
 export type EmploymentView='board'|'map'|EmploymentLocationId;

@@ -6,11 +6,11 @@ import {clampCondition,conditionMultiplier,CONDITION_UNITS_PER_POINT as U,type C
 import {validateWorkPlan,type WorkPlan,type WorkCosts} from '../character/productive-work.js';
 import {exactXp,type ExactXp} from '../character/progression.js';
 import {REFERENCE_JOBS} from './reference-catalogue.js';
-import {activeEmploymentFamily,APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute} from './definitions.js';
+import {activeEmploymentFamily,APPROACHES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,PERFORMANCE_WAGE_PERCENT,type ImmutableContract,type EquipmentId,type ActionMetadata,type Incident,type JobAttribute,type DarkIncident} from './definitions.js';
 
 export type EmploymentApproach=keyof typeof APPROACHES;
 export type Performance='excellent'|'satisfactory'|'poor'|'failed'|'abandoned';
-export type IncidentSelection=Readonly<{kind:'none'}|{kind:'ordinary';id:string}|{kind:'dark';id:typeof STRANGE_MARKINGS.id}>;
+export type IncidentSelection=Readonly<{kind:'none'}|{kind:'ordinary';id:string}|{kind:'dark';id:string}>;
 export type IncidentHistory=Readonly<{completedJobs:number;lastOrdinary:Readonly<Record<string,number>>;lastDark:number|null;lastStrangeMarkings:number|null}>;
 export type WeightedIncident=Readonly<{selection:IncidentSelection;weight:bigint}>;
 export type IncidentDistribution=Readonly<{total:bigint;entries:readonly WeightedIncident[]}>;
@@ -56,6 +56,13 @@ export function quoteEmploymentPlan(contract:ImmutableContract,equipment:Equipme
   validateWorkPlan(plan);
   return Object.freeze({...plan,costs:Object.freeze(plan.costs)});
 }
+export function employmentDarkIncident(contract:ImmutableContract):DarkIncident{
+ return contract.darkIncident??{
+  id:STRANGE_MARKINGS.id,
+  examine:{label:'Examine markings',outcome:'You examine the markings.',durationSeconds:STRANGE_MARKINGS.examine.durationSeconds,resource:STRANGE_MARKINGS.examine.resource,costPoints:STRANGE_MARKINGS.examine.costPoints},
+  ignore:{label:'Ignore',outcome:'You ignore the markings.'},
+ };
+}
 function cooldownEligible(current:number,last:number|null|undefined,required:number){
   nonnegative(current);
   if(last===undefined||last===null)return true;
@@ -89,8 +96,9 @@ export function employmentIncidentDistribution(contract:ImmutableContract,equipm
     cooldownEligible(history.completedJobs,history.lastStrangeMarkings,INCIDENT_COOLDOWNS.sameRepeatableDarkCompletedJobs);
   const dark:Fraction=darkEligible?[BigInt(INCIDENT_BASE.darkPercent),1n]:zero;
   const ordinary=weighted.reduce((sum,x)=>add(sum,x.weight),zero);
+  const darkId=employmentDarkIncident(contract).id;
   const entries=[{selection:{kind:'none'} as IncidentSelection,weight:sub([100n,1n],add(ordinary,dark))},
-    ...weighted.map(({selection,weight})=>({selection,weight})),{selection:{kind:'dark',id:STRANGE_MARKINGS.id} as IncidentSelection,weight:dark}];
+    ...weighted.map(({selection,weight})=>({selection,weight})),{selection:{kind:'dark',id:darkId} as IncidentSelection,weight:dark}];
   const denominator=entries.reduce((d,x)=>d*x.weight[1]/gcd(d,x.weight[1]),1n);
   return Object.freeze({total:100n*denominator,entries:Object.freeze(entries.map(x=>Object.freeze({selection:Object.freeze(x.selection),weight:x.weight[0]*(denominator/x.weight[1])})))});
 }
@@ -176,6 +184,11 @@ export function employmentActionCost(action:ActionMetadata):Readonly<{durationMs
   const stamina=action.resource==='stamina';
   return {durationMs:action.durationSeconds*1000,context:stamina?'physical':'mental',costs:{stamina:stamina?action.costPoints*U:0,composure:stamina?0:action.costPoints*U}};
 }
+export function employmentCorrectionCost(incident:Incident){
+ const safe=incident.actions.find(action=>action.profile==='safe');
+ if(!safe)throw Error('employment_correction_missing');
+ return employmentActionCost(safe);
+}
 /** Relative learning for genuine eligible practice, exact at integer raw levels. */
 export function employmentLearningPercent(raw:number,recommended:number):ExactXp{
   const d=Number(nonnegative(raw,100))-Number(nonnegative(recommended,100));
@@ -196,9 +209,10 @@ export function employmentActionXp(action:ActionMetadata,rawAtCommit:number,succ
   return exactXp(BigInt(action.basePracticeXp)*BigInt(learning.numerator)*(success?4n:3n),4n*BigInt(learning.denominator));
 }
 /** Shared performance and pay, with objective predicates for enabled contracts. */
-export function evaluateEmploymentSettlement(contract:ImmutableContract,progressMs:number,durationMs:number,elapsedMs:number,lossPercentagePoints:number,abandoned:boolean){
+export function evaluateEmploymentSettlement(contract:ImmutableContract,progressMs:number,durationMs:number,elapsedMs:number,lossPercentagePoints:number,abandoned:boolean,corrections=0){
   if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
   const p=nonnegative(progressMs),d=nonnegative(durationMs),elapsed=nonnegative(elapsedMs),loss=nonnegative(lossPercentagePoints,100);
+  const correctionCount=nonnegative(corrections);
   if(d===0n||p>d)throw Error('invalid_employment_progress');
   const usableNumerator=p*100n-loss*d;
   const usable=frac(usableNumerator<0n?0n:usableNumerator,100n*d);
@@ -210,7 +224,7 @@ export function evaluateEmploymentSettlement(contract:ImmutableContract,progress
   if(abandoned)performance='abandoned';
   else if(p<d||majorLoss||(o.poorOverrunThroughSeconds!==null&&elapsed>BigInt(Math.round(o.poorOverrunThroughSeconds*1000))))performance='failed';
   else if(loss>0n||(o.deadlineSeconds!==null&&elapsed>BigInt(Math.round(o.deadlineSeconds*1000))))performance='poor';
-  else if(o.qualityBonus!==null?loss===0n:o.bonusWithinSeconds!==null&&elapsed<=BigInt(Math.round(o.bonusWithinSeconds*1000)))performance='excellent';
+  else if(o.qualityBonus!==null?loss===0n&&(o.qualityBonus!=='no-additional-corrections'||correctionCount===0n):o.bonusWithinSeconds!==null&&elapsed<=BigInt(Math.round(o.bonusWithinSeconds*1000)))performance='excellent';
   else performance='satisfactory';
   const wage=nonnegative(contract.wageCoins);
   const coins=performance==='failed'?roundHalfUp(wage*BigInt(PERFORMANCE_WAGE_PERCENT.failedMaximum)*usable[0],100n*usable[1]):roundHalfUp(wage*BigInt(PERFORMANCE_WAGE_PERCENT[performance]),100n);

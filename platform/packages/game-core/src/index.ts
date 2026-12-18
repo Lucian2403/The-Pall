@@ -50,7 +50,7 @@ export type {MajorSkill, Specialization, ProfessionIdentity} from './character/p
 // J3.1 pure authored content only; no employment route or progression owner.
 export {JOB_FAMILIES,ACTIVE_EMPLOYMENT_FAMILIES,activeEmploymentFamily,WORKLOADS,DEMANDS,APPROACHES,BASE_WAGES,DEMAND_WAGE_PERCENT,NOVICE_REQUIREMENTS,ACTION_PROFILES,INCIDENT_BASE,INCIDENT_COOLDOWNS,NOVICE_INCIDENT_TIMING,STRANGE_MARKINGS,CORRECTION_PROFILE,PERFORMANCE_WAGE_PERCENT,contractWage,objectiveTerms} from './jobs/definitions.js';
 export type {JobFamily,ActiveEmploymentFamily,Workload,Demand,Definition,JobResource,JobAttribute,Employer,Workplace,EquipmentId,ConditionId,NoticeId,NoticeGuard,Objective,Requirements,Equipment,WorkloadTerms,Notice,ActionProfile,ActionMetadata,Incident,ApproachTerms,ObjectiveTerms,KnownFacts,CandidateInput,ContractSource,ContractIdentity,ImmutableContract} from './jobs/definitions.js';
-export {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS} from './jobs/reference-catalogue.js';
+export {REFERENCE_JOBS,PLAYER_DIALOGUE,EMPLOYER_DIALOGUE,EMPLOYER_DIALOGUE_GUARDS,EMPLOYER_CONTEXT_VARIANTS} from './jobs/reference-catalogue.js';
 export {validateDefinition,compatibleNotices,validateCandidate,meetsNoviceSkillRequirements,snapshotContract} from './jobs/contract-validation.js';
 
 // J3.2 pure generation and source-specific replacement proposals; no store or routes.
@@ -66,7 +66,7 @@ export {MAJOR_SKILLS,SPECIALIZATIONS,RANK_MAJOR_THRESHOLDS,ORIGIN_SPECIALIZATION
 export type {ExactXp,ProgressionState,ProgressionLevels,ProgressionView} from './character/progression.js';
 
 // Shared novice employment rules; live service must commit through the existing engine.
-export {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentCorrection,incidentOutcomeNarration,recordIncidentFeedback,employmentActionCost,employmentLearningPercent,employmentWorkloadXp,employmentActionXp,evaluateEmploymentSettlement} from './jobs/employment-rules.js';
+export {quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,resolveEmploymentOrdinary,employmentCorrection,incidentOutcomeNarration,recordIncidentFeedback,employmentActionCost,employmentCorrectionCost,employmentDarkIncident,employmentLearningPercent,employmentWorkloadXp,employmentActionXp,evaluateEmploymentSettlement} from './jobs/employment-rules.js';
 export type {EmploymentApproach,Performance,IncidentSelection,IncidentHistory,WeightedIncident,IncidentDistribution,IncidentFeedback} from './jobs/employment-rules.js';
 
 export {EMPLOYMENT_SITES,employmentGenerationContext,initialEmploymentOffers,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,reportEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,replaceSettledEmploymentOffer} from './jobs/employment-offers.js';

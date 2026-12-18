@@ -2,7 +2,7 @@ import {CONDITION_UNITS_PER_POINT as U,type ImmutableContract,type WorkPlan,type
 import {formatDuration} from './format-duration';
 import {displayNumber,titleCase,type ActivityFact,type ActivityPreview,type PreparationField} from './activity-presentation';
 export type IncidentRules=Readonly<{possible:boolean;avoidable:boolean}>;
-export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'|'condition'|'knownFacts'>&Partial<Pick<ImmutableContract,'condition'|'knownFacts'>>&{incidentRules:IncidentRules};
+export type Offer=Omit<ImmutableContract,'incidentCatalogue'|'darkDescription'|'darkIncident'|'condition'|'knownFacts'>&Partial<Pick<ImmutableContract,'condition'|'knownFacts'>>&{incidentRules:IncidentRules};
 const objectives:Record<ImmutableContract['objectives']['primary'],string>={
  'deliver-cargo':'Deliver the cargo',
  'restore-functionality':'Restore functionality',
@@ -15,7 +15,10 @@ const objectives:Record<ImmutableContract['objectives']['primary'],string>={
  'resolve-all-existing-discrepancies':'Resolve all existing discrepancies',
  'strip-and-sort':'Remove marked plates and fittings; sort usable metal',
  'strip-without-significant-damage':'Strip without significant damage to reusable metal',
- 'zero-additional-salvage-damage':'No additional salvage damage'
+ 'zero-additional-salvage-damage':'No additional salvage damage',
+ 'complete-dressing-round':'Complete the assigned dressing round',
+ 'complete-without-care-errors':'Complete the round without significant care errors',
+ 'no-additional-corrections':'No additional corrections required'
 };
 const objectiveText=(id:ImmutableContract['objectives']['primary'])=>objectives[id]??titleCase(id);
 export function contractFacts(offer:Offer,accepted=false):ActivityFact[]{
@@ -30,7 +33,7 @@ export function contractFacts(offer:Offer,accepted=false):ActivityFact[]{
 }
 export function preparationFields(offer:Offer,equipment:string,approach:string):PreparationField[]{
  return [
-  ...(offer.equipmentOptions.length>1?[{id:'equipment',label:'Equipment',value:equipment,options:offer.equipmentOptions.map(item=>({value:item.id,label:item.label}))}]:[]),
+  ...(offer.equipmentOptions.length>1?[{id:'equipment',label:offer.equipmentOptions.some(item=>item.materialUse)?'Working approach':'Equipment',value:equipment,options:offer.equipmentOptions.map(item=>({value:item.id,label:item.label+(item.materialUse?' · '+item.materialUse+' material use':'')}))}]:[]),
   ...(Object.keys(offer.approaches).length?[{id:'approach',label:'Approach',value:approach,options:Object.keys(offer.approaches).map(id=>({value:id,label:titleCase(id)}))}]:[])
  ];
 }

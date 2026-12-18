@@ -21,7 +21,7 @@ export const CITY_OVERVIEW: CityCatalogue = {
     poi('weapons-trader', 'Weapon Trader', 'Acquire firearms, ammunition and other weapons necessary for survival beyond the safety of the city.', .22013, .87231, 7),
     poi('materials-merchant', 'Materials Merchant', 'Purchase raw materials and manufactured components required for crafting, construction and repairs.', .39933, .63739, 8),
     poi('herbalist', 'Herbalist', 'Among dried roots and bitter remedies, acquire medicinal herbs and ingredients for restorative preparations.', .83020, .23491, 9),
-    poi('clinic', 'Clinic', 'Seek medical attention, have your wounds treated and recover from injuries sustained through labour or misfortune.', .44330, .18157, 10),
+    poi('clinic', 'Clinic', 'Seek medical attention, have your wounds treated and recover from injuries sustained through labour or misfortune.', .44330, .18157, 10, 'employment-clinic'),
     poi('blacksmith', 'Blacksmith', 'Amid ringing anvils and burning coal, work metal into tools, equipment and useful components.', .13008, .45905, 11),
     poi('depot', 'Depot', 'Store belongings, materials and equipment safely until they are needed again.', .62280, .13739, 12),
     poi('mechanical-yard', 'Mechanical Yard', 'Work among steam engines and worn machinery, salvaging useful mechanical parts and components.', .17617, .15625, 13),
