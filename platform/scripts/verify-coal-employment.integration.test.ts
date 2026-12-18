@@ -271,8 +271,8 @@ test('Coal migration, authenticated HTTP lifecycle, correction, offline settleme
   });
   assert.equal((await pool.query("SELECT count(*)::int n FROM productive_work_activity_types")).rows[0].n,8);
   assert.deepEqual((await pool.query("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid IN ('player_character_activity'::regclass,'player_character_notifications'::regclass) AND conname IN ('activity_work_terminal_valid','productive_work_activity_registry_fk','employment_notification_workplace_fk') ORDER BY conname")).rows,afterConstraint.rows);
-  await assert.rejects(tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-unregistered','employment.accepted','Unregistered','Denied',NOW(),'qa-unknown')",[id])),{code:'23503'});
-  await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','employment.accepted','Registered','Allowed',NOW(),'qa-workplace')",[id]));
+  await assert.rejects(tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-unregistered','qa.registry','Unregistered','Denied',NOW(),'qa-unknown')",[id])),{code:'23503'});
+  await tx(db=>db.query("INSERT INTO player_character_notifications(character_id,event_id,kind,title,message,created_at,employment_workplace) VALUES($1,'qa-registered','qa.registry','Registered','Allowed',NOW(),'qa-workplace')",[id]));
   // An unregistered productive-work activity is rejected at the immediate FK.
   await assert.rejects(tx(db=>db.query("INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,accounting_policy) VALUES($1,$2,'work.qa-unregistered',$3,'productive_work')",[id,randomUUID(),new Date(now)])),{code:'23503'});
   // A registered sixth activity passes its immediate FK without any DDL; roll
