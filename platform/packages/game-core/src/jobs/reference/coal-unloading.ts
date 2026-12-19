@@ -201,7 +201,6 @@ export const COAL_UNLOADING_EMPLOYER_DIALOGUE = {
   "Satisfactory": "That'll do. Here's what we agreed.",
   "Poor": "Some of that coal's been lost. I can't pay you the full amount for it.",
   "Failed": "I'll have to see what's left of the load.",
-  "Unfinished": "You haven't finished unloading. I can't pay you the full amount.",
   "Abandoned": "Leave it, then. I'll get someone to finish.",
 } as const;
 
