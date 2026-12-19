@@ -187,6 +187,18 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    dialogue="You're late. I can't pay you the full amount.";
   }
  }
+ if(contract.family==='checking-delivery-records'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished){
+   dialogue="You haven't checked all the papers. I can't pay you the full amount.";
+   if(run.loss>0)dialogue+=" There are mistakes in the entries you've checked.";
+   if(late)dialogue+=" You were meant to have these back sooner.";
+  }else if(late&&run.loss>0){
+   dialogue="There are mistakes in these entries, and you were meant to have them back sooner. It'll have to be less than we agreed.";
+  }else if(late&&run.loss===0){
+   dialogue="You were meant to have these back sooner. I'm paying you less.";
+  }
+ }
  if(contract.family==='steam-pump-maintenance'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
