@@ -174,7 +174,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  const late=contract.objectives.deadlineSeconds!==null&&elapsedMs>contract.objectives.deadlineSeconds*1000;
  let dialogue:string=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
  // Presentation-only guards: no changes to settlement classification, wages or XP.
- if(contract.family==='coal-unloading'){
+ if(contract.family==='coal-unloading'&&next.phase!=='abandoned'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
    dialogue=run.loss>0
@@ -187,7 +187,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    dialogue="You're late. I can't pay you the full amount.";
   }
  }
- if(contract.family==='checking-delivery-records'){
+ if(contract.family==='checking-delivery-records'&&next.phase!=='abandoned'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
    dialogue="You haven't checked all the papers. I can't pay you the full amount.";
@@ -199,7 +199,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    dialogue="You were meant to have these back sooner. I'm paying you less.";
   }
  }
- if(contract.family==='strip-condemned-pump'){
+ if(contract.family==='strip-condemned-pump'&&next.phase!=='abandoned'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished&&run.loss===0){
    dialogue="You haven't finished stripping it. I can't pay you the full amount.";
@@ -209,7 +209,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    dialogue=lines.Poor+" "+EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
   }
  }
- if(contract.family==='steam-pump-maintenance'){
+ if(contract.family==='steam-pump-maintenance'&&next.phase!=='abandoned'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
    dialogue="You haven't finished the repair. I can't pay you the full amount.";
