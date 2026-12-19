@@ -189,7 +189,6 @@ export const STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE = {
   "Satisfactory": "It's running again. Here's your money.",
   "Poor": "It's running, but there's still a fault. I can't pay you the full amount.",
   "Failed": "I'll need someone else on that pump.",
-  "Unfinished": "You haven't finished the repair. I can't pay you the full amount.",
   "Abandoned": "All right. Leave the tools here.",
 } as const;
 
