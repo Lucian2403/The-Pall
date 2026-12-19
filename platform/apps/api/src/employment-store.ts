@@ -179,7 +179,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
   if(unfinished){
    dialogue=run.loss>0
     ?"Some of that coal's been lost. You haven't finished unloading. I can't pay you the full amount."
-    :lines.Unfinished;
+    : "You haven't finished unloading. I can't pay you the full amount.";
    if(late)dialogue+=" You're late, too.";
   }else if(late&&run.loss>0){
    dialogue="Some of that coal's been lost, and you're late. I can't pay you the full amount.";
@@ -190,7 +190,7 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  if(contract.family==='steam-pump-maintenance'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
-   dialogue=lines.Unfinished;
+   dialogue="You haven't finished the repair. I can't pay you the full amount.";
    if(late)dialogue+=" You've taken too long on it, too.";
   }else if(late&&run.loss===0){
    dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
