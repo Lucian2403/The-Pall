@@ -199,6 +199,16 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
    dialogue="You were meant to have these back sooner. I'm paying you less.";
   }
  }
+ if(contract.family==='strip-condemned-pump'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished&&run.loss===0){
+   dialogue="You haven't finished stripping it. I can't pay you the full amount.";
+  }else if(late&&run.loss===0&&next.phase==='completed'){
+   dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }else if(late&&run.loss>0&&next.phase==='completed'){
+   dialogue=lines.Poor+" "+EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }
+ }
  if(contract.family==='steam-pump-maintenance'){
   const unfinished=next.progressMs<previous.plan.durationMs;
   if(unfinished){
