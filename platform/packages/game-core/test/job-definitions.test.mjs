@@ -188,7 +188,7 @@ test('REF-02.02/.03 preserve approved 27 player and 24 employer lines plus conte
  for(const [i,d] of defs.entries())assert.deepEqual(EMPLOYER_DIALOGUE[d.employer],Object.fromEntries(employer.map(r=>[r[0],r[i+1]])));
  assert.equal(Object.values(PLAYER_DIALOGUE).flat().length,27);
  assert.equal(Object.values(EMPLOYER_DIALOGUE).flatMap(Object.values).length,40);
- for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.entries(EMPLOYER_CONTEXT_VARIANTS.late).filter(([employer])=>!['salvage-foreman','claudia-cyka'].includes(employer)).map(([,line])=>line)])assert.ok(R.includes('“'+s+'”'));
+ for(const s of [EMPLOYER_CONTEXT_VARIANTS.manualOnly,EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,...Object.entries(EMPLOYER_CONTEXT_VARIANTS.late).filter(([employer])=>!['salvage-foreman','claudia-cyka','maintenance-foreman'].includes(employer)).map(([,line])=>line)])assert.ok(R.includes('“'+s+'”'));
 });
 
 
@@ -252,7 +252,7 @@ test('J3.1.1 resolved reference definitions and dialogue equal merged J3.1', () 
   }
   assert.equal(EMPLOYER_CONTEXT_VARIANTS.wheelbarrowOnly,"There's a wheelbarrow you can use. Carry it by hand if you'd rather.");
   const {wheelbarrowOnly,...oldVariants}=EMPLOYER_CONTEXT_VARIANTS;
-  oldVariants.late={...oldVariants.late};delete oldVariants.late['salvage-foreman'];delete oldVariants.late['claudia-cyka'];
+  oldVariants.late={...oldVariants.late};delete oldVariants.late['salvage-foreman'];delete oldVariants.late['claudia-cyka'];oldVariants.late['maintenance-foreman']="You've taken too long on it.";
   const oldEmployerDialogue=Object.fromEntries(Object.entries(EMPLOYER_DIALOGUE).filter(([employer])=>!['salvage-foreman','claudia-cyka'].includes(employer)));
   const actual = {REFERENCE_JOBS:amended, PLAYER_DIALOGUE, EMPLOYER_DIALOGUE:oldEmployerDialogue, EMPLOYER_CONTEXT_VARIANTS:oldVariants};
   function assertDeeplyFrozen(value) {

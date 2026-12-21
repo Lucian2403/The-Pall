@@ -173,6 +173,51 @@ export async function reconcileEmploymentBoundary(db:pg.PoolClient,id:string,pre
  if(key==='Excellent'&&guard?.excellentWithinBaseDuration&&elapsedMs>contract.baseDurationSeconds*1000)key='Satisfactory';
  const late=contract.objectives.deadlineSeconds!==null&&elapsedMs>contract.objectives.deadlineSeconds*1000;
  let dialogue:string=late&&run.loss===0&&next.phase==='completed'?EMPLOYER_CONTEXT_VARIANTS.late[contract.employer]:lines[key];
+ // Presentation-only guards: no changes to settlement classification, wages or XP.
+ if(contract.family==='coal-unloading'&&next.phase!=='abandoned'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished){
+   dialogue=run.loss>0
+    ?"Some of that coal's been lost. You haven't finished unloading. I can't pay you the full amount."
+    : "You haven't finished unloading. I can't pay you the full amount.";
+   if(late)dialogue+=" You're late, too.";
+  }else if(late&&run.loss>0){
+   dialogue="Some of that coal's been lost, and you're late. I can't pay you the full amount.";
+  }else if(late&&run.loss===0&&key==='Failed'){
+   dialogue="You're late. I can't pay you the full amount.";
+  }
+ }
+ if(contract.family==='checking-delivery-records'&&next.phase!=='abandoned'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished){
+   dialogue="You haven't checked all the papers. I can't pay you the full amount.";
+   if(run.loss>0)dialogue+=" There are mistakes in the entries you've checked.";
+   if(late)dialogue+=" You were meant to have these back sooner.";
+  }else if(late&&run.loss>0){
+   dialogue="There are mistakes in these entries, and you were meant to have them back sooner. It'll have to be less than we agreed.";
+  }else if(late&&run.loss===0){
+   dialogue="You were meant to have these back sooner. I'm paying you less.";
+  }
+ }
+ if(contract.family==='strip-condemned-pump'&&next.phase!=='abandoned'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished&&run.loss===0){
+   dialogue="You haven't finished stripping it. I can't pay you the full amount.";
+  }else if(late&&run.loss===0&&next.phase==='completed'){
+   dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }else if(late&&run.loss>0&&next.phase==='completed'){
+   dialogue=lines.Poor+" "+EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }
+ }
+ if(contract.family==='steam-pump-maintenance'&&next.phase!=='abandoned'){
+  const unfinished=next.progressMs<previous.plan.durationMs;
+  if(unfinished){
+   dialogue="You haven't finished the repair. I can't pay you the full amount.";
+   if(late)dialogue+=" You've taken too long on it, too.";
+  }else if(late&&run.loss===0){
+   dialogue=EMPLOYER_CONTEXT_VARIANTS.late[contract.employer];
+  }
+ }
   if(contract.employer==='claudia-cyka'){
    // These are presentation guards only. Settlement results, XP and wages remain unchanged.
    if(key==='Excellent'&&(run.corrections??0)>0)dialogue=MORNING_DRESSINGS_CONTEXT_DIALOGUE.correctedExcellent;

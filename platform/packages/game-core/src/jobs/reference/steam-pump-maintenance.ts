@@ -192,4 +192,4 @@ export const STEAM_PUMP_MAINTENANCE_EMPLOYER_DIALOGUE = {
   "Abandoned": "All right. Leave the tools here.",
 } as const;
 
-export const STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE = "You've taken too long on it.";
+export const STEAM_PUMP_MAINTENANCE_LATE_DIALOGUE = "You've taken too long on it. I'm paying you less.";
