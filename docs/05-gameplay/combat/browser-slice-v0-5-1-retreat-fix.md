@@ -1,5 +1,8 @@
 # Browser Combat v0.5.1 — Premature Human Retreat Fix
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: TESTED LOCAL PATCH (2026-10-20), NOT FINAL ENCOUNTER BALANCE.** Companion `The_Pall_Combat_Browser_Slice_v0_5_1.zip` is delivered through the project conversation; source ZIP is **not committed to this repository**. This is a narrow fix to the standalone v0.5 test harness.
 
 ## Human playtest evidence

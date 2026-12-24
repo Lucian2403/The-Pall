@@ -1,5 +1,8 @@
 # The Pall Combat — Part 5: Enemy AI Decisions, Pressure and Encounter Identity (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: APPROVED AT THE AI DESIGN-PRINCIPLE LEVEL (2026-10-19); NOT IMPLEMENTED OR NUMERICALLY LOCKED.** Builds on the [accepted combat foundation](approved-combat-foundation.md), [approved Initiative principles](initiative-and-intent-proposal.md), [six Standard Action families](standard-action-menu-proposal.md), [Momentum playtest rules](momentum-generation-and-spending-proposal.md) and [approved enemy Momentum parity](enemy-momentum-and-techniques-proposal.md). The user wants **hard, varied fights with a simple shared combat core** and requires **2–3 low-stakes and 2–3 high-end-game worked examples** for each new design system. This proposal has three of each. The late-game cases are hypothetical stress tests, not approved lore, content or weapon data.
 
 ## 1. Design judgment: difficult is not the same as clairvoyant

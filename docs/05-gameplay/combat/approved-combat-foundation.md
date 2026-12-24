@@ -1,5 +1,8 @@
 # The Pall Combat — Accepted Foundation (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: APPROVED PRINCIPLES (2026-10-19); DETAILS AND NUMERICAL BALANCE STILL OPEN.** The user accepted the critique/revised approach in [Part 1's discussion record](../../archive/history/05-gameplay/combat/core-turns-actions-initiative-momentum-proposal.md) and stated the primary design goal: **individual fights should be demanding and as varied as their circumstances justify, without a complicated core**. This approval does **not** lock every suggested number, attack name, submechanic or untested balance value.
 
 ## Essential design identity
