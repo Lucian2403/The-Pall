@@ -1,5 +1,8 @@
 # The Pall Combat — Part 3: The Standard Action Menu (APPROVED FAMILIES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: SIX STANDARD ACTION FAMILIES ACCEPTED IN PRINCIPLE (2026-10-19); MOMENTUM NUMBERS AND TRIGGERS NOT YET LOCKED.** The user accepted the proposed six-command menu but explicitly wants to review how **Basic Strike and Basic Guard generate Momentum** before approving those details. Both can and should earn Momentum when relevant under the [Part 4 Momentum discussion proposal](momentum-generation-and-spending-proposal.md); this document never bans their income. Numerical action costs, attack/guard rewards, recovery, damage, movement and balancing remain OPEN. The user requests **2–3 beginner and 2–3 high-end-game examples** in future system drafts; this file includes three of each.
 
 ## 1. Design verdict
