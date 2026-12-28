@@ -1,5 +1,8 @@
 # The Pall Combat — Part 9: Wounds, Bleeding, Incapacitation and Treatment (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: USER-APPROVED DESIGN PRINCIPLES (2026-10-20); NOT IMPLEMENTED OR NUMERICALLY LOCKED.** Builds on [Part 6 — APPROVED damage / protection / injuries](damage-protection-injuries-proposal.md), [Part 8 — APPROVED Stamina / Composure / conditions](stamina-fatigue-composure-stress-focus-proposal.md), [Character Health](../../01-player/character-system.md), [Medicine skills](../../01-player/skills-progression.md), and the [LOCKED six-origin clinic policy](../onboarding/shared-clinic-examination-policy.md). **Three beginner and three late-game examples** are included. All numeric bleed rates, treatment effects and thresholds here are **trial candidates only**. This is a game-system design for The Pall, not medical guidance.
 
 ## Design objective

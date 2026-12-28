@@ -1,5 +1,8 @@
 # The Pall Combat — Part 7: Hit Chance, Aimed Attacks and Combat Skills (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: USER-APPROVED DESIGN PRINCIPLES — 2026-10-19; NOT IMPLEMENTED. All trial numbers and untested formulas remain OPEN TO BALANCING.** Follows [Part 5 AI — approved principles](enemy-ai-decision-system-proposal.md) and [Part 6 Damage / Protection / Injuries — approved architecture](damage-protection-injuries-proposal.md). The objective is **demanding combat with one readable accuracy calculation**, not a maze of invisible independent dice. All accuracy values below are **hypothetical testing fixtures**, not actual weapon stats, NPC balancing or approved skill coefficients. Per user request: **three concrete beginner examples and three hypothetical high-end-game examples**.
 
 ## 1. Recommended core philosophy

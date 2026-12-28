@@ -1,5 +1,8 @@
 # The Pall Combat — Part 2: Initiative, Intent and Encounter Variety (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: APPROVED PRINCIPLES (2026-10-19).** The user accepted the recommended Initiative, committed telegraphs, Guard preparation and basic Move/Reposition as one zero-Momentum Standard Action, and a lightweight relative-position design. **The former discussion text below is retained as the design rationale and still flags untested options and numerical TBDs; acceptance does not approve every speculative setting or an additional Evasive Step button.** Goals: every turn offers a rational decision, the enemy can't cheat after seeing player input, and the same small action set creates different fights.
 
 ## 1 — One initiative order, not three competing speed systems

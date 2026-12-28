@@ -1,5 +1,8 @@
 # The Pall Combat — Part 4: Momentum Generation, Spending and Decay (APPROVED PROTOTYPE)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: APPROVED MECHANICS AND PROTOTYPE CONFIGURATION (2026-10-19); NUMERICAL VALUES SUBJECT TO BALANCE TESTING.** The user endorsed Basic Strike and Basic Guard generating Momentum on meaningful results and accepted the complementary NPC Momentum rules. **Prototype only:** +10 on meaningful Basic Strike impact, +8 on a Guard that actually mitigates a threat, +5 on an actual attack avoided by Move, 0–100 encounter-local meter, zero opening Momentum, no passive decay, reset after battle. Starter spenders and cost bands are approved as prototype directions, **not final abilities, effects or balance**. Damage, equipment, Health, attack timing and injury details remain open.
 
 **User's design objective:** fights should be demanding and often feel distinct **while remaining simple at the core**. The same income rules apply to inexperienced and veteran characters, animals/humans as applicable, and opponents. An invented separate subskill or a complex per-enemy combo meter is not required.

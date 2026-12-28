@@ -1,5 +1,8 @@
 # Narrative hit locations — version 0.5.1 combat
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 The player still selects exactly **Head**, **Torso** or **Limbs**. The names below are descriptions of a successfully resolved hit, not separate hit targets, damage rules or wounds.
 
 ## Human anatomy

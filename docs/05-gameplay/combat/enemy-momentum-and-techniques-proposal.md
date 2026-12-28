@@ -1,5 +1,8 @@
 # The Pall Combat — NPC Momentum and Special Techniques (APPROVED PRINCIPLES)
 
+> **December 2026 consolidation:** [Universal Combat Foundation](universal-combat-foundation.md) controls approved design wherever this older document conflicts. The original text below is retained for historical rationale or implementation reference, not as a competing numerical specification. Existing approved rules not changed by the consolidation remain applicable.
+
+
 **Status: APPROVED PRINCIPLES (2026-10-19); NUMBERS AND NAMED ABILITIES REMAIN PLAYTEST CANDIDATES.** The user accepted **the same Momentum mechanics for enemy NPCs and players, individual enemy pools, readable enemy Momentum, appropriate differentiated techniques and honest one-action combat**. Human, animal and trained-elite action choices differ by capabilities and motivations, not cheated resources. The exact visibility format (number vs visual band), individual NPC loadouts, proposed Hook and Pull / Driving Blow techniques, AI weights and all combat numerical balance remain TBD. See [Part 4 approved prototype](momentum-generation-and-spending-proposal.md).
 
 ## Design principle
