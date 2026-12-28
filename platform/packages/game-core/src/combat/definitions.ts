@@ -161,8 +161,10 @@ export const BALANCING_CANDIDATES = Object.freeze({
     speed:Object.freeze({minor:1,moderate:2,severe:3})}),
   /** Near-distance withdrawal success chance (Addendum A1, provisional). */
   withdrawNearChance:0.5,
-  /** Arms experience by outcome (Addendum A2, provisional). */
-  combatXp:Object.freeze({victory:25,defeat:10,withdrawal:5,insufficient:0}),
+  /** Base Arms experience by outcome before the learning-difficulty curve (Addendum B, provisional). */
+  combatXp:Object.freeze({victory:250,defeat:100,withdrawal:50,insufficient:0}),
+  /** Recommended Arms level of an encounter when its template does not define one (provisional). */
+  defaultRecommendedArms:5,
 });
 
 /* ---------- Abilities (section 4) ---------- */

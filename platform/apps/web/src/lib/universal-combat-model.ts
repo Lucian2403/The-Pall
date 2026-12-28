@@ -10,7 +10,7 @@ export type CombatInspectorData={
 };
 export type FoundationAction=
   |{type:'attack';zone:string}|{type:'ability';ability:string;zone:string}|{type:'guard'}
-  |{type:'reposition';to:'closer'|'farther'|'cover'}|{type:'recover';mode:'breath'|'nerves'}
+  |{type:'reposition';to:'closer'|'farther'|'cover'|'leave_cover'}|{type:'recover';mode:'breath'|'nerves'}
   |{type:'focus'}|{type:'use';item:'bandage'}|{type:'switch';weapon:string}
   |{type:'reload';ammoType?:string}|{type:'clear_malfunction'}|{type:'withdraw'}|{type:'yield'};
 export type CombatActionEntry={
@@ -47,7 +47,8 @@ export type FoundationCombatView={
     outcome:string|null;endReason:string|null;
     state:{hp:number;stamina:number;composure:number;fatigue:number;
       injuries:{zone:string;severity:string}[];bleeds:{perRound:number}[]};
-    experience:{meaningful:boolean;meaningfulActions:number;armsXp:number;practice:boolean;
+    experience:{meaningful:boolean;meaningfulActions:number;armsXp:number;baseXp:number;
+      learningPercent:number;recommendedArms:number;armsLevel:number;practice:boolean;
       reason:'victory'|'defeat'|'withdrawal'|'insufficient'|'practice';
       specialisationCredits:Record<string,number>};
   };

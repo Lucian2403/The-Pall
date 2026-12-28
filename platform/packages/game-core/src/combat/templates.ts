@@ -77,6 +77,8 @@ export type NpcTemplate=Readonly<{
   /** Controlled variation: inclusive integer ranges chosen once per encounter and then stored. */
   variation?:Readonly<{maxHealth?:readonly [number,number];maxStamina?:readonly [number,number]}>;
   anatomy:'human'|'quadruped';
+  /** Recommended Arms level for the learning-difficulty curve (provisional). */
+  recommendedArms?:number;
   weapons:readonly {code:string;loaded?:number}[];active:string;
   armour:readonly {code:string}[];cartridges?:number;
   distance:'contact'|'close'|'near'|'far';
@@ -104,7 +106,7 @@ export const NPC_TEMPLATES:Readonly<Record<string,NpcTemplate>>=Object.freeze({
   'practice-hammer':{id:'practice-hammer',name:'Practice Opponent (hammer)',
     behaviour:behaviour({experience:'veteran',riskTolerance:.8,surrenderTendency:.1,guardPreference:.25,objective:'aggression'}),
     attributes:{STR:5,DEX:5,INT:5,RES:5},skills:{Melee:1,Pistols:0,Rifles:0,Defense:2},
-    maxHealth:50,maxStamina:100,maxComposure:90,anatomy:'human',
+    maxHealth:50,maxStamina:100,maxComposure:90,anatomy:'human',recommendedArms:10,
     weapons:[{code:'fixture_hammer'}],active:'fixture_hammer',armour:[{code:'fixture_coat'}],distance:'close'},
 });
 

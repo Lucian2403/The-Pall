@@ -114,6 +114,20 @@ test('only authenticated owners can use the routes; the dev harness validates it
   assert.deepEqual((await call('GET',`/api/characters/${id}/combat`)).body,{active:false});
 });
 
+test('the action validator and engine accept entering and leaving cover through the route',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  const first=(await start(id,'practice-dagger','near',{cover:true})).body;
+  assert.equal(first.player.cover,false);
+  const entered=await turn(id,first,{type:'reposition',to:'cover'});
+  assert.equal(entered.status,200,JSON.stringify(entered.body));
+  assert.equal(entered.body.player.cover,true);
+  const left=await turn(id,entered.body,{type:'reposition',to:'leave_cover'});
+  assert.equal(left.status,200,JSON.stringify(left.body));
+  assert.equal(left.body.player.cover,false);
+  assert.equal((await turn(id,left.body,{type:'reposition',to:'sideways'})).status,400);
+});
+
 test('fixture loadout creates real inventory rows and the loadout panel reports effective numbers',async()=>{
   const id=await newCharacter();
   const granted=await loadout(id);
@@ -225,10 +239,14 @@ test('a full encounter settles once: Health, resources, wounds, equipment, ammun
   const baton=(await items(id)).find(r=>r.item_code==='fixture_baton');
   assert.ok(baton.current_durability<100);                           // melee wear persisted (fractional)
   const xpAfter=(await loadActiveProgression(pool as never,id)).state.xp.Arms;
-  const expected=BigInt(settlement.experience.armsXp);
-  assert.equal(settlement.experience.reason===('insufficient')?0n:expected,expected);
-  assert.equal(xpAfter.numerator,String(BigInt(xpBefore.numerator)+expected));
-  assert.ok(expected>0n,'a full fight with real exchanges earns experience');
+  const earned=settlement.experience.armsXpExact;
+  assert.equal(settlement.experience.reason==='victory'||settlement.experience.reason==='defeat'||settlement.experience.reason==='withdrawal',true);
+  // Base reward times the existing learning-difficulty multiplier (permanent 25 % floor), once.
+  assert.equal(settlement.experience.armsXp,settlement.experience.baseXp*settlement.experience.learningPercent/100);
+  assert.ok(settlement.experience.learningPercent>=25&&settlement.experience.learningPercent<=150);
+  const asNumber=(x:{numerator:string;denominator:string})=>Number(x.numerator)/Number(x.denominator);
+  assert.ok(Math.abs(asNumber(xpAfter)-asNumber(xpBefore)-asNumber(earned))<1e-6);
+  assert.ok(asNumber(earned)>0,'a full fight with real exchanges earns experience');
   // Replaying the final request id returns the saved response and awards nothing twice.
   const last=(await pool.query('SELECT request_id FROM player_character_universal_combat_receipts WHERE character_id=$1 ORDER BY created_at DESC LIMIT 1',[id])).rows[0];
   const replay=await call('POST',`/api/characters/${id}/combat/turn`,{requestId:last.request_id,expectedRevision:finished.revision-1,action:pickAttack(finished)});
@@ -348,7 +366,9 @@ test('defeat in a city encounter: the player chooses Home or the Clinic; other a
   assert.equal(view.outcome,'defeat');
   assert.equal(view.recovery.state,'pending');
   assert.deepEqual(view.recovery.options,['home','clinic']);
-  assert.equal(view.settlement.experience.reason==='insufficient'||view.settlement.experience.armsXp===10,true);
+  assert.equal(view.settlement.experience.reason==='insufficient'||
+    (view.settlement.experience.baseXp===100&&
+     view.settlement.experience.armsXp===100*view.settlement.experience.learningPercent/100),true);
   // Coexistence: nothing else can run while the recovery choice is pending.
   assert.equal(await combatBlocks(pool as never,id),true);
   assert.equal((await start(id,'practice-dagger')).status,409);

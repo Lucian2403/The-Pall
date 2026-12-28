@@ -170,6 +170,9 @@
               <div><dt>Injuries</dt><dd>{view.settlement.state.injuries.length}</dd></div>
               <div><dt>Bleeding</dt><dd>{view.settlement.state.bleeds.reduce((n,b)=>n+b.perRound,0)} per round</dd></div>
               <div><dt>Arms experience</dt><dd data-testid="xp">{view.settlement.experience.armsXp}</dd></div>
+              {#if view.settlement.experience.baseXp>0}
+                <div><dt>Learning</dt><dd data-testid="xp-learning">{view.settlement.experience.baseXp} base × {view.settlement.experience.learningPercent}% (Arms {view.settlement.experience.armsLevel} vs recommended {view.settlement.experience.recommendedArms})</dd></div>
+              {/if}
               <div><dt>Meaningful actions</dt><dd>{view.settlement.experience.meaningfulActions}</dd></div>
               <div><dt>Basis</dt><dd data-testid="xp-reason">{XP_REASON[view.settlement.experience.reason]}</dd></div>
             </dl>

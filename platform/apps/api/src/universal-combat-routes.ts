@@ -45,7 +45,7 @@ export function parseAction(value:unknown):Action{
          typeof a.ability!=='string'||!ABILITY_IDS.includes(a.ability))throw Error('invalid_action');
       return {type:'ability',ability:a.ability as never,zone:a.zone};
     case 'reposition':
-      if(!hasOnly(a,['type','to'])||!['closer','farther','cover'].includes(a.to as string))throw Error('invalid_action');
+      if(!hasOnly(a,['type','to'])||!['closer','farther','cover','leave_cover'].includes(a.to as string))throw Error('invalid_action');
       return {type:'reposition',to:a.to as 'closer'};
     case 'recover':
       if(!hasOnly(a,['type','mode'])||(a.mode!=='breath'&&a.mode!=='nerves'))throw Error('invalid_action');

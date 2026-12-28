@@ -1,8 +1,8 @@
 # The Pall — Universal Combat Foundation
 
-**Decision record — 2026-12-24, with approved corrections (Addendum A, 2026-12-28). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
+**Decision record — 2026-12-24, with approved corrections (Addendum A and Addendum B, 2026-12-28). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
 
-> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery.
+> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery. **Addendum B (section 13B) supersedes Addendum A where it differs**: the experience amounts and the learning-difficulty scaling, specialisation progression, and the malfunction check on automatic misses.
 
 This consolidates the December universal-combat discussions and the final four approved subjects (injuries, initiative, contextual NPC behaviour, settlement). It is the controlling combat design wherever it expressly supersedes the October proposals or browser v0.5.1 behaviour. Existing approved mechanics, onboarding outcomes, character/equipment/economy contracts and UI are retained where not changed here. Existing implementation is not proof that a newly approved rule is implemented.
 
@@ -331,16 +331,16 @@ Approved after the first implementation review. Where a value is marked **provis
 ### A1. Combat mechanics
 
 - **Withdrawal.** Unavailable at Contact and Close. At Near it is probability-based (success chance **provisional**: 50%). At Far it succeeds with certainty if the combatant is still at Far when the action executes; if an earlier action this round changed the distance, the rule for the actual distance applies. A failed attempt still spends the action and its movement Stamina. Withdrawal ends the encounter as a withdrawal.
-- **Evasive repositioning (replaces the earlier "cancelled before any roll" wording).** A committed attack executes even if the target has moved outside valid reach; the result is an automatic miss. It consumes the applicable Stamina, Momentum, ammunition and durability exactly as a normal attack would. No hit, malfunction or injury roll is made. A successful evasion (the move that took the target out of reach) awards the mover +5 Momentum. If the attacker is incapacitated before its action executes, the action is cancelled and consumes nothing.
+- **Evasive repositioning (replaces the earlier "cancelled before any roll" wording).** A committed attack executes even if the target has moved outside valid reach; the result is an automatic miss. It consumes the applicable Stamina, Momentum, ammunition and durability exactly as a normal attack would. No hit or injury roll is made. **Addendum B1: a ranged weapon still takes the ordinary firearm malfunction check; on a malfunction no shot is fired, so ammunition and durability are not consumed, while the committed Stamina and Momentum and the evader's rewards stand.** A successful evasion (the move that took the target out of reach) awards the mover +5 Momentum. If the attacker is incapacitated before its action executes, the action is cancelled and consumes nothing.
 - **Bleeding.** Each wound's bleeding is stored individually and persists. The total taken per round is the cumulative sum capped at **12 HP**.
 - **Cover.** Incoming ranged attacks lose **50** percentage points of accuracy; a combatant attacking with a ranged weapon from cover loses **15** percentage points. Melee is unaffected both ways. Entering or leaving available cover costs one Reposition action. Attacking does not remove cover. A distance Reposition leaves cover as part of that action. Cover requires an actual available object.
 - **Firearm malfunction.** While a malfunction is present the weapon cannot fire, reload or change ammunition type. Switching weapons stays available. Clear Malfunction is unchanged (section 5).
 - **Bandages.** One bandage treats one bleeding wound, the most severe first. It restores no Health and removes no injury penalty.
 - **Equipment quality.** The existing quality system is preserved. No combat-specific quality modifiers are added now (deferred, A5).
 
-### A2. Combat experience (provisional values)
+### A2. Combat experience (provisional values; amounts and specialisation wording superseded by Addendum B2 and B3)
 
-| Outcome | Arms experience (**provisional**) |
+| Outcome | Arms experience (**provisional**, superseded by B2) |
 | --- | ---: |
 | Victory | 25 |
 | Defeat | 10 |
@@ -367,9 +367,35 @@ An active combat, or a defeat awaiting recovery, blocks employment commands, tra
 
 First Aid Pack; additional combat-specific equipment quality modifiers; Danger Zone rescue and debt mechanics.
 
+## 13B. Addendum B — approved corrections (2026-12-28)
+
+### B1. Implementation defects
+
+- Entering and leaving cover (`reposition` to `cover` and `leave_cover`) are accepted by the API action validator and the frontend action model, like every other action in section 13A.
+- The ordinary firearm malfunction check applies to a committed ranged attack that misses automatically after evasive repositioning (A1).
+
+### B2. Combat experience calibration (provisional, pending gameplay calibration)
+
+| Outcome | Base Arms experience (**provisional**) |
+| --- | ---: |
+| Victory | 250 |
+| Defeat | 100 |
+| Withdrawal | 50 |
+| Insufficient participation | 0 |
+
+- The base is multiplied by the existing learning-difficulty curve (`skills-progression.md`, "Learning difficulty") using the character's Arms level against the **encounter's recommended Arms level**: 150% at five or more levels below, 100% when equal, 75% five above, 50% ten above, and the **permanent 25% floor** from twenty levels above. This is the same function employment uses; no other reduction is added.
+- Each encounter template carries its recommended Arms level (**provisional**; default 5 as for novice employment, veteran opponents 10).
+- The minimum of two meaningful actions, award exactly once at settlement, and the exclusion of practice encounters are unchanged (A2).
+
+### B3. Specialisation progression (existing architecture retained)
+
+- One Arms experience pool. There are no specialisation experience pools and no new progression system.
+- The encounter records participation credit for Melee, Pistols, Rifles and Defense from the successful actions actually taken (A2), only when overall participation is meaningful and the encounter is not practice. The credit is evidence of relevant practice, not experience and not a rank.
+- Specialisation ranks advance sequentially through their existing qualification requirements (`skills-progression.md`, "Ordinary specialization rank qualification"). Reaching a Major Skill level establishes eligibility only; combat never advances a rank automatically.
+
 ## 14. Boundary register: unresolved / provisional / future / superseded
 
-**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, outside-combat bleeding ticking and treatment details (the 12 HP per-round cap is approved, A1), discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts (values in A2 are provisional), Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
+**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, outside-combat bleeding ticking and treatment details (the 12 HP per-round cap is approved, A1), discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts (values in A2 are provisional, recalibrated in B2), Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
 
 **Future only:** Rapid Reload mastery (highest rank matching Pistols/Rifles; proposed 35 Momentum, reload then one normal shot in the same action, slower than normal shot, actual ammo, ordinary hit/damage, NPC parity). Shared ability/effect representation can support combined actions but this is not a novice ability or current catalogue requirement. Speculative Dune-like aura shielding using Pall-zone resources is a future mid/endgame technology concept, not a conventional shield or approved current mechanic. Mechanical anatomy is hypothetical capability, not a new enemy catalogue.
 

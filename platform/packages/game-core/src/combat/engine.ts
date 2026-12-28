@@ -11,6 +11,9 @@ import type {AbilityId,Distance,DamageType} from './definitions.js';
 import {
   bleedDamageThisRound,bleedingPossible,clamp,injuryBandFor,wearDurability,
 } from './formulas.js';
+import {employmentLearningPercent} from '../jobs/employment-rules.js';
+import {exactXp} from '../character/progression.js';
+import type {ExactXp} from '../character/progression.js';
 import {decideNpcAction} from './npc.js';
 import {
   actionSpeedFor,armourCovering,attackStaminaFor,focusTurns,fatigueClass,legality,
@@ -34,7 +37,7 @@ export type ActorSetup={
 };
 export type EncounterSetup={
   id:string;seed:number;distance?:Distance;terrain?:{cover:boolean};
-  practice?:boolean;recovery?:readonly ('home'|'clinic')[];
+  practice?:boolean;recovery?:readonly ('home'|'clinic')[];recommendedArms?:number;
   player:ActorSetup;enemy:ActorSetup;
 };
 
@@ -65,6 +68,7 @@ export function newEncounter(setup:EncounterSetup):EncounterState{
     player:createActor(setup.player),enemy:createActor(setup.enemy),
     intent:null,events:[],receipts:[],settled:false,
     practice:setup.practice??false,recovery:setup.recovery??[],
+    recommendedArms:setup.recommendedArms??BALANCING_CANDIDATES.defaultRecommendedArms,
   };
   s.intent=commitIntent(s);
   return s;
@@ -183,16 +187,26 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(!check.ok){
     if(check.code==='out_of_reach'){
       // Addendum A1: the committed attack still executes and misses automatically. Stamina,
-      // Momentum, ammunition and durability are consumed; no hit, malfunction or injury roll.
+      // Momentum, ammunition and durability are consumed; no hit or injury roll. A ranged weapon
+      // still takes the normal malfunction check: on a malfunction no shot is fired.
       const weapon=weaponOf(a);
       payAttackCosts(s,who,abilityId);
       a.stats.attacks++;
+      let malfunctioned=false;
       if(weapon.profile.ranged){
-        weapon.loaded=Math.max(0,weapon.loaded-1);
-        wearWeapon(weapon,weapon.profile.wear==='bow'?BALANCING_CANDIDATES.weaponWear.bowRelease
-          :BALANCING_CANDIDATES.weaponWear.firearmDischarge);
+        const pp=previewAttack(s,who,action.zone,abilityId).malfunctionPp;
+        if(nextRandom(s)*100<pp){
+          malfunctioned=true;
+          weapon.malfunction=true;
+          log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,'weapon',
+            {actor:who,condition:'malfunction',chancePp:pp,automatic:true});
+        }else{
+          weapon.loaded=Math.max(0,weapon.loaded-1);
+          wearWeapon(weapon,weapon.profile.wear==='bow'?BALANCING_CANDIDATES.weaponWear.bowRelease
+            :BALANCING_CANDIDATES.weaponWear.firearmDischarge);
+        }
       }else wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
-      log(s,`${poss(s,who)} ${weapon.name} attack misses: the target is no longer within reach.`,
+      if(!malfunctioned)log(s,`${poss(s,who)} ${weapon.name} attack misses: the target is no longer within reach.`,
         'miss',{actor:who,reason:'out_of_reach',ability:abilityId,automatic:true});
       if(ctx.legalAtStart[who]&&ctx.moved[target]&&!ctx.moveRewarded[target]){
         ctx.moveRewarded[target]=true;
@@ -473,22 +487,35 @@ export type SettlementResult={
     ammunition:Record<string,number>;
   };
   experience:{
-    meaningful:boolean;meaningfulActions:number;armsXp:number;
-    /** Successful relevant actions by skill, from the whole encounter (not the weapon held at the end). */
+    meaningful:boolean;meaningfulActions:number;
+    /** Base reward before the learning curve, the curve's multiplier as a percentage, and the result. */
+    baseXp:number;learningPercent:number;recommendedArms:number;armsLevel:number;
+    armsXp:number;armsXpExact:ExactXp;
+    /** Successful relevant actions by skill, from the whole encounter (not the weapon held at the end).
+     * Participation credit only: it neither pays XP nor advances a specialisation rank. */
     specialisationCredits:Record<string,number>;practice:boolean;
     reason:"victory"|"defeat"|"withdrawal"|"insufficient"|"practice";
   };
   /** Defeat recovery: where the player may wake up. Empty when the encounter offers none. */
   recovery:{pending:boolean;options:readonly ("home"|"clinic")[]};
 };
-/** Persistent consequences. Momentum, distance and initiative reset; nothing is refilled or repaired. */
-export function settlementOf(s:EncounterState,side:Side='player'):SettlementResult{
+/** Persistent consequences. Momentum, distance and initiative reset; nothing is refilled or repaired.
+ * `armsLevel` is the character's raw Arms level; the existing learning-difficulty curve (permanent
+ * 25 % floor) compares it with the encounter's recommended Arms level. */
+export function settlementOf(s:EncounterState,side:Side='player',armsLevel?:number):SettlementResult{
   if(s.status!=='finished')throw new FoundationCombatError('Encounter is not finished','not_finished');
   const a=s[side];
   const meaningful=a.stats.meaningful>=MIN_MEANINGFUL_ACTIONS;
   const xpTable=BALANCING_CANDIDATES.combatXp;
   const kind=s.outcome==="victory"?"victory":s.outcome==="escaped"?"withdrawal":"defeat";
   const reason=s.practice?"practice":meaningful?kind:"insufficient";
+  const eligible=reason!=="practice"&&reason!=="insufficient";
+  const recommended=s.recommendedArms??BALANCING_CANDIDATES.defaultRecommendedArms;
+  const level=armsLevel??recommended;
+  const learning=employmentLearningPercent(level,recommended);
+  const learningPercent=Number(learning.numerator)/Number(learning.denominator);
+  const xp=eligible
+    ?exactXp(BigInt(xpTable[kind])*BigInt(learning.numerator),BigInt(learning.denominator)):exactXp(0n);
   const defeated=side==="player"&&s.outcome==="defeat";
   return {
     outcome:s.outcome,endReason:s.endReason,
@@ -501,8 +528,10 @@ export function settlementOf(s:EncounterState,side:Side='player'):SettlementResu
       ammunition:Object.fromEntries(Object.entries(a.ammunition).map(([k,v])=>[k,v.count])),
     },
     experience:{meaningful,meaningfulActions:a.stats.meaningful,
-      armsXp:reason==="practice"||reason==="insufficient"?0:xpTable[kind],
-      specialisationCredits:{...a.stats.credits},practice:s.practice,reason},
+      baseXp:eligible?xpTable[kind]:0,learningPercent:Math.round(learningPercent*100*100)/100,
+      recommendedArms:recommended,armsLevel:level,
+      armsXpExact:xp,armsXp:Math.round(Number(xp.numerator)/Number(xp.denominator)*100)/100,
+      specialisationCredits:eligible?{...a.stats.credits}:{},practice:s.practice,reason},
     recovery:{pending:defeated&&s.recovery.length>0,options:[...s.recovery]},
   };
 }

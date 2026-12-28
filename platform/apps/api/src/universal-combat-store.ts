@@ -7,9 +7,9 @@
  * character-first lock hierarchy used by inventory and the onboarding combat).
  */
 import type pg from 'pg';
-import {CONDITION_UNITS_PER_POINT,accumulateXp,exactXp} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT,accumulateXp,rawMajorLevel} from '@the-pall/game-core';
 import {
-  HUMAN_ANATOMY_FOUNDATION,FIXTURE_ITEMS,FoundationCombatError,
+  HUMAN_ANATOMY_FOUNDATION,FIXTURE_ITEMS,FoundationCombatError,NPC_TEMPLATES,
   combatView,instantiateNpc,newEncounter,settlementOf,step,
 } from '@the-pall/game-core/combat-foundation';
 import type {
@@ -182,7 +182,8 @@ export async function startEncounter(db:Db,id:string,options:{
   if((setup.current?.hp??0)<=0)throw new FoundationCombatError('Cannot fight with no Health','no_health');
   const enemy=instantiateNpc(options.template,options.seed);
   const state=newEncounter({id:options.encounterId,seed:options.seed,distance:options.distance??'near',
-    terrain:options.terrain,practice:options.practice??false,recovery:options.recovery??[],player:setup,enemy});
+    terrain:options.terrain,practice:options.practice??false,recovery:options.recovery??[],
+    recommendedArms:NPC_TEMPLATES[options.template]?.recommendedArms,player:setup,enemy});
   await db.query(
     `INSERT INTO player_character_universal_combat(character_id,revision,state,history,status,practice)
      VALUES($1,0,$2::jsonb,'[]'::jsonb,'active',$3)
@@ -261,7 +262,8 @@ async function persistEquipment(db:Db,id:string,state:EncounterState){
 }
 
 async function settle(db:Db,id:string,state:EncounterState):Promise<SettlementResult>{
-  const result=settlementOf(state,'player');
+  const progression=!state.practice&&await progressionActive(db)?await loadActiveProgression(db,id):null;
+  const result=settlementOf(state,'player',progression?rawMajorLevel(progression.state.xp.Arms):undefined);
   const s=result.state;
   await db.query('UPDATE player_characters SET current_health=$2 WHERE id=$1',[id,Math.max(0,Math.min(s.hp,state.player.definition.maxHealth))]);
   const session=await ConditionSession.open(db,id);
@@ -275,10 +277,11 @@ async function settle(db:Db,id:string,state:EncounterState):Promise<SettlementRe
       revision=player_character_combat_wounds.revision+1,updated_at=NOW()`,
     [id,JSON.stringify(s.injuries),JSON.stringify(s.bleeds)]);
   // Arms experience is awarded here and only here, once per encounter; never for practice fights.
-  if(result.experience.armsXp>0&&!state.practice&&await progressionActive(db)){
-    const progression=await loadActiveProgression(db,id);
+  // One Arms pool. Specialisation credit is recorded in the settlement only; ranks advance through
+  // their existing qualification requirements, never from combat experience directly.
+  if(progression&&result.experience.armsXp>0){
     await writeProgression(db,id,progression.revision,{...progression.state,
-      xp:{...progression.state.xp,Arms:accumulateXp(progression.state.xp.Arms,exactXp(BigInt(result.experience.armsXp)))}});
+      xp:{...progression.state.xp,Arms:accumulateXp(progression.state.xp.Arms,result.experience.armsXpExact)}});
   }
   return result;
 }

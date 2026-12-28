@@ -36,17 +36,30 @@ The onboarding encounters (Flint, Owler, Dogman and their clinic continuations) 
 
 Implemented per [section 13A](universal-combat-foundation.md): withdrawal by distance, automatic-miss evasion with full resource use, cumulative 12 HP bleeding cap, ranged-only cover (−50 / −15 pp) with Enter/Leave Cover actions, malfunction blocks reload and ammo changes, one-bandage-one-wound, outcome-based Arms experience (two meaningful actions required, practice fights excluded) and the Home/Clinic defeat choice. Active combat, and a defeat whose recovery is pending, block employment and travel commands, Home rest and rent, and starting another fight; a fight cannot start during employment, rest or travel.
 
-**Provisional values:** Near withdrawal chance 50%; Arms experience 25 / 10 / 5 / 0; the clinic reuses the existing 10 coin fee.
+**Provisional values:** Near withdrawal chance 50%; the clinic reuses the existing 10 coin fee. (Arms experience amounts were recalibrated in Addendum B below.)
 
 **Assumptions where Addendum A is silent**
 
-- Specialisation credit is recorded per successful action in the settlement; only Arms experience is stored, because the progression model has no per-specialisation experience and no new system was added.
+- Specialisation credit is recorded per successful action in the settlement (see Addendum B).
 - "Meaningful" damage means Health actually lost by the target; a Guard that mitigates counts for the guarder, an evasion for the mover.
 - Clinic recovery treats injuries and bleeding and restores Health to maximum (existing clinic behaviour); it requires the fee, otherwise Home remains available. Reserves are not reset by either choice.
 - Recovery changes the character's city location to Home or the Clinic.
 - Practice is the development harness default. Unticking it starts a city encounter with both recovery options and experience.
 
-**Experience compared with employment.** Employment grants about 100 experience per minute of work plus action experience (`employmentWorkloadXp`: duration seconds × 100 / 60, scaled by the learning curve). A 3–5 minute employment job therefore pays about 300–500; a fight of similar length pays 25 on victory, roughly one tenth. The approved provisional table was implemented unchanged; if progression should be comparable, the combat values (or a learning-curve scaling like employment's) need a design decision.
+## Addendum B corrections (2026-12-28)
+
+Implemented per [section 13B](universal-combat-foundation.md).
+
+- `leave_cover` is accepted by `parseAction` (API) and the `FoundationAction` model (web); an integration test drives enter and leave cover through the route.
+- A committed ranged attack that misses automatically after an evasion rolls the normal malfunction chance from `previewAttack`. On a malfunction nothing is fired, so ammunition and durability are kept; Stamina, Momentum and the evader's +5 Momentum, meaningful action and Defense credit are unchanged.
+- **Arms experience:** base 250 victory, 100 defeat, 50 withdrawal, 0 for insufficient participation, multiplied by `employmentLearningPercent(armsLevel, recommendedArms)` (the same curve employment uses, permanent 25% floor). `settlementOf(state,'player',armsLevel)` returns `baseXp`, `learningPercent`, `recommendedArms`, `armsLevel`, the display `armsXp` and the exact fraction `armsXpExact`; the store accumulates the exact fraction into the single Arms pool once, never for practice or fewer than two meaningful actions. The Arms level is read from the progression record at settlement, which equals the level at the start because no other XP can be earned during combat.
+- **Recommended Arms level** is `recommendedArms` on the encounter (templates; default 5, `practice-hammer` 10; **provisional**).
+- **Specialisation:** one Arms pool only. Credit for Melee, Pistols, Rifles and Defense is recorded in the settlement from successful actions, and only when participation is meaningful and the fight is not practice. Nothing writes a specialisation rank or per-specialisation experience: ranks keep advancing through their existing qualification requirements, and Major Skill levels give eligibility only.
+- The Codex, the settlement panel (base × learning %, Arms level against recommended) and the Persistence section were updated.
+
+**Provisional values:** 250 / 100 / 50 base experience; recommended Arms levels 5 and 10; Near withdrawal 50%.
+
+**Experience compared with employment.** Employment pays about 100 experience per minute at equal level. A victory now pays 250 (about 2.5 employment-minutes) at the recommended level, 375 for a character five or more levels below, 187.5 ten above and 62.5 at the 25% floor. Defeat pays 40% of a victory and withdrawal 20%. Combat is a few minutes of play, so the reward is comparable to a short employment shift without a new experience system.
 
 ## Deferred, not implemented
 

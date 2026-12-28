@@ -81,6 +81,35 @@ test('evasion: the committed attack still executes, misses automatically and con
   assert.equal(t.player.stats.credits.Defense,1);
 });
 
+test('evasion: an automatically missing firearm attack takes the normal malfunction check',()=>{
+  const rifle=(baseMalfunctionPp)=>({kind:'weapon',family:'rifle',label:'Rifle',specialization:'Rifles',damageType:'ballistic',attackProfile:'ballistic',
+    damageMin:25,damageMax:30,accuracyPp:70,baseStamina:8,baseSpeed:3,handling:'DEX',strengthDamage:false,wear:'firearm',
+    ranged:{ammoType:'rifle_round',capacity:5,baseMalfunctionPp}});
+  const run=(pp,seed=4)=>{
+    const s=base({distance:'close',seed,playerWeapons:[weapon('pd',dagger)],
+      enemyWeapons:[weapon('rf',rifle(pp),{loaded:5,loadedAmmoType:'rifle_round',durability:{current:100,max:100}})]});
+    s.intent={action:{type:'attack',zone:'torso'},signal:'threatening',tell:'x',actionSpeed:3};
+    return {s,t:turn(s,{type:'reposition',to:'closer'})};
+  };
+  const {s,t}=run(100);
+  assert.equal(t.distance,'contact');
+  const gun=t.enemy.weapons[0];
+  assert.equal(gun.malfunction,true);
+  assert.equal(gun.loaded,5);                                              // no shot fired, nothing consumed
+  assert.equal(gun.durability.current,100);
+  assert.ok(t.events.some(e=>e.condition==='malfunction'&&e.actor==='enemy'&&e.automatic===true));
+  assert.ok(!t.events.some(e=>e.kind==='miss'&&e.actor==='enemy'));
+  assert.ok(t.enemy.stamina<s.enemy.stamina);                              // the committed Stamina is still spent
+  assert.equal(t.player.momentum,C.MOMENTUM.move);                         // evasion rewards are kept
+  assert.equal(t.player.stats.evasions,1);assert.equal(t.player.stats.credits.Defense,1);
+  const clean=run(0).t.enemy.weapons[0];
+  assert.deepEqual([clean.malfunction,clean.loaded],[false,4]);
+  // The chance comes from the ordinary preview, so a mid-range value malfunctions some of the time.
+  let hits=0;
+  for(let seed=1;seed<=200;seed++)if(run(50,seed).t.enemy.weapons[0].malfunction)hits++;
+  assert.ok(hits>40&&hits<160,String(hits));
+});
+
 test('evasion: a technique spends its Momentum; a melee attack wears the weapon as a miss',()=>{
   const s=base({distance:'close',seed:5,playerWeapons:[weapon('pd',dagger)],
     enemyWeapons:[weapon('d2',dagger)],enemyDef:{skills:{Melee:1}}});
@@ -192,19 +221,44 @@ function finished(kind,{meaningful=2,practice=false,recovery=[]}={}){
   s.intent={action:{type:'yield'},signal:'uncertain',tell:'x',actionSpeed:5};
   return turn(s,{type:'recover',mode:'breath'});
 }
-test('experience table: victory 25, defeat 10, withdrawal 5, insufficient participation 0',()=>{
-  assert.deepEqual({...C.BALANCING_CANDIDATES.combatXp},{victory:25,defeat:10,withdrawal:5,insufficient:0});
+test('experience table: base victory 250, defeat 100, withdrawal 50, insufficient participation 0',()=>{
+  assert.deepEqual({...C.BALANCING_CANDIDATES.combatXp},{victory:250,defeat:100,withdrawal:50,insufficient:0});
   const v=C.settlementOf(finished('victory'));
-  assert.deepEqual([v.outcome,v.experience.armsXp,v.experience.reason],['victory',25,'victory']);
+  assert.deepEqual([v.outcome,v.experience.armsXp,v.experience.reason],['victory',250,'victory']);
   const d=C.settlementOf(finished('defeat'));
-  assert.deepEqual([d.outcome,d.experience.armsXp],['defeat',10]);
+  assert.deepEqual([d.outcome,d.experience.armsXp],['defeat',100]);
   const w=C.settlementOf(finished('escaped'));
-  assert.deepEqual([w.outcome,w.experience.armsXp],['escaped',5]);
+  assert.deepEqual([w.outcome,w.experience.armsXp],['escaped',50]);
   for(const kind of ['victory','defeat','escaped']){
     const one=C.settlementOf(finished(kind,{meaningful:1}));
     assert.deepEqual([one.experience.armsXp,one.experience.reason,one.experience.meaningful],[0,'insufficient',false]);
+    assert.deepEqual(one.experience.specialisationCredits,{});
   }
   assert.equal(C.MIN_MEANINGFUL_ACTIONS,2);
+});
+
+test('learning difficulty scales the base reward against the recommended Arms level, with a permanent 25% floor',()=>{
+  const fight=finished('victory');                                      // recommended Arms level defaults to 5
+  assert.equal(fight.recommendedArms,5);
+  const xp=level=>C.settlementOf(fight,'player',level).experience;
+  const expected=[[0,375],[2,325],[4,275],[5,250],[10,187.5],[15,125],[25,62.5],[26,62.5],[60,62.5],[100,62.5]];
+  for(const [level,value] of expected)assert.equal(xp(level).armsXp,value,`Arms ${level}`);
+  assert.deepEqual([xp(5).learningPercent,xp(0).learningPercent,xp(100).learningPercent],[100,150,25]);
+  assert.deepEqual([xp(10).baseXp,xp(10).recommendedArms,xp(10).armsLevel],[250,5,10]);
+  // Exact fractions are what the store accumulates.
+  assert.deepEqual(xp(10).armsXpExact,{numerator:'375',denominator:'2'});
+  // Defeat and withdrawal use the same curve; insufficient participation and practice stay at zero at every level.
+  assert.equal(C.settlementOf(finished('defeat'),'player',100).experience.armsXp,25);
+  assert.equal(C.settlementOf(finished('escaped'),'player',100).experience.armsXp,12.5);
+  assert.equal(C.settlementOf(finished('victory',{meaningful:1}),'player',0).experience.armsXp,0);
+  assert.equal(C.settlementOf(finished('victory',{practice:true}),'player',0).experience.armsXp,0);
+});
+
+test('a veteran template recommends a higher Arms level than a novice opponent',()=>{
+  assert.equal(C.NPC_TEMPLATES['practice-hammer'].recommendedArms,10);
+  assert.equal(C.NPC_TEMPLATES['practice-dagger'].recommendedArms,undefined);   // falls back to the default of 5
+  assert.equal(base().recommendedArms,C.BALANCING_CANDIDATES.defaultRecommendedArms);
+  assert.equal(C.BALANCING_CANDIDATES.defaultRecommendedArms,5);
 });
 
 test('practice encounters award no persistent experience',()=>{
@@ -243,6 +297,7 @@ test('specialisation credit follows successful actions, not the weapon held at s
   const sw=turn(state,{type:'switch',weapon:'r'});
   sw.distance='far';sw.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
   const done=turn(sw,{type:'withdraw'});
+  done.player.stats.meaningful=Math.max(2,done.player.stats.meaningful);    // overall meaningful participation is required
   assert.equal(C.weaponOf(done.player).profile.specialization,'Pistols');   // holding a pistol at the end
   const credits=C.settlementOf(done).experience.specialisationCredits;
   assert.ok(credits.Melee>=1);assert.equal(credits.Pistols,undefined);

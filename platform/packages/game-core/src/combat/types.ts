@@ -87,6 +87,8 @@ export type EncounterState={
   settled:boolean;
   /** Practice encounters award no persistent experience. */
   practice:boolean;
+  /** Recommended Arms level; measures learning difficulty when experience is settled. */
+  recommendedArms?:number;
   /** Where a defeated player may wake up; defined by the encounter. */
   recovery:readonly ('home'|'clinic')[];
 };
