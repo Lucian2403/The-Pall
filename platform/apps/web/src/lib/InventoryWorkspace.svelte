@@ -286,7 +286,7 @@
    {:else if snapshot}
     {#if blockTransfer||blockEquip}<p class="inventory-loading" role="status">Inspection only. Item changes are unavailable during the current activity.</p>{/if}
     {#if record.kind==='inventory'}
-     <InventoryWindow {snapshot} {selected} {selectedId} pending={pending||blockTransfer||blockEquip} {quantity}
+     <InventoryWindow {characterId} {snapshot} {selected} {selectedId} pending={pending||blockTransfer||blockEquip} {quantity}
        onQuantity={(id,n)=>amounts={...amounts,[id]:n}} onSelect={select}
        onEquip={(item,slot)=>{void submit(item,{kind:'equip',slot});}}
        onTransfer={(item,to)=>{void submit(item,{kind:'transfer',to});}}

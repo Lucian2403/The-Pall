@@ -3,7 +3,7 @@
  * player_characters row lock and transaction before opening a session. */
 import type pg from 'pg';
 import {applyImmediateCost, clampCondition, continuousOverexertion, elapsedConditionMs,
-  MAX_CONDITION_UNITS, recoverCondition, remainingBedRestMs, advanceWork, transitionWork,
+  CONDITION_UNITS_PER_POINT, MAX_CONDITION_UNITS, recoverCondition, remainingBedRestMs, advanceWork, transitionWork,
   type WorkPlan,type WorkState,type WorkAction,
   type Condition, type RecoveryContext, type Reserve, type ReserveBandSegment} from '@the-pall/game-core';
 import {CharacterConditionMissing} from './character-condition-store.js';
@@ -93,6 +93,17 @@ export class ConditionSession {
     this.mutable();
     this.state={stamina:MAX_CONDITION_UNITS,composure:MAX_CONDITION_UNITS,
       fatigue:0,stress:0,fatigueRemainder:0,stressRemainder:0};
+    this.markBoundary();
+  }
+  /** Settle a finished encounter: Stamina, Composure and Fatigue keep their remaining
+   * values. The caller owns the character lock and must have reconciled to now. */
+  applyCombatSettlement(points:Readonly<{stamina:number;composure:number;fatigue:number}>){
+    this.mutable();
+    if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
+    const units=(value:number)=>Math.min(MAX_CONDITION_UNITS,
+      Math.max(0,Math.round(value*CONDITION_UNITS_PER_POINT)));
+    this.state={...this.state,stamina:units(points.stamina),composure:units(points.composure),
+      fatigue:units(points.fatigue),fatigueRemainder:0};
     this.markBoundary();
   }
   /** Developer-only instant rest. The authorized adapter owns this decision;

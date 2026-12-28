@@ -87,6 +87,7 @@
     "free-play:migrate": "node --env-file=.env scripts/free-play-migrate.mjs",
     "verify:free-play-entry": "node --import tsx --test scripts/verify-free-play-entry.test.ts",
     "inventory:migrate": "node --env-file=.env scripts/inventory-migrate.mjs",
+    "combat-foundation:migrate": "node --env-file=.env scripts/combat-foundation-migrate.mjs",
     "verify:inventory": "node --import tsx --test scripts/verify-inventory.test.ts",
     "verify:inventory-windows-browser": "node --import tsx scripts/verify-millhand-scenes-browser.mjs --inventory-only",
     "verify:bellrunner-stage1": "node --import tsx --test scripts/verify-bellrunner-stage1.test.ts",

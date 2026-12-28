@@ -1,0 +1,90 @@
+/** Universal Combat Foundation — state shapes. Definitions are static; runtime state is separate. */
+import type {
+  AbilityId,AnatomyProfile,ArmourProfile,DamageType,Distance,InjurySeverity,WeaponProfile,
+} from './definitions.js';
+
+export type Side='player'|'enemy';
+export const other=(side:Side):Side=>side==='player'?'enemy':'player';
+
+export type Attributes=Readonly<{STR:number;DEX:number;INT:number;RES:number}>;
+export type CombatSkills=Readonly<{Melee:number;Pistols:number;Rifles:number;Defense:number}>;
+
+export type NpcExperience='novice'|'trained'|'veteran';
+export type NpcObjective='duty'|'self_preservation'|'aggression';
+/** Behavioural profile: experience, risk tolerance, objective and surrender tendency (0–1). */
+export type NpcBehaviour=Readonly<{
+  experience:NpcExperience;riskTolerance:number;surrenderTendency:number;
+  guardPreference:number;objective:NpcObjective;
+}>;
+
+/** Static definition. Never mutated by an encounter. */
+export type CombatantDefinition=Readonly<{
+  id:string;name:string;kind:'player'|'npc';
+  attributes:Attributes;skills:CombatSkills;
+  maxHealth:number;maxStamina:number;maxComposure:number;
+  anatomy:AnatomyProfile;
+  behaviour?:NpcBehaviour;
+}>;
+
+export type WeaponState={
+  instanceId:string;itemCode:string;name:string;profile:WeaponProfile;
+  durability:{current:number;max:number}|null;
+  loaded:number;loadedAmmoType:string|null;malfunction:boolean;
+};
+export type ArmourState={
+  instanceId:string;itemCode:string;name:string;profile:ArmourProfile;
+  durability:{current:number;max:number}|null;
+};
+export type Injury={zone:string;severity:InjurySeverity;source:DamageType;round:number};
+export type Bleed={zone:string;perRound:number;round:number};
+export type AmmunitionStock={count:number;penetration:number};
+
+/** Runtime state for one combatant. */
+export type ActorState={
+  definition:CombatantDefinition;
+  hp:number;ceiling:number;stamina:number;composure:number;fatigue:number;momentum:number;
+  injuries:Injury[];bleeds:Bleed[];bandages:number;
+  guard:boolean;focusedUntilRound:number;cover:boolean;
+  weapons:WeaponState[];activeWeapon:string|null;
+  armour:ArmourState[];
+  ammunition:Record<string,AmmunitionStock>;
+  /** Counters used for experience and the NPC's honest history. */
+  stats:{attacks:number;hits:number;guards:number;mitigatedGuards:number;
+    damageDealt:number;damageTaken:number;actions:number};
+};
+
+export type Action=
+  |{type:'attack';zone:string}
+  |{type:'ability';ability:AbilityId;zone:string}
+  |{type:'guard'}
+  |{type:'reposition';to:'closer'|'farther'|'cover'}
+  |{type:'recover';mode:'breath'|'nerves'}
+  |{type:'focus'}
+  |{type:'use';item:'bandage'}
+  |{type:'switch';weapon:string}
+  |{type:'reload';ammoType?:string}
+  |{type:'clear_malfunction'}
+  |{type:'withdraw'}
+  |{type:'yield'};
+export type ActionType=Action['type'];
+
+export type CombatEvent={round:number;text:string;kind:string;[key:string]:unknown};
+export type Outcome='victory'|'defeat'|'escaped';
+export type CommittedIntent={action:Action;signal:string;tell:string;actionSpeed:number};
+
+export type EncounterState={
+  schema:'combat-foundation/1';
+  id:string;round:number;revision:number;rng:number;locationSeed:number;
+  status:'active'|'finished';outcome:Outcome|null;endReason:string|null;
+  distance:Distance;terrain:{cover:boolean};
+  player:ActorState;enemy:ActorState;
+  intent:CommittedIntent|null;
+  events:CombatEvent[];receipts:string[];
+  settled:boolean;
+};
+
+export class FoundationCombatError extends Error{
+  constructor(message:string,public readonly code:string='invalid_action'){super(message);}
+}
+
+export type Legality=Readonly<{ok:true}>|Readonly<{ok:false;code:string;reason:string}>;

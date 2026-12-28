@@ -19,6 +19,8 @@ export type InventoryRow={
  rarity_label:string;armour_rating:number;design_status:string;
  damage_rating:string|number;pall_protection:string|number;
  ash_protection:string|number;carry_weight_bonus_kg:string|number;
+ combat_profile?:unknown;loaded_ammo?:number|null;loaded_ammo_type?:string|null;
+ malfunction?:boolean;
 };
 export type Edit=
   |{kind:'update';id:string;quantity:number;location:ItemLocation;equipmentSlot:EquipmentSlot|null}
@@ -68,7 +70,9 @@ export function inventoryView(rows:InventoryRow[],revision:number,storageEnabled
   damageRating:mass(x.damage_rating),pallProtection:mass(x.pall_protection),
   ashProtection:mass(x.ash_protection),carryWeightBonusKg:mass(x.carry_weight_bonus_kg),
   currentDurability:x.current_durability,maxDurability:x.max_durability,
-  designStatus:x.design_status
+  designStatus:x.design_status,
+  combatProfile:x.combat_profile??null,loadedAmmo:x.loaded_ammo??null,
+  loadedAmmoType:x.loaded_ammo_type??null,malfunction:x.malfunction??false
  });
  const equipped=rows.filter(x=>x.location==='equipped');
  const sum=(fn:(item:InventoryRow)=>number)=>round(equipped.reduce(

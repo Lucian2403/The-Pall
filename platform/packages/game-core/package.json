@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./combat-foundation": {
+      "types": "./dist/combat/index.d.ts",
+      "default": "./dist/combat/index.js"
+    },
     "./combat-v0.5.1": {
       "types": "./vendor/combat-v0.5.1/combat.d.mts",
       "default": "./vendor/combat-v0.5.1/combat.mjs"

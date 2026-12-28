@@ -8,7 +8,16 @@ export type Item={
  quantity:number;stackable:boolean;maxStack:number;qualityTier:number;
  weightKg:number;volumeL:number;carryVolumeBonusL:number;
  currentDurability:number|null;maxDurability:number|null;designStatus:string;
+ combatProfile?:CombatProfile|null;loadedAmmo?:number|null;loadedAmmoType?:string|null;malfunction?:boolean;
 };
+/** Read-only copy of the item's combat definition, shown in inspection. */
+export type CombatProfile=
+ |{kind:'weapon';family:string;label:string;damageType:string;attackProfile:string;
+   damageMin:number;damageMax:number;accuracyPp:number;baseStamina:number;baseSpeed:number;
+   ranged?:{ammoType:string;capacity:number;baseMalfunctionPp:number}}
+ |{kind:'armour';slot:string;protection:{blunt:number;sharp:number;ballistic:number};
+   movementMultiplier?:number;movementDiscount?:number}
+ |{kind:'ammunition';ammoType:string;penetration?:number};
 export type Container={
  slotsUsed:number;maxSlots:number;weightKg:number;volumeL:number;
  maxWeightKg:number;maxVolumeL:number;overCapacity:boolean;items:Item[]
@@ -17,7 +26,7 @@ export type EquipmentBonuses={
  armour:number;weaponDamage:number|null;pallProtection:number;ashProtection:number;
  maxWeightKg:number;inventorySlots:number;maxVolumeL:number
 };
-export type InventorySnapshot={revision:number;storageEnabled:boolean;
+export type InventorySnapshot={revision:number;storageEnabled:boolean;combatActive?:boolean;
  pack:Container;chest:Container;equipment:{items:Item[]};bonuses:EquipmentBonuses};
 export type Place='pack'|'home_chest'|'equipped';
 export const equipmentSlots:{id:EquipSlot;label:string;x:number;y:number}[]=[

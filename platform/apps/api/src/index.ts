@@ -24,6 +24,7 @@ import {registerFreePlayRoutes} from './free-play-routes.js';
 import {registerInventoryRoutes} from './inventory-routes.js';
 import {registerMillhandStageRewindRoutes} from './millhand-stage-rewind-routes.js';
 import {registerPersonalJournalRoutes} from './personal-journal-routes.js';
+import {registerUniversalCombatRoutes} from './universal-combat-routes.js';
 import {parseFixtureAction} from '@the-pall/contracts';
 import {advanceFixture} from '@the-pall/game-core';
 
@@ -56,6 +57,7 @@ registerFreePlayRoutes(api);
 registerInventoryRoutes(api);
 registerMillhandStageRewindRoutes(api);
 registerPersonalJournalRoutes(api);
+registerUniversalCombatRoutes(api);
 api.get('/health', async () => ({status: 'ok'}));
 // M0 technical fixture is never part of a publicly bound API.
 const fixtureAllowed=process.env.NODE_ENV!=='production' &&
