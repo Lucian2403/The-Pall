@@ -17,6 +17,10 @@ import type {
   SettlementResult,WeaponState,AmmunitionStock,
 } from '@the-pall/game-core/combat-foundation';
 import {ConditionSession} from './character-condition-service.js';
+import {settleActivity} from './activity-engine.js';
+import {activityRunning} from '@the-pall/game-core';
+import {CLINIC_FEE} from './millhand-clinic-state.js';
+import {HOME_ID} from './shared-home-state.js';
 import {loadActiveProgression,progressionActive,writeProgression} from './character-progression-store.js';
 
 type Db=pg.PoolClient;
@@ -28,6 +32,7 @@ type ItemRow={
 export type CombatRecord={
   revision:number;state:EncounterState;history:CombatEvent[];
   status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null;
+  recoveryState:'none'|'pending'|'recovered';recoveryChoice:'home'|'clinic'|null;
 };
 export const BANDAGE_ITEM_CODE='fixture_bandage';
 
@@ -41,16 +46,29 @@ const itemSelect=`SELECT i.id,i.item_code,i.location,i.equipment_slot,i.quantity
 
 export async function loadRecord(db:Db,id:string,lock=false):Promise<CombatRecord|null>{
   const result=await db.query<{revision:string;state:EncounterState;history:CombatEvent[];
-    status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null}>(
-    `SELECT revision::text,state,history,status,outcome,settlement
+    status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null;
+    recovery_state:'none'|'pending'|'recovered';recovery_choice:'home'|'clinic'|null}>(
+    `SELECT revision::text,state,history,status,outcome,settlement,recovery_state,recovery_choice
      FROM player_character_universal_combat WHERE character_id=$1${lock?' FOR UPDATE':''}`,[id]);
   if(!result.rowCount)return null;
   const r=result.rows[0];
   return {revision:Number(r.revision),state:r.state,history:r.history,status:r.status,
-    outcome:r.outcome,settlement:r.settlement};
+    outcome:r.outcome,settlement:r.settlement,recoveryState:r.recovery_state,recoveryChoice:r.recovery_choice};
 }
-export const hasActiveCombat=async(db:Pick<pg.PoolClient,'query'>,id:string)=>
-  (await db.query(`SELECT 1 FROM player_character_universal_combat WHERE character_id=$1 AND status='active'`,[id])).rowCount===1;
+/** Safe on databases where the combat migration has not run. */
+export const hasActiveCombat=async(db:Pick<pg.PoolClient,'query'>,id:string)=>{
+  const exists=await db.query("SELECT to_regclass('player_character_universal_combat') AS name");
+  if(!exists.rows[0]?.name)return false;
+  return (await db.query(`SELECT 1 FROM player_character_universal_combat WHERE character_id=$1 AND status='active'`,[id])).rowCount===1;
+};
+/** Active combat, or a defeat whose recovery destination has not been chosen yet.
+ * Such a character cannot start or continue employment, travel, rest or another fight. */
+export const combatBlocks=async(db:Pick<pg.PoolClient,'query'>,id:string)=>{
+  const exists=await db.query("SELECT to_regclass('player_character_universal_combat') AS name");
+  if(!exists.rows[0]?.name)return false;
+  return (await db.query(`SELECT 1 FROM player_character_universal_combat WHERE character_id=$1
+    AND (status='active' OR recovery_state='pending')`,[id])).rowCount===1;
+};
 
 /** The persistent character as a combatant. Nothing is refilled or repaired. */
 export async function loadPlayerSetup(db:Db,id:string):Promise<{setup:ActorSetup;itemRows:ItemRow[]}>{
@@ -148,21 +166,31 @@ export async function grantFixtureLoadout(db:Db,id:string){
 
 export async function startEncounter(db:Db,id:string,options:{
   encounterId:string;template:string;seed:number;distance?:'contact'|'close'|'near'|'far';
-  terrain?:{cover:boolean};
+  terrain?:{cover:boolean};practice?:boolean;recovery?:readonly ('home'|'clinic')[];
 }):Promise<CombatRecord>{
-  if(await hasActiveCombat(db,id))throw new FoundationCombatError('A combat is already active','combat_active');
+  if(await combatBlocks(db,id))throw new FoundationCombatError('A combat or a defeat recovery is already pending','combat_active');
+  // A fight cannot start while employment, rest or travel is in progress.
+  const activity=await settleActivity(db,id);
+  if(activityRunning(activity.activity))throw new FoundationCombatError('Another activity is in progress','activity_in_progress');
+  const travel=await db.query("SELECT to_regclass('player_character_city_travel') AS name");
+  if(travel.rows[0]?.name){
+    const journey=await db.query(`SELECT 1 FROM player_character_city_travel WHERE character_id=$1
+      AND destination_id IS NOT NULL AND arrives_at>clock_timestamp()`,[id]);
+    if(journey.rowCount)throw new FoundationCombatError('You are travelling','travelling');
+  }
   const {setup}=await loadPlayerSetup(db,id);
   if((setup.current?.hp??0)<=0)throw new FoundationCombatError('Cannot fight with no Health','no_health');
   const enemy=instantiateNpc(options.template,options.seed);
   const state=newEncounter({id:options.encounterId,seed:options.seed,distance:options.distance??'near',
-    terrain:options.terrain,player:setup,enemy});
+    terrain:options.terrain,practice:options.practice??false,recovery:options.recovery??[],player:setup,enemy});
   await db.query(
-    `INSERT INTO player_character_universal_combat(character_id,revision,state,history,status)
-     VALUES($1,0,$2::jsonb,'[]'::jsonb,'active')
+    `INSERT INTO player_character_universal_combat(character_id,revision,state,history,status,practice)
+     VALUES($1,0,$2::jsonb,'[]'::jsonb,'active',$3)
      ON CONFLICT(character_id) DO UPDATE SET revision=0,state=EXCLUDED.state,history='[]'::jsonb,
-      status='active',outcome=NULL,settlement=NULL,settled_at=NULL,updated_at=NOW()`,
-    [id,JSON.stringify(state)]);
-  return {revision:0,state,history:[],status:'active',outcome:null,settlement:null};
+      status='active',outcome=NULL,settlement=NULL,settled_at=NULL,recovery_state='none',recovery_choice=NULL,
+      practice=EXCLUDED.practice,updated_at=NOW()`,
+    [id,JSON.stringify(state),state.practice]);
+  return {revision:0,state,history:[],status:'active',outcome:null,settlement:null,recoveryState:'none',recoveryChoice:null};
 }
 
 /** Add or remove quantity across stacks so the total for a matcher becomes `target`. */
@@ -246,8 +274,8 @@ async function settle(db:Db,id:string,state:EncounterState):Promise<SettlementRe
      ON CONFLICT(character_id) DO UPDATE SET injuries=EXCLUDED.injuries,bleeds=EXCLUDED.bleeds,
       revision=player_character_combat_wounds.revision+1,updated_at=NOW()`,
     [id,JSON.stringify(s.injuries),JSON.stringify(s.bleeds)]);
-  // Arms experience is awarded here and only here, once per encounter.
-  if(result.experience.armsXp>0&&await progressionActive(db)){
+  // Arms experience is awarded here and only here, once per encounter; never for practice fights.
+  if(result.experience.armsXp>0&&!state.practice&&await progressionActive(db)){
     const progression=await loadActiveProgression(db,id);
     await writeProgression(db,id,progression.revision,{...progression.state,
       xp:{...progression.state.xp,Arms:accumulateXp(progression.state.xp.Arms,exactXp(BigInt(result.experience.armsXp)))}});
@@ -273,18 +301,58 @@ export async function submitAction(db:Db,id:string,action:Action,options:{
     next.settled=true;
     await db.query(
       `UPDATE player_character_universal_combat SET revision=$2,state=$3::jsonb,history=$4::jsonb,status='settled',
-        outcome=$5,settlement=$6::jsonb,settled_at=NOW(),updated_at=NOW() WHERE character_id=$1`,
-      [id,revision,JSON.stringify(next),JSON.stringify(history),next.outcome,JSON.stringify(settlement)]);
-    return {revision,state:next,history,status:'settled',outcome:next.outcome,settlement};
+        outcome=$5,settlement=$6::jsonb,settled_at=NOW(),updated_at=NOW(),
+        recovery_state=CASE WHEN $7 THEN 'pending' ELSE 'none' END WHERE character_id=$1`,
+      [id,revision,JSON.stringify(next),JSON.stringify(history),next.outcome,JSON.stringify(settlement),settlement.recovery.pending]);
+    return {revision,state:next,history,status:'settled',outcome:next.outcome,settlement,
+      recoveryState:settlement.recovery.pending?'pending':'none',recoveryChoice:null};
   }
   await db.query(
     `UPDATE player_character_universal_combat SET revision=$2,state=$3::jsonb,history=$4::jsonb,updated_at=NOW()
      WHERE character_id=$1`,[id,revision,JSON.stringify(next),JSON.stringify(history)]);
-  return {revision,state:next,history,status:'active',outcome:null,settlement:null};
+  return {revision,state:next,history,status:'active',outcome:null,settlement:null,recoveryState:'none',recoveryChoice:null};
+}
+
+/** Defeat recovery (Addendum A3). Home: stop bleeding and restore 1 Health, then ordinary Rest.
+ * Clinic: existing treatment (the existing fee, Health restored, injuries and bleeding treated).
+ * Everything else the fight left behind is preserved. */
+export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clinic'){
+  const record=await loadRecord(db,id,true);
+  const row=(await db.query<{recovery_state:string}>(
+    'SELECT recovery_state FROM player_character_universal_combat WHERE character_id=$1',[id])).rows[0];
+  if(!record||row?.recovery_state!=='pending'||!record.settlement)
+    throw new FoundationCombatError('There is no defeat to recover from','no_recovery');
+  if(!record.settlement.recovery.options.includes(destination))
+    throw new FoundationCombatError('This encounter does not offer that destination','destination_unavailable');
+  const character=(await db.query<{current_health:number;max_health:number;coins:string}>(
+    'SELECT current_health,max_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
+  if(destination==='home'){
+    await db.query('UPDATE player_characters SET current_health=GREATEST(current_health,1) WHERE id=$1',[id]);
+    await db.query(`UPDATE player_character_combat_wounds SET bleeds='[]'::jsonb,revision=revision+1,updated_at=NOW()
+      WHERE character_id=$1`,[id]);
+  }else{
+    if(Number(character.coins)<CLINIC_FEE)
+      throw new FoundationCombatError(`The clinic fee is ${CLINIC_FEE} coins`,'insufficient_coins');
+    await db.query('UPDATE player_characters SET coins=coins-$2,current_health=max_health WHERE id=$1',[id,CLINIC_FEE]);
+    await db.query(`UPDATE player_character_combat_wounds SET injuries='[]'::jsonb,bleeds='[]'::jsonb,
+      revision=revision+1,updated_at=NOW() WHERE character_id=$1`,[id]);
+  }
+  const travel=await db.query("SELECT to_regclass('player_character_city_travel') AS name");
+  if(travel.rows[0]?.name){
+    await db.query(`INSERT INTO player_character_city_travel(character_id,current_location_id)
+      VALUES($1,$2) ON CONFLICT(character_id) DO UPDATE SET current_location_id=EXCLUDED.current_location_id,
+      destination_id=NULL,started_at=NULL,arrives_at=NULL,revision=player_character_city_travel.revision+1`,
+      [id,destination==='home'?HOME_ID:'clinic']);
+  }
+  await db.query(`UPDATE player_character_universal_combat SET recovery_state='recovered',recovery_choice=$2,
+    updated_at=NOW() WHERE character_id=$1`,[id,destination]);
+  return {destination,fee:destination==='clinic'?CLINIC_FEE:0};
 }
 
 export function snapshot(record:CombatRecord){
-  return {...combatView(record.state,record.history),status:record.status===
+  return {...combatView(record.state,record.history),practice:record.state.practice,status:record.status===
     'settled'?'finished':record.state.status,settled:record.status==='settled',
-    settlement:record.settlement,recordRevision:record.revision};
+    settlement:record.settlement,recordRevision:record.revision,
+    recovery:{state:record.recoveryState,choice:record.recoveryChoice,
+      options:record.settlement?.recovery.options??[],clinicFee:CLINIC_FEE}};
 }

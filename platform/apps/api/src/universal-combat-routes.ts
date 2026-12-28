@@ -18,7 +18,7 @@ import {CharacterConditionMissing} from './character-condition-store.js';
 import {FoundationCombatError,NPC_TEMPLATES,loadoutView,createActor} from '@the-pall/game-core/combat-foundation';
 import type {Action} from '@the-pall/game-core/combat-foundation';
 import {
-  grantFixtureLoadout,loadPlayerSetup,loadRecord,snapshot,startEncounter,submitAction,
+  grantFixtureLoadout,loadPlayerSetup,loadRecord,recoverFromDefeat,snapshot,startEncounter,submitAction,
 } from './universal-combat-store.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -182,6 +182,46 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
     }finally{db.release();}
   });
 
+  app.post<{Params:Params}>('/api/characters/:id/combat/recover',async(req,reply)=>{
+    reply.header('Cache-Control','no-store');
+    const g=await guard(req,true);
+    if(g.fail)return reply.code(g.fail.code).send(g.fail.body);
+    const body=req.body as Record<string,unknown>|null;
+    if(!body||typeof body!=='object'||Array.isArray(body)||!hasOnly(body,['requestId','destination'])||
+       typeof body.requestId!=='string'||!UUID.test(body.requestId)||
+       (body.destination!=='home'&&body.destination!=='clinic'))
+      return reply.code(400).send({error:'invalid_body'});
+    const destination=body.destination;
+    const hash=createHash('sha256').update(JSON.stringify({destination})).digest('hex');
+    const db=await pool.connect();let open=false;
+    try{
+      await db.query('BEGIN');open=true;
+      if(!await owned(db,req.params.id,g.session.user.id,true)){await db.query('ROLLBACK');open=false;
+        return reply.code(404).send({error:'not_found'});}
+      const old=await db.query<{request_hash:string;response:unknown}>(
+        'SELECT request_hash,response FROM player_character_universal_combat_receipts WHERE character_id=$1 AND request_id=$2',
+        [req.params.id,body.requestId]);
+      if(old.rowCount){
+        await db.query('COMMIT');open=false;
+        return old.rows[0].request_hash===hash?old.rows[0].response:reply.code(409).send({error:'idempotency_key_reuse'});
+      }
+      const result=await recoverFromDefeat(db,req.params.id,destination);
+      const record=await loadRecord(db,req.params.id);
+      const response={...result,...snapshot(record!)};
+      await db.query(
+        'INSERT INTO player_character_universal_combat_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+        [req.params.id,body.requestId,hash,JSON.stringify(response)]);
+      await db.query('COMMIT');open=false;
+      return response;
+    }catch(error){
+      if(open){try{await db.query('ROLLBACK');}catch{/* original error */}open=false;}
+      if(error instanceof FoundationCombatError)
+        return reply.code(error.code==='insufficient_coins'?402:409).send({error:error.code,message:error.message});
+      if(databaseSetupError(error))return reply.code(503).send({error:'combat_schema_missing',setup:'npm run combat-foundation:migrate'});
+      throw error;
+    }finally{db.release();}
+  });
+
   if(dev){
     /** Local QA: put the fixture items in the real inventory. Never exposed in production. */
     app.post<{Params:Params}>('/api/characters/:id/combat/dev/loadout',async(req,reply)=>{
@@ -221,7 +261,8 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
           return reply.code(404).send({error:'not_found'});}
         const record=await startEncounter(db,req.params.id,{encounterId:'dev-'+randomBytes(6).toString('hex'),
           template:body.template,seed:seed(),distance:body.distance as 'near'|undefined,
-          terrain:{cover:body.cover===true}});
+          terrain:{cover:body.cover===true},practice:body.practice!==false,
+          recovery:body.practice===false?['home','clinic']:[]});
         await db.query('COMMIT');open=false;
         return {active:true,...snapshot(record)};
       }catch(error){

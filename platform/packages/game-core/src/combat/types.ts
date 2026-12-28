@@ -50,14 +50,18 @@ export type ActorState={
   ammunition:Record<string,AmmunitionStock>;
   /** Counters used for experience and the NPC's honest history. */
   stats:{attacks:number;hits:number;guards:number;mitigatedGuards:number;
-    damageDealt:number;damageTaken:number;actions:number};
+    damageDealt:number;damageTaken:number;actions:number;
+    /** Actions that dealt Health damage, mitigated with Guard or evaded an attack. */
+    meaningful:number;evasions:number;
+    /** Successful relevant actions by skill (specialisation credit). */
+    credits:Record<string,number>};
 };
 
 export type Action=
   |{type:'attack';zone:string}
   |{type:'ability';ability:AbilityId;zone:string}
   |{type:'guard'}
-  |{type:'reposition';to:'closer'|'farther'|'cover'}
+  |{type:'reposition';to:'closer'|'farther'|'cover'|'leave_cover'}
   |{type:'recover';mode:'breath'|'nerves'}
   |{type:'focus'}
   |{type:'use';item:'bandage'}
@@ -81,6 +85,10 @@ export type EncounterState={
   intent:CommittedIntent|null;
   events:CombatEvent[];receipts:string[];
   settled:boolean;
+  /** Practice encounters award no persistent experience. */
+  practice:boolean;
+  /** Where a defeated player may wake up; defined by the encounter. */
+  recovery:readonly ('home'|'clinic')[];
 };
 
 export class FoundationCombatError extends Error{

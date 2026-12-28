@@ -32,36 +32,33 @@ The onboarding encounters (Flint, Owler, Dogman and their clinic continuations) 
 
 `POST /api/characters/:id/combat/dev/loadout` and `/dev/start` exist only when `developerToolsEnabled()` is true (local, non-production). They install `fixture_*` items and start a practice opponent from `NPC_TEMPLATES`. The route `/characters/:id/combat` shows the harness when no fight is active. Real consumers (Warehouse Watch) will call `startEncounter` from their own flows.
 
-## Balancing candidates (not approved constants)
+## Addendum A corrections (2026-12-28)
 
-All are in `BALANCING_CANDIDATES` or the fixture data and are labelled in the UI and Codex.
+Implemented per [section 13A](universal-combat-foundation.md): withdrawal by distance, automatic-miss evasion with full resource use, cumulative 12 HP bleeding cap, ranged-only cover (−50 / −15 pp) with Enter/Leave Cover actions, malfunction blocks reload and ammo changes, one-bandage-one-wound, outcome-based Arms experience (two meaningful actions required, practice fights excluded) and the Home/Clinic defeat choice. Active combat, and a defeat whose recovery is pending, block employment and travel commands, Home rest and rent, and starting another fight; a fight cannot start during employment, rest or travel.
 
-- Reposition speed 8; Thrust speed +4; other action speeds (v0.5.1 values or nearest analogue); weapon speeds, damage, accuracy, capacity and every fixture item.
-- Weapon wear rates (0.05 / 0.20 / 0.25 / 0.15 per 100 durability).
-- Injury impairments (Arms −5/−10/−20 pp, Torso +5/+10/+20% Stamina, Head −1/−2/−3 speed).
-- Bleeding cap per round (12) and cover penalty (reuses the v0.5.1 cover value, 40 pp).
-- Arms experience per meaningful engagement (25).
-- NPC rule point values (`NPC_RULES`); the four section 9 scenarios and the profile examples are tested as preferences, not guarantees.
-- The baton reach row used by the fixture baton (no row is approved).
+**Provisional values:** Near withdrawal chance 50%; Arms experience 25 / 10 / 5 / 0; the clinic reuses the existing 10 coin fee.
 
-## Decisions taken where the specification is silent
+**Assumptions where Addendum A is silent**
 
-1. Reposition moves one distance step per action. Withdraw succeeds only at Far (existing behaviour).
-2. Cost timing on cancellation follows the existing contract: an attack cancelled because the target left reach still pays its Stamina and any Momentum, but makes no roll; an incapacitated actor does not act.
-3. A move that makes the opposing committed attack illegal earns the +5 move Momentum for either side.
-4. Stamina is not a hard gate on attacks (existing exhaustion model); Fatigue gating is shared.
-5. v0.5.1 "Openings" and repeated-action vulnerabilities are not part of the foundation.
-6. Injuries do not change the Health ceiling (no formula is approved). Bandages are an inventory stack; no bandage item is in the catalogue yet.
-7. Rank 6 specializations use the rank V mastery row.
-8. A defeated character keeps 0 Health. The universal flow refuses to start a fight at 0 Health; no clinic or recovery route exists for it yet.
+- Specialisation credit is recorded per successful action in the settlement; only Arms experience is stored, because the progression model has no per-specialisation experience and no new system was added.
+- "Meaningful" damage means Health actually lost by the target; a Guard that mitigates counts for the guarder, an evasion for the mover.
+- Clinic recovery treats injuries and bleeding and restores Health to maximum (existing clinic behaviour); it requires the fee, otherwise Home remains available. Reserves are not reset by either choice.
+- Recovery changes the character's city location to Home or the Clinic.
+- Practice is the development harness default. Unticking it starts a city encounter with both recovery options and experience.
 
-## Open points that need a design decision
+**Experience compared with employment.** Employment grants about 100 experience per minute of work plus action experience (`employmentWorkloadXp`: duration seconds × 100 / 60, scaled by the learning curve). A 3–5 minute employment job therefore pays about 300–500; a fight of similar length pays 25 on victory, roughly one tenth. The approved provisional table was implemented unchanged; if progression should be comparable, the combat values (or a learning-curve scaling like employment's) need a design decision.
 
-- Post-defeat handling for universal encounters (clinic route, minimum Health).
-- Reload while malfunctioned (currently allowed; Clear Malfunction removes the affected cartridge).
-- Quality tier effects on accuracy and damage (not approved, so ignored).
-- Exact experience amounts and the meaningful-participation threshold.
-- Outside-combat bleeding ticks and treatment mapping.
+## Deferred, not implemented
+
+First Aid Pack, additional combat-specific equipment quality modifiers, and Danger Zone rescue and debt mechanics.
+
+## Remaining balancing candidates
+
+Reposition speed 8, Thrust bonus, action speeds, weapon wear rates, injury impairments, NPC rule weights, fixture items, and the baton reach row.
+
+## Earlier implementation decisions that still stand
+
+Reposition moves one distance step; Stamina is not a hard gate on attacks (existing exhaustion model, shared Fatigue gating); v0.5.1 "Openings" are not part of the foundation; injuries do not change the Health ceiling; rank 6 uses the rank V mastery row; quality tiers have no combat effect yet (deferred).
 
 ## Verification
 

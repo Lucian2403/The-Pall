@@ -52,6 +52,13 @@ CREATE TABLE IF NOT EXISTS player_character_universal_combat(
   settled_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Defeat recovery (Addendum A3): a defeated player in a city encounter chooses where to wake up.
+ALTER TABLE player_character_universal_combat
+ ADD COLUMN IF NOT EXISTS recovery_state TEXT NOT NULL DEFAULT 'none'
+   CHECK(recovery_state IN ('none','pending','recovered')),
+ ADD COLUMN IF NOT EXISTS recovery_choice TEXT
+   CHECK(recovery_choice IS NULL OR recovery_choice IN ('home','clinic')),
+ ADD COLUMN IF NOT EXISTS practice BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE TABLE IF NOT EXISTS player_character_universal_combat_receipts(
   character_id UUID NOT NULL REFERENCES player_characters(id) ON DELETE CASCADE,
   request_id UUID NOT NULL,

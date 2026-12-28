@@ -17,6 +17,7 @@ import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
 import {notificationInbox} from './notification-store.js';
 import {settleActivity,startActivity,serverTime} from './activity-engine.js';
+import {combatBlocks} from './universal-combat-store.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict,type RestConfirmation} from './condition-activity-runtime.js';
 import type {ActivitySnapshot} from '@the-pall/game-core';
 import {instantTimedActions} from './developer-timing.js';
@@ -129,6 +130,9 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    }
    if(c.tutorial_stage!==8){
     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'home_not_ready'});
+   }
+   if(cmd.kind==='action'&&await combatBlocks(db,c.id)){
+    await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'combat_active'});
    }
    const runtime=c.tutorial_status==='COMPLETED'&&await runtimeConditionActive(db,c.id)
     ?await ConditionActivityRuntime.open(db,c.id,await serverTime(db)):null;

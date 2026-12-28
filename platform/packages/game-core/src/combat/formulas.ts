@@ -1,7 +1,7 @@
 /** Universal Combat Foundation — pure formulas. No state, no randomness. */
 import {
   ABILITIES,ARMOUR_WEAR_PER_ABSORBED_POINT,ATTRIBUTE_MAX,ATTRIBUTE_MIN,ATTRIBUTE_RULES,
-  BALANCING_CANDIDATES,BASE_MOVEMENT_STAMINA,DURABILITY_ZERO_FRACTION,
+  BALANCING_CANDIDATES,BASE_MOVEMENT_STAMINA,BLEED_CAP_PER_ROUND,DURABILITY_ZERO_FRACTION,
   FIREARM_CONDITION_ANCHORS,FIREARM_MALFUNCTION_CAP_PP,GUARD_BASE_BY_RANK,
   GUARD_PROFILE_MULTIPLIER,INJURY_BANDS,MASTERY_RANK_CAP,MASTERY_TABLE,
   MELEE_CONDITION_ANCHORS,REACH_PENALTY_PP,reachProfileFor,
@@ -108,7 +108,7 @@ export function abilityAccuracyBonus(ability:AbilityDefinition|null,zone:string)
 
 export function hitChance(input:{
   weaponAccuracyPp:number;masteryPp:number;distanceGrade:ReachGrade;zonePenaltyPp:number;
-  fatiguePp:number;injuryPp:number;coverPp:number;focusPp:number;abilityPp:number;
+  fatiguePp:number;injuryPp:number;coverPp:number;shooterCoverPp?:number;focusPp:number;abilityPp:number;
 }){
   const distancePp=distancePenaltyPp(input.distanceGrade);
   if(distancePp===null)return {legal:false as const,reason:'out_of_reach',chance:null,raw:null,breakdown:[]};
@@ -119,7 +119,8 @@ export function hitChance(input:{
     {label:'Aim zone',pp:-input.zonePenaltyPp},
     {label:'Fatigue',pp:-input.fatiguePp},
     {label:'Injury',pp:-input.injuryPp},
-    {label:'Cover',pp:-input.coverPp},
+    {label:'Target in cover',pp:-input.coverPp},
+    {label:'Shooting from cover',pp:-(input.shooterCoverPp??0)},
     {label:'Focused Stance',pp:input.focusPp},
     {label:'Ability',pp:input.abilityPp},
   ].filter(x=>x.pp!==0||x.label==='Weapon accuracy');
@@ -138,3 +139,5 @@ export const abilityList=()=>Object.values(ABILITIES);
 export type {AnatomyProfile};
 export const wearPer100=(max:number,rate:number)=>rate*(max/100);
 export const WEAR_RATES=BALANCING_CANDIDATES.weaponWear;
+/** Bleeding taken in one round: cumulative, capped. Individual wounds stay persistent. */
+export const bleedDamageThisRound=(perWound:readonly number[])=>Math.min(BLEED_CAP_PER_ROUND,perWound.reduce((n,x)=>n+x,0));

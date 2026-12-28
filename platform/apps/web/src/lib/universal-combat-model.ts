@@ -40,12 +40,16 @@ export type FoundationCombatView={
   actions:CombatActionEntry[];abilities:CombatAbilityEntry[];
   momentum:{value:number;cap:number};
   events:CombatEventData[];turnEvents:CombatEventData[];
-  settled?:boolean;
+  settled?:boolean;practice?:boolean;
+  recovery?:{state:'none'|'pending'|'recovered';choice:'home'|'clinic'|null;
+    options:('home'|'clinic')[];clinicFee:number};
   settlement:null|{
     outcome:string|null;endReason:string|null;
     state:{hp:number;stamina:number;composure:number;fatigue:number;
       injuries:{zone:string;severity:string}[];bleeds:{perRound:number}[]};
-    experience:{meaningful:boolean;armsXp:number};
+    experience:{meaningful:boolean;meaningfulActions:number;armsXp:number;practice:boolean;
+      reason:'victory'|'defeat'|'withdrawal'|'insufficient'|'practice';
+      specialisationCredits:Record<string,number>};
   };
   prototypeValues:{note:string;candidates:string[]};
 };

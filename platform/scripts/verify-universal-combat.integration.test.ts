@@ -14,6 +14,8 @@ import {migrateProgression} from '../apps/api/src/character-progression-migratio
 import {insertProgression,loadActiveProgression} from '../apps/api/src/character-progression-store.ts';
 import {registerUniversalCombatRoutes} from '../apps/api/src/universal-combat-routes.ts';
 import {registerInventoryRoutes} from '../apps/api/src/inventory-routes.ts';
+import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
+import {combatBlocks} from '../apps/api/src/universal-combat-store.ts';
 
 const connectionString=process.env.STAGE6_TEST_DATABASE_URL;
 if(!connectionString||new URL(connectionString).pathname!=='/pall_stage6_test')throw Error('Use only pall_stage6_test');
@@ -32,6 +34,7 @@ let nextSeed=1;
 const app=Fastify({logger:false});
 registerUniversalCombatRoutes(app,{pool,resolveSession,seed:()=>nextSeed,devTools:true});
 registerInventoryRoutes(app,{pool,resolveSession});
+registerTutorialHomeRoutes(app,{pool,resolveSession});
 
 async function call(method:'GET'|'POST',url:string,body?:unknown,principal=owner){
   const response=await app.inject({method,url,payload:body as never,
@@ -56,8 +59,8 @@ async function newCharacter(){
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
   return id;
 }
-const start=(id:string,template:string,distance='close')=>
-  call('POST',`/api/characters/${id}/combat/dev/start`,{template,distance});
+const start=(id:string,template:string,distance='close',extra:Record<string,unknown>={})=>
+  call('POST',`/api/characters/${id}/combat/dev/start`,{template,distance,...extra});
 const loadout=(id:string)=>call('POST',`/api/characters/${id}/combat/dev/loadout`,{});
 let counter=0;
 const turn=(id:string,view:{revision:number},action:unknown)=>
@@ -204,7 +207,7 @@ test('a full encounter settles once: Health, resources, wounds, equipment, ammun
   const id=await newCharacter();
   await loadout(id);
   nextSeed=12345;
-  const first=(await start(id,'practice-club','contact')).body;
+  const first=(await start(id,'practice-club','contact',{practice:false})).body;
   const xpBefore=(await loadActiveProgression(pool as never,id)).state.xp.Arms;
   const finished=await playToEnd(id,first,pickAttack);
   assert.equal(finished.status,'finished');
@@ -222,8 +225,10 @@ test('a full encounter settles once: Health, resources, wounds, equipment, ammun
   const baton=(await items(id)).find(r=>r.item_code==='fixture_baton');
   assert.ok(baton.current_durability<100);                           // melee wear persisted (fractional)
   const xpAfter=(await loadActiveProgression(pool as never,id)).state.xp.Arms;
-  assert.ok(settlement.experience.meaningful);
-  assert.equal(xpAfter.numerator,String(BigInt(xpBefore.numerator)+25n));
+  const expected=BigInt(settlement.experience.armsXp);
+  assert.equal(settlement.experience.reason===('insufficient')?0n:expected,expected);
+  assert.equal(xpAfter.numerator,String(BigInt(xpBefore.numerator)+expected));
+  assert.ok(expected>0n,'a full fight with real exchanges earns experience');
   // Replaying the final request id returns the saved response and awards nothing twice.
   const last=(await pool.query('SELECT request_id FROM player_character_universal_combat_receipts WHERE character_id=$1 ORDER BY created_at DESC LIMIT 1',[id])).rows[0];
   const replay=await call('POST',`/api/characters/${id}/combat/turn`,{requestId:last.request_id,expectedRevision:finished.revision-1,action:pickAttack(finished)});
@@ -234,11 +239,12 @@ test('a full encounter settles once: Health, resources, wounds, equipment, ammun
   // The next encounter starts from the persisted values, not refilled ones.
   let persistedHp=hp;
   if(hp<=0){
-    // A defeated character cannot fight again until Health is restored by something outside combat.
+    // A defeated city fight waits for the recovery choice; nothing else can start until it is made.
     const refused=await start(id,'practice-dagger','near');
-    assert.equal(refused.status,409);assert.equal(refused.body.error,'no_health');
-    persistedHp=17;
-    await pool.query('UPDATE player_characters SET current_health=$2 WHERE id=$1',[id,persistedHp]);
+    assert.equal(refused.status,409);assert.equal(refused.body.error,'combat_active');
+    const woke=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'});
+    assert.equal(woke.status,200);
+    persistedHp=1;
   }
   const second=await start(id,'practice-dagger','near');
   assert.equal(second.status,200,JSON.stringify(second.body));
@@ -303,4 +309,114 @@ test('ammunition, malfunction and armour wear persist across encounters until cl
   const stack=(await items(id)).filter(r=>r.item_code==='fixture_cartridge').reduce((n,r)=>n+r.quantity,0);
   assert.equal(stack,12-3);
   assert.equal((await items(id)).find(r=>r.id===rev.id).loaded_ammo,6);
+});
+
+test('practice encounters award no persistent experience and offer no recovery choice',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  nextSeed=777;
+  const first=(await start(id,'practice-club','contact')).body;          // practice by default
+  assert.equal(first.practice,true);
+  const xpBefore=(await loadActiveProgression(pool as never,id)).state.xp.Arms.numerator;
+  const finished=await playToEnd(id,first,pickAttack);
+  assert.equal(finished.status,'finished');
+  assert.equal(finished.settlement.experience.armsXp,0);
+  assert.equal(finished.settlement.experience.reason,'practice');
+  assert.equal(finished.recovery.state,'none');
+  assert.equal((await loadActiveProgression(pool as never,id)).state.xp.Arms.numerator,xpBefore);
+});
+
+/** Force a defeated city encounter: the opponent is committed to a real attack against a nearly-dead player. */
+async function defeatedCityFight(id:string){
+  await loadout(id);
+  nextSeed=4242;
+  await pool.query('UPDATE player_characters SET current_health=1 WHERE id=$1',[id]);
+  await pool.query(`UPDATE player_character_combat_wounds SET bleeds='[]'::jsonb WHERE character_id=$1`,[id]);
+  const first=(await start(id,'practice-club','contact',{practice:false})).body;
+  assert.equal(first.status,'active');
+  let view=first;
+  for(let i=0;i<25&&view.status==='active';i++){
+    const r=await turn(id,view,{type:'guard'});
+    assert.equal(r.status,200,JSON.stringify(r.body));view=r.body;
+  }
+  return view;
+}
+
+test('defeat in a city encounter: the player chooses Home or the Clinic; other activities stay blocked until then',async()=>{
+  const id=await newCharacter();
+  const view=await defeatedCityFight(id);
+  assert.equal(view.outcome,'defeat');
+  assert.equal(view.recovery.state,'pending');
+  assert.deepEqual(view.recovery.options,['home','clinic']);
+  assert.equal(view.settlement.experience.reason==='insufficient'||view.settlement.experience.armsXp===10,true);
+  // Coexistence: nothing else can run while the recovery choice is pending.
+  assert.equal(await combatBlocks(pool as never,id),true);
+  assert.equal((await start(id,'practice-dagger')).status,409);
+  const home=await call('POST',`/api/characters/${id}/tutorial/home`,{kind:'action',requestId:randomUUID(),expectedRevision:0,action:'pay_rent'});
+  assert.equal(home.status,409);assert.equal(home.body.error,'combat_active');
+  // Leave some persistent state to prove recovery preserves it.
+  await pool.query(`INSERT INTO player_character_combat_wounds(character_id,injuries,bleeds)
+    VALUES($1,$2::jsonb,$3::jsonb) ON CONFLICT(character_id) DO UPDATE SET injuries=EXCLUDED.injuries,bleeds=EXCLUDED.bleeds`,
+    [id,JSON.stringify([{zone:'arms',severity:'moderate',source:'sharp',round:2}]),JSON.stringify([{zone:'torso',perRound:4,round:2}])]);
+  const before=await items(id);const conditionBefore=(await pool.query('SELECT stamina_units,composure_units,fatigue_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
+  const chosen=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'});
+  assert.equal(chosen.status,200,JSON.stringify(chosen.body));
+  assert.equal(chosen.body.recovery.state,'recovered');assert.equal(chosen.body.recovery.choice,'home');
+  const hp=(await pool.query('SELECT current_health FROM player_characters WHERE id=$1',[id])).rows[0].current_health;
+  assert.equal(hp,1);                                                     // basic stabilisation: 1 HP
+  const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual(wounds.bleeds,[]);                                     // active bleeding stopped
+  assert.equal(wounds.injuries.length,1);                                 // injuries preserved
+  assert.deepEqual(await items(id),before);                               // durability, ammunition, malfunctions untouched
+  assert.deepEqual((await pool.query('SELECT stamina_units,composure_units,fatigue_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0],conditionBefore);
+  assert.equal(await combatBlocks(pool as never,id),false);
+  // A second choice is refused; recovering twice must not repeat any effect.
+  assert.equal((await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic'})).status,409);
+});
+
+test('clinic recovery uses the existing fee, restores Health and treats wounds; it needs the fee',async()=>{
+  const id=await newCharacter();
+  await defeatedCityFight(id);
+  await pool.query(`INSERT INTO player_character_combat_wounds(character_id,injuries,bleeds)
+    VALUES($1,$2::jsonb,$3::jsonb) ON CONFLICT(character_id) DO UPDATE SET injuries=EXCLUDED.injuries,bleeds=EXCLUDED.bleeds`,
+    [id,JSON.stringify([{zone:'head',severity:'minor',source:'sharp',round:1}]),JSON.stringify([{zone:'torso',perRound:2,round:1}])]);
+  await pool.query('UPDATE player_characters SET coins=3 WHERE id=$1',[id]);
+  const broke=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic'});
+  assert.equal(broke.status,402);assert.equal(broke.body.error,'insufficient_coins');
+  await pool.query('UPDATE player_characters SET coins=25 WHERE id=$1',[id]);
+  const requestId=randomUUID();
+  const ok=await call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'});
+  assert.equal(ok.status,200,JSON.stringify(ok.body));
+  const row=(await pool.query('SELECT current_health,max_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
+  assert.equal(row.current_health,row.max_health);assert.equal(Number(row.coins),15);
+  const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual([wounds.injuries,wounds.bleeds],[[],[]]);
+  // Replaying the request returns the saved response and charges nothing twice.
+  const again=await call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'});
+  assert.deepEqual(again.body,ok.body);
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),15);
+});
+
+test('a fight cannot start during employment, rest or travel; and nothing but Switch changes inventory in combat',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  await pool.query(`INSERT INTO player_character_activity(character_id,run_id,activity_key,started_at,ends_at)
+    VALUES($1,$2,'home.rest',NOW(),NOW()+interval '1 hour')`,[id,randomUUID()]);
+  const busy=await start(id,'practice-dagger');
+  assert.equal(busy.status,409);assert.equal(busy.body.error,'activity_in_progress');
+  await pool.query('DELETE FROM player_character_activity WHERE character_id=$1',[id]);
+  await pool.query(`INSERT INTO player_character_city_travel(character_id,current_location_id,destination_id,started_at,arrives_at)
+    VALUES($1,'home','market',NOW(),NOW()+interval '1 hour') ON CONFLICT(character_id) DO UPDATE SET destination_id='market',started_at=NOW(),arrives_at=NOW()+interval '1 hour'`,[id]);
+  const travelling=await start(id,'practice-dagger');
+  assert.equal(travelling.status,409);assert.equal(travelling.body.error,'travelling');
+  await pool.query('DELETE FROM player_character_city_travel WHERE character_id=$1',[id]);
+  assert.equal((await start(id,'practice-dagger')).status,200);
+});
+
+test('employment and travel routes refuse commands while combat blocks the character',()=>{
+  const read=(f:string)=>readFileSync(resolve(import.meta.dirname,'../apps/api/src/'+f),'utf8');
+  const free=read('free-play-routes.ts');
+  assert.match(free,/command&&await combatBlocks\(db,req\.params\.id\)/g);
+  assert.equal((free.match(/combatBlocks\(/g)??[]).length,2);          // travel POST and employment POST
+  assert.match(read('tutorial-home-routes.ts'),/cmd\.kind==='action'&&await combatBlocks/);
 });

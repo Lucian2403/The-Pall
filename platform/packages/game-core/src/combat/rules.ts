@@ -5,7 +5,7 @@
  */
 import {canActAtFatigue,fatigueAccuracyPenalty,TEST_CONFIG} from '../../vendor/combat-v0.5.1/combat.mjs';
 import {
-  ABILITIES,BALANCING_CANDIDATES,DISTANCES,RESOURCE_CAP,SLOT_COVERAGE,UNARMED_PROFILE,
+  ABILITIES,BALANCING_CANDIDATES,COVER_ACCURACY_PP,DISTANCES,RESOURCE_CAP,SLOT_COVERAGE,UNARMED_PROFILE,
   WEAPON_SPECIALIZATIONS,
 } from './definitions.js';
 import type {AbilityDefinition,AbilityId,Distance,DamageType} from './definitions.js';
@@ -183,7 +183,8 @@ export function legality(s:EncounterState,who:Side,action:Action):Legality{
         if(!s.terrain.cover)return {ok:false,code:'no_cover',reason:'There is no cover here.'};
         if(actor.cover)return {ok:false,code:'in_cover',reason:'Already in cover.'};
       }
-      if(!['closer','farther','cover'].includes(action.to))return {ok:false,code:'invalid_action',reason:'Unknown destination.'};
+      if(action.to==='leave_cover'&&!actor.cover)return {ok:false,code:'not_in_cover',reason:'Not in cover.'};
+      if(!['closer','farther','cover','leave_cover'].includes(action.to))return {ok:false,code:'invalid_action',reason:'Unknown destination.'};
       return {ok:true};
     }
     case 'recover':
@@ -197,7 +198,7 @@ export function legality(s:EncounterState,who:Side,action:Action):Legality{
     case 'use':
       if(action.item!=='bandage')return {ok:false,code:'invalid_action',reason:'Unknown item.'};
       if(actor.bandages<1)return {ok:false,code:'no_bandage',reason:'No bandage available.'};
-      if(!actor.bleeds.length)return {ok:false,code:'no_bleeding',reason:'There is no bleeding to bind.'};
+      if(!actor.bleeds.length)return {ok:false,code:'no_bleeding',reason:'There is no bleeding wound to bind.'};
       return {ok:true};
     case 'switch':{
       const target=actor.weapons.find(w=>w.instanceId===action.weapon);
@@ -209,6 +210,7 @@ export function legality(s:EncounterState,who:Side,action:Action):Legality{
     case 'reload':{
       const weapon=weaponOf(actor);
       if(!weapon.profile.ranged)return {ok:false,code:'not_ranged',reason:`${weapon.name} does not use ammunition.`};
+      if(weapon.malfunction)return {ok:false,code:'malfunction',reason:`${weapon.name} has a malfunction. Clear it before reloading or changing ammunition.`};
       const ranged=weapon.profile.ranged;
       const type=action.ammoType??weapon.loadedAmmoType??ranged.ammoType;
       if(![ranged.ammoType,...(ranged.alternateAmmoTypes??[])].includes(type))
@@ -224,7 +226,10 @@ export function legality(s:EncounterState,who:Side,action:Action):Legality{
       if(!weapon.malfunction)return {ok:false,code:'no_malfunction',reason:`${weapon.name} has no malfunction.`};
       return {ok:true};
     }
-    case 'withdraw':return {ok:true};
+    case 'withdraw':
+      if(s.distance==='contact'||s.distance==='close')
+        return {ok:false,code:'withdraw_blocked',reason:'You cannot break away at Contact or Close distance. Reach Near or Far first.'};
+      return {ok:true};
     case 'yield':return {ok:true};
     default:return {ok:false,code:'invalid_action',reason:'Unknown action.'};
   }
@@ -240,11 +245,14 @@ export function previewAttack(s:EncounterState,who:Side,zone:string,abilityId:Ab
   const grade=reachGradeAt(profile,s.distance);
   const injury=injuryEffects(actor);
   const focus=focusTurns(s,who)>0?Math.round(100*TEST_CONFIG.focusedStanceAccuracyBonus):0;
-  const cover=foe.cover?BALANCING_CANDIDATES.coverAccuracyPenaltyPp:0;
+  // Cover only affects ranged attacks: the target's cover (incoming) and the shooter's own (outgoing).
+  const ranged=!!profile.ranged;
+  const cover=ranged&&foe.cover?COVER_ACCURACY_PP.incomingRanged:0;
+  const shooterCover=ranged&&actor.cover?COVER_ACCURACY_PP.outgoingRanged:0;
   const accuracy=zoneData?hitChance({
     weaponAccuracyPp:profile.accuracyPp,masteryPp:masteryAccuracyPp(rank),distanceGrade:grade,
     zonePenaltyPp:zoneData.aimPenaltyPp,fatiguePp:Math.round(100*fatigueAccuracyPenalty(actor)),
-    injuryPp:injury.accuracyPp,coverPp:cover,focusPp:focus,
+    injuryPp:injury.accuracyPp,coverPp:cover,shooterCoverPp:shooterCover,focusPp:focus,
     abilityPp:abilityAccuracyBonus(ability,zone)}):null;
   const strength=profile.strengthDamage?strengthDamageBonus(actor.definition.attributes.STR):0;
   const fraction=weaponFraction(weapon);

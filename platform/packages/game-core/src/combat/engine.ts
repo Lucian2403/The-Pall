@@ -6,10 +6,10 @@
  */
 import {TEST_CONFIG,hitLocationPhrase} from '../../vendor/combat-v0.5.1/combat.mjs';
 import {
-  ABILITIES,BALANCING_CANDIDATES,MOMENTUM,RESOURCE_CAP,USE_ACTION_STAMINA,} from './definitions.js';
+  ABILITIES,BALANCING_CANDIDATES,MIN_MEANINGFUL_ACTIONS,MOMENTUM,RESOURCE_CAP,USE_ACTION_STAMINA,} from './definitions.js';
 import type {AbilityId,Distance,DamageType} from './definitions.js';
 import {
-  bleedingPossible,clamp,injuryBandFor,wearDurability,
+  bleedDamageThisRound,bleedingPossible,clamp,injuryBandFor,wearDurability,
 } from './formulas.js';
 import {decideNpcAction} from './npc.js';
 import {
@@ -34,6 +34,7 @@ export type ActorSetup={
 };
 export type EncounterSetup={
   id:string;seed:number;distance?:Distance;terrain?:{cover:boolean};
+  practice?:boolean;recovery?:readonly ('home'|'clinic')[];
   player:ActorSetup;enemy:ActorSetup;
 };
 
@@ -50,7 +51,8 @@ export function createActor(setup:ActorSetup):ActorState{
     guard:false,focusedUntilRound:0,cover:false,
     weapons,activeWeapon:active,armour:copy(setup.armour??[]),
     ammunition:copy(setup.ammunition??{}),
-    stats:{attacks:0,hits:0,guards:0,mitigatedGuards:0,damageDealt:0,damageTaken:0,actions:0},
+    stats:{attacks:0,hits:0,guards:0,mitigatedGuards:0,damageDealt:0,damageTaken:0,actions:0,
+      meaningful:0,evasions:0,credits:{}},
   };
 }
 
@@ -62,6 +64,7 @@ export function newEncounter(setup:EncounterSetup):EncounterState{
     distance:setup.distance??'contact',terrain:{cover:setup.terrain?.cover??false},
     player:createActor(setup.player),enemy:createActor(setup.enemy),
     intent:null,events:[],receipts:[],settled:false,
+    practice:setup.practice??false,recovery:setup.recovery??[],
   };
   s.intent=commitIntent(s);
   return s;
@@ -85,6 +88,7 @@ function partFor(s:EncounterState,target:Side,zone:string,identity:string){
   return parts[(h>>>0)%parts.length];
 }
 
+function credit(a:ActorState,skill:string){a.stats.credits[skill]=(a.stats.credits[skill]??0)+1;}
 function addFatigueLog(s:EncounterState,side:Side,gained:number){
   if(gained<=0)return;
   const a=s[side];
@@ -178,12 +182,22 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   const check=legality(s,who,action);
   if(!check.ok){
     if(check.code==='out_of_reach'){
-      // Existing contract: the committed action begins, then falls short. No roll is made.
+      // Addendum A1: the committed attack still executes and misses automatically. Stamina,
+      // Momentum, ammunition and durability are consumed; no hit, malfunction or injury roll.
+      const weapon=weaponOf(a);
       payAttackCosts(s,who,abilityId);
-      log(s,`${nm(s,who)} ${verb(who,'cannot','cannot')} reach the target. The attack is cancelled before any roll.`,
-        'miss',{actor:who,reason:'out_of_reach',ability:abilityId});
+      a.stats.attacks++;
+      if(weapon.profile.ranged){
+        weapon.loaded=Math.max(0,weapon.loaded-1);
+        wearWeapon(weapon,weapon.profile.wear==='bow'?BALANCING_CANDIDATES.weaponWear.bowRelease
+          :BALANCING_CANDIDATES.weaponWear.firearmDischarge);
+      }else wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
+      log(s,`${poss(s,who)} ${weapon.name} attack misses: the target is no longer within reach.`,
+        'miss',{actor:who,reason:'out_of_reach',ability:abilityId,automatic:true});
       if(ctx.legalAtStart[who]&&ctx.moved[target]&&!ctx.moveRewarded[target]){
         ctx.moveRewarded[target]=true;
+        foe.stats.evasions++;foe.stats.meaningful++;
+        credit(foe,'Defense');
         grantMomentum(s,target,MOMENTUM.move,'moved clear of a committed attack');
       }
     }else log(s,`${nm(s,who)} ${verb(who,'cannot','cannot')} carry out the action: ${check.reason}`,'warning',
@@ -229,6 +243,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   const guardMitigated=mitigation.guard?mitigation.absorption.damage-mitigation.afterGuard:0;
   foe.hp=Math.max(0,foe.hp-damage);
   a.stats.hits++;a.stats.damageDealt+=damage;foe.stats.damageTaken+=damage;
+  if(damage>0){a.stats.meaningful++;credit(a,profile.specialization??'Melee');}
   const part=partFor(s,target,action.zone,`${who}|${s.events.length}`);
   const location=part?hitLocationPhrase(part):'';
   const parts:string[]=[
@@ -245,7 +260,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   // Momentum: meaningful standard strike (a real defended hit counts); never for techniques.
   if(!abilityId&&(damage>0||guardMitigated>0))grantMomentum(s,who,MOMENTUM.strike,'standard strike');
   if(mitigation.guard&&guardMitigated>0){
-    foe.stats.mitigatedGuards++;
+    foe.stats.mitigatedGuards++;foe.stats.meaningful++;credit(foe,'Defense');
     grantMomentum(s,target,MOMENTUM.guard,'guard mitigated a hit');
   }
   // Injury: eligibility uses actual damage as a share of MAXIMUM Health.
@@ -306,6 +321,11 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
         log(s,`${nm(s,who)} ${verb(who,'move','moves')} into cover.`,'move',{actor:who,to:'cover'});
         return;
       }
+      if(action.to==='leave_cover'){
+        a.cover=false;
+        log(s,`${nm(s,who)} ${verb(who,'leave','leaves')} cover.`,'move',{actor:who,to:'leave_cover'});
+        return;
+      }
       const order:Distance[]=['contact','close','near','far'];
       const index=order.indexOf(s.distance);
       s.distance=order[index+(action.to==='closer'?-1:1)];
@@ -328,8 +348,10 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       const check=legality(s,who,action);
       if(!check.ok){log(s,`${nm(s,who)} cannot bind a wound: ${check.reason}`,'warning',{actor:who});return;}
       spend(s,who,USE_ACTION_STAMINA,'other');
-      a.bandages--;a.bleeds=[];
-      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the wound. Bleeding stops; injuries remain.`,'wound',{actor:who});
+      // One bandage treats one bleeding wound, the most severe first. No Health, no injury change.
+      const worst=a.bleeds.reduce((best,b,i)=>b.perRound>a.bleeds[best].perRound?i:best,0);
+      a.bandages--;a.bleeds.splice(worst,1);
+      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the most severe bleeding wound. Injuries remain.`,'wound',{actor:who});
       return;
     }
     case 'switch':{
@@ -368,12 +390,14 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
     }
     case 'withdraw':{
       spend(s,who,movementCostFor(a).value,'other');
-      if(s.distance==='far'){
+      // Evaluated against the distance at execution: certain at Far, a roll at Near, never closer.
+      const chance=s.distance==='far'?1:s.distance==='near'?BALANCING_CANDIDATES.withdrawNearChance:0;
+      const success=chance>=1||(chance>0&&nextRandom(s)<chance);
+      if(success){
         finish(s,who==='player'?'escaped':'victory','withdrew',
-          who==='player'?'You put enough distance between yourself and the threat to leave the fight.'
-            :`${a.definition.name} leaves the fight.`);
-      }else log(s,`${nm(s,who)} ${verb(who,'try','tries')} to break away, but the opponent is still close enough to bar the route.`,
-        'warning',{actor:who});
+          who==='player'?'You break away and leave the fight.':`${a.definition.name} leaves the fight.`);
+      }else log(s,`${nm(s,who)} ${verb(who,'try','tries')} to break away, but the opponent is too close and bars the way.`,
+        'warning',{actor:who,condition:'withdraw_failed',chance});
       return;
     }
     case 'yield':{
@@ -425,7 +449,7 @@ export function step(input:EncounterState,chosen:Action,options:{requestId:strin
     for(const side of ['player','enemy'] as Side[]){
       const a=s[side];
       if(!a.bleeds.length)continue;
-      const tick=Math.min(BALANCING_CANDIDATES.bleedCapPerRound,a.bleeds.reduce((n,b)=>n+b.perRound,0));
+      const tick=bleedDamageThisRound(a.bleeds.map(b=>b.perRound));
       a.hp=Math.max(0,a.hp-tick);
       log(s,`${nm(s,side)} ${verb(side,'lose','loses')} ${tick} Health to bleeding.`,'bleed',{actor:side,damage:tick});
     }
@@ -448,13 +472,24 @@ export type SettlementResult={
     armour:{instanceId:string;durability:{current:number;max:number}|null}[];
     ammunition:Record<string,number>;
   };
-  experience:{meaningful:boolean;armsXp:number;weaponsUsed:string[];defended:boolean};
+  experience:{
+    meaningful:boolean;meaningfulActions:number;armsXp:number;
+    /** Successful relevant actions by skill, from the whole encounter (not the weapon held at the end). */
+    specialisationCredits:Record<string,number>;practice:boolean;
+    reason:"victory"|"defeat"|"withdrawal"|"insufficient"|"practice";
+  };
+  /** Defeat recovery: where the player may wake up. Empty when the encounter offers none. */
+  recovery:{pending:boolean;options:readonly ("home"|"clinic")[]};
 };
 /** Persistent consequences. Momentum, distance and initiative reset; nothing is refilled or repaired. */
 export function settlementOf(s:EncounterState,side:Side='player'):SettlementResult{
   if(s.status!=='finished')throw new FoundationCombatError('Encounter is not finished','not_finished');
   const a=s[side];
-  const meaningful=a.stats.attacks>0||a.stats.guards>0;
+  const meaningful=a.stats.meaningful>=MIN_MEANINGFUL_ACTIONS;
+  const xpTable=BALANCING_CANDIDATES.combatXp;
+  const kind=s.outcome==="victory"?"victory":s.outcome==="escaped"?"withdrawal":"defeat";
+  const reason=s.practice?"practice":meaningful?kind:"insufficient";
+  const defeated=side==="player"&&s.outcome==="defeat";
   return {
     outcome:s.outcome,endReason:s.endReason,
     state:{
@@ -465,9 +500,10 @@ export function settlementOf(s:EncounterState,side:Side='player'):SettlementResu
       armour:a.armour.map(x=>({instanceId:x.instanceId,durability:x.durability?{...x.durability}:null})),
       ammunition:Object.fromEntries(Object.entries(a.ammunition).map(([k,v])=>[k,v.count])),
     },
-    experience:{meaningful,armsXp:meaningful?BALANCING_CANDIDATES.armsXpPerMeaningfulEngagement:0,
-      weaponsUsed:a.stats.attacks>0?[weaponOf(a).profile.specialization??'unarmed']:[],
-      defended:a.stats.guards>0},
+    experience:{meaningful,meaningfulActions:a.stats.meaningful,
+      armsXp:reason==="practice"||reason==="insufficient"?0:xpTable[kind],
+      specialisationCredits:{...a.stats.credits},practice:s.practice,reason},
+    recovery:{pending:defeated&&s.recovery.length>0,options:[...s.recovery]},
   };
 }
 export {legality,focusTurns,weaponFraction,skillRank,armourCovering,fatigueClass};

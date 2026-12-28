@@ -57,8 +57,9 @@ test('tooltips describe the actual effect, expense, requirements and availabilit
   const reload=view.actions.find(x=>x.id==='reload');
   assert.equal(reload,undefined);                                     // dagger does not reload: no reload entry
   const withdraw=view.actions.find(x=>x.id==='withdraw');
-  assert.equal(withdraw.enabled,true);                               // legal to attempt; it explains it needs Far in its requirements
-  assert.match(withdraw.tooltip.requirements.join(' '),/Far/);
+  assert.equal(withdraw.enabled,false);
+  assert.match(withdraw.reason,/Contact or Close/);
+  assert.match(withdraw.tooltip.requirements.join(' '),/Near or Far/);
   const move=view.actions.find(x=>x.id==='reposition:closer');
   assert.equal(move.enabled,true);
   const contact=make({distance:'contact',playerWeapons:[],enemyWeapons:[]});

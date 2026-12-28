@@ -7,10 +7,13 @@
   } from '$lib/universal-combat-model';
   import {SEVERITY_LABEL,percentWidth,titleCase} from '$lib/universal-combat-model';
 
-  let {view,pending,errorMessage,perform,characterId}:{
+  let {view,pending,errorMessage,perform,characterId,recover}:{
     view:FoundationCombatView;pending:boolean;errorMessage:string;characterId:string;
     perform:(action:FoundationAction)=>Promise<void>;
+    recover:(destination:'home'|'clinic')=>Promise<void>;
   }=$props();
+  const XP_REASON:Record<string,string>={victory:'Victory',defeat:'Defeat',withdrawal:'Withdrawal',
+    insufficient:'Not enough meaningful actions (2 needed)',practice:'Practice fight: no experience'};
 
   const iconBase='/ui-kit/combat-actions/';
   const groups=[
@@ -166,11 +169,35 @@
               <div><dt>Fatigue</dt><dd>{Math.round(view.settlement.state.fatigue*10)/10}</dd></div>
               <div><dt>Injuries</dt><dd>{view.settlement.state.injuries.length}</dd></div>
               <div><dt>Bleeding</dt><dd>{view.settlement.state.bleeds.reduce((n,b)=>n+b.perRound,0)} per round</dd></div>
-              <div><dt>Arms experience</dt><dd>{view.settlement.experience.armsXp}</dd></div>
+              <div><dt>Arms experience</dt><dd data-testid="xp">{view.settlement.experience.armsXp}</dd></div>
+              <div><dt>Meaningful actions</dt><dd>{view.settlement.experience.meaningfulActions}</dd></div>
+              <div><dt>Basis</dt><dd data-testid="xp-reason">{XP_REASON[view.settlement.experience.reason]}</dd></div>
             </dl>
             <p class="after">Your condition, equipment and ammunition are saved as they now stand.</p>
           {/if}
-          <a class="return-link" href={`/characters/${encodeURIComponent(characterId)}`}>Return to your character</a>
+          {#if view.recovery?.state==='pending'}
+            <section class="recovery" aria-label="Where do you wake up?" data-testid="recovery">
+              <h3>You wake up…</h3>
+              <p>Choose where you recover. Your injuries, remaining strength, equipment condition and ammunition stay as they are, except where treated.</p>
+              <div class="recovery-choices">
+                {#if view.recovery.options.includes('home')}
+                  <button type="button" disabled={pending} data-testid="recover-home" onclick={()=>recover('home')}>
+                    <b>At Home</b><span>Bleeding stops and you have 1 Health. Then rest as usual.</span>
+                  </button>
+                {/if}
+                {#if view.recovery.options.includes('clinic')}
+                  <button type="button" disabled={pending} data-testid="recover-clinic" onclick={()=>recover('clinic')}>
+                    <b>At the Clinic</b><span>Treatment for {view.recovery.clinicFee} coins: Health restored, injuries and bleeding treated.</span>
+                  </button>
+                {/if}
+              </div>
+            </section>
+          {:else if view.recovery?.state==='recovered'}
+            <p class="after" data-testid="recovered">You woke up {view.recovery.choice==='home'?'at Home':'at the Clinic'}.</p>
+          {/if}
+          {#if view.recovery?.state!=='pending'}
+            <a class="return-link" href={`/characters/${encodeURIComponent(characterId)}`}>Return to your character</a>
+          {/if}
         {:else if view.enemyIntent}
           <p class="telegraph-title">Observable intention</p>
           <p class="intent" class:heavy={view.enemyIntent.signal==='heavy threat'} data-testid="intent">{view.enemyIntent.tell}</p>
@@ -279,6 +306,7 @@
         {#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
       </section>
     {/if}
+    {#if view.practice}<p class="candidates-note" data-testid="practice-note">Practice encounter: no experience is awarded.</p>{/if}
     <p class="candidates-note">{view.prototypeValues.note}</p>
   </div>
 </section>
@@ -323,6 +351,12 @@
   .settlement div{display:flex;justify-content:space-between;border-bottom:1px solid #baa17f}
   .settlement dd{margin:0;font-weight:700}
   .after{font-size:12px}.return-link{font-weight:700;color:#5b2d16}
+  .recovery{margin:8px 0;padding:8px 10px;border:1px solid #8a6040;background:#f0e1c4}
+  .recovery h3{margin:0 0 4px;font:700 15px/1.2 Georgia,serif}
+  .recovery-choices{display:grid;gap:6px}
+  .recovery-choices button{display:grid;gap:2px;text-align:left;cursor:pointer;padding:7px 10px;color:#2b1c11;background:#e2cba3;border:1px solid #8a6040;font:13px/1.35 Georgia,serif}
+  .recovery-choices button:disabled{opacity:.5;cursor:wait}
+  .recovery-choices span{font-size:12px;color:#4a3320}
   .chronicle{box-sizing:border-box;padding:9px 11px;background:#1a1411f0;border:1px solid #7f5f3d;border-radius:4px}
   .chronicle-heading{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}
   .chronicle-heading h3{margin:0;font:700 13px/1.3 Georgia,serif;letter-spacing:.04em;text-transform:uppercase}

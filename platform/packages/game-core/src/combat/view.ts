@@ -6,7 +6,7 @@
  */
 import {TEST_CONFIG} from '../../vendor/combat-v0.5.1/combat.mjs';
 import {
-  ABILITIES,BALANCING_CANDIDATES,DISTANCES,DISTANCE_LABELS,MOMENTUM,REACH_PENALTY_PP,
+  ABILITIES,BALANCING_CANDIDATES,COVER_ACCURACY_PP,DISTANCES,DISTANCE_LABELS,MOMENTUM,REACH_PENALTY_PP,
   USE_ACTION_STAMINA,reachProfileFor,
 } from './definitions.js';
 import type {AbilityId,Distance} from './definitions.js';
@@ -115,11 +115,12 @@ function tooltipFor(s:EncounterState,who:Side,action:Action):Tooltip{
         expense:[`${TEST_CONFIG.guardCost} Stamina`],requirements:['None'],...base};
     }
     case 'reposition':
-      return {title:action.to==='closer'?'Reposition — closer':action.to==='farther'?'Reposition — farther':'Reposition — cover',
-        effect:action.to==='cover'?`Move into cover. Incoming attacks lose ${BALANCING_CANDIDATES.coverAccuracyPenaltyPp} percentage points accuracy.`
+      return {title:action.to==='closer'?'Reposition — closer':action.to==='farther'?'Reposition — farther':action.to==='cover'?'Reposition — enter cover':'Reposition — leave cover',
+        effect:action.to==='cover'?`Move into cover (one Reposition action). Incoming ranged attacks lose ${COVER_ACCURACY_PP.incomingRanged} percentage points accuracy; your own ranged attacks lose ${COVER_ACCURACY_PP.outgoingRanged}. Melee is unaffected. Attacking does not remove cover.`
+          :action.to==='leave_cover'?'Step out of cover (one Reposition action).'
           :`Change distance by one step (now ${DISTANCE_LABELS[s.distance]}). Resolves at speed ${actionSpeedFor(s,who,action)}.`,
         expense:[`${fmt(movementCostFor(actor).value)} Stamina`],
-        requirements:[action.to==='cover'?'Cover present':'A step is available in that direction'],...base};
+        requirements:[action.to==='cover'?'Cover present':action.to==='leave_cover'?'In cover':'A step is available in that direction'],...base};
     case 'recover':
       return {title:action.mode==='breath'?'Recover — breath':'Recover — nerves',
         effect:action.mode==='breath'?'Restore Stamina and remove Fatigue.':'Restore Composure and remove Fatigue.',
@@ -128,7 +129,7 @@ function tooltipFor(s:EncounterState,who:Side,action:Action):Tooltip{
       return {title:'Focused Stance',effect:`+${Math.round(100*TEST_CONFIG.focusedStanceAccuracyBonus)} percentage points attack accuracy for ${TEST_CONFIG.focusedStanceDuration} turns.`,
         expense:[`${TEST_CONFIG.focusedStanceComposureCost} Composure`],requirements:['Not already active'],...base};
     case 'use':
-      return {title:'Bind a wound',effect:'Stops bleeding. Injuries remain.',expense:[`${USE_ACTION_STAMINA} Stamina`,'1 bandage'],
+      return {title:'Bind a wound',effect:'Treats one bleeding wound, the most severe first. Restores no Health and removes no injury penalty.',expense:[`${USE_ACTION_STAMINA} Stamina`,'1 bandage'],
         requirements:['A bandage','Active bleeding'],...base};
     case 'switch':{
       const target=actor.weapons.find(w=>w.instanceId===action.weapon);
@@ -143,8 +144,8 @@ function tooltipFor(s:EncounterState,who:Side,action:Action):Tooltip{
       return {title:'Clear Malfunction',effect:'Always succeeds. Clears the malfunction and removes the affected cartridge. Does not fire, reload or repair.',
         expense:['One action','No Momentum'],requirements:['A malfunctioned weapon'],...base};
     case 'withdraw':
-      return {title:'Withdraw',effect:'Leave the fight. Succeeds only at Far distance.',
-        expense:[`${fmt(movementCostFor(actor).value)} Stamina`],requirements:['Far distance'],...base};
+      return {title:'Withdraw',effect:`Leave the fight. Unavailable at Contact and Close; a ${Math.round(BALANCING_CANDIDATES.withdrawNearChance*100)}% chance at Near (provisional); certain at Far if you are still at Far when it resolves.`,
+        expense:[`${fmt(movementCostFor(actor).value)} Stamina`],requirements:['Near or Far distance'],...base};
     case 'yield':return {title:'Yield',effect:'End the fight by giving up.',expense:['None'],requirements:['None'],...base};
   }
 }
@@ -206,7 +207,8 @@ export function combatView(s:EncounterState,history:unknown[]=[]){
     entry(s,who,'guard','defence','Guard',{type:'guard'}),
     entry(s,who,'reposition:closer','move','Move closer',{type:'reposition',to:'closer'}),
     entry(s,who,'reposition:farther','move','Move away',{type:'reposition',to:'farther'}),
-    ...(s.terrain.cover?[entry(s,who,'reposition:cover','move','Take cover',{type:'reposition',to:'cover'})]:[]),
+    ...(s.terrain.cover?[entry(s,who,'reposition:cover','move','Take cover',{type:'reposition',to:'cover'}),
+      entry(s,who,'reposition:leave_cover','move','Leave cover',{type:'reposition',to:'leave_cover'})]:[]),
     entry(s,who,'recover:breath','recover','Recover breath',{type:'recover',mode:'breath'}),
     entry(s,who,'recover:nerves','recover','Steady nerves',{type:'recover',mode:'nerves'}),
     entry(s,who,'focus','focus','Focused Stance',{type:'focus'}),

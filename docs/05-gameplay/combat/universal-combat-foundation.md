@@ -1,6 +1,8 @@
 # The Pall — Universal Combat Foundation
 
-**Decision record — 2026-12-24. Design scope closed; implementation not yet performed.**
+**Decision record — 2026-12-24, with approved corrections (Addendum A, 2026-12-28). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
+
+> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery.
 
 This consolidates the December universal-combat discussions and the final four approved subjects (injuries, initiative, contextual NPC behaviour, settlement). It is the controlling combat design wherever it expressly supersedes the October proposals or browser v0.5.1 behaviour. Existing approved mechanics, onboarding outcomes, character/equipment/economy contracts and UI are retained where not changed here. Existing implementation is not proof that a newly approved rule is implemented.
 
@@ -322,9 +324,52 @@ The previously agreed proposal standard is 2–3 beginner and 2–3 explicitly h
 - Persistence and reset table, no refill/repair by entering or leaving combat, combat/XP settlement once, no XP from immediate unengaged withdrawal, employment outcome independent of victory; existing onboarding remains valid and no forced tutorial wound.
 - Numeric UI/inspector/Codex use shared data; actual combat narration respects human Arms and valid anatomical descriptions. No UI redesign.
 
+## 13A. Addendum A — approved corrections (2026-12-28)
+
+Approved after the first implementation review. Where a value is marked **provisional** it is a balancing candidate. Nothing here reopens another approved decision.
+
+### A1. Combat mechanics
+
+- **Withdrawal.** Unavailable at Contact and Close. At Near it is probability-based (success chance **provisional**: 50%). At Far it succeeds with certainty if the combatant is still at Far when the action executes; if an earlier action this round changed the distance, the rule for the actual distance applies. A failed attempt still spends the action and its movement Stamina. Withdrawal ends the encounter as a withdrawal.
+- **Evasive repositioning (replaces the earlier "cancelled before any roll" wording).** A committed attack executes even if the target has moved outside valid reach; the result is an automatic miss. It consumes the applicable Stamina, Momentum, ammunition and durability exactly as a normal attack would. No hit, malfunction or injury roll is made. A successful evasion (the move that took the target out of reach) awards the mover +5 Momentum. If the attacker is incapacitated before its action executes, the action is cancelled and consumes nothing.
+- **Bleeding.** Each wound's bleeding is stored individually and persists. The total taken per round is the cumulative sum capped at **12 HP**.
+- **Cover.** Incoming ranged attacks lose **50** percentage points of accuracy; a combatant attacking with a ranged weapon from cover loses **15** percentage points. Melee is unaffected both ways. Entering or leaving available cover costs one Reposition action. Attacking does not remove cover. A distance Reposition leaves cover as part of that action. Cover requires an actual available object.
+- **Firearm malfunction.** While a malfunction is present the weapon cannot fire, reload or change ammunition type. Switching weapons stays available. Clear Malfunction is unchanged (section 5).
+- **Bandages.** One bandage treats one bleeding wound, the most severe first. It restores no Health and removes no injury penalty.
+- **Equipment quality.** The existing quality system is preserved. No combat-specific quality modifiers are added now (deferred, A5).
+
+### A2. Combat experience (provisional values)
+
+| Outcome | Arms experience (**provisional**) |
+| --- | ---: |
+| Victory | 25 |
+| Defeat | 10 |
+| Withdrawal | 5 |
+| Insufficient participation | 0 |
+
+- Participation requires at least **two meaningful combat actions**. An action is meaningful if it dealt actual Health damage, its Guard actually mitigated a hit, or its repositioning successfully evaded a committed attack. Each selected action counts at most once.
+- Specialisation credit follows the successful relevant actions taken during the encounter (Melee, Pistols or Rifles for damage dealt with a weapon of that specialisation; Defense for mitigating Guard and evasion), never the weapon held at settlement. The existing progression model stores experience per major skill only, so the Arms award is the single stored reward and specialisation credit is recorded with the settlement; no additional experience system is introduced.
+- Experience is awarded once per encounter at settlement. Repeated actions do not multiply it. Practice encounters award no persistent experience.
+- Comparison with employment: employment grants about 100 experience per minute of work (`employmentWorkloadXp`), so a 3–5 minute fight at 25 experience is roughly one tenth of a comparable employment minute. The rates are recorded in the implementation notes for balancing review; they are not adjusted here because the table above is the approved provisional set.
+
+### A3. Defeat recovery
+
+- For city encounters, a defeated player chooses between waking up at **Home** and at the **Clinic**. The set of offered destinations is defined by the encounter, not by the engine.
+- **Home:** basic stabilisation: active bleeding stops and Health becomes 1, then ordinary Rest and recovery apply.
+- **Clinic:** existing medical treatment mechanics (the existing clinic fee; Health restored to maximum; bleeding and injuries treated).
+- Injuries (except as treated), remaining Stamina/Composure/Fatigue, equipment durability, ammunition and firearm malfunctions are preserved. Until the choice is made the character cannot start other activities.
+
+### A4. Coexistence
+
+An active combat, or a defeat awaiting recovery, blocks employment commands, travel, rest, rent payment, inventory changes other than the combat Switch, and starting another fight. A fight cannot start while employment, travel or rest is in progress.
+
+### A5. Deferred, not implemented
+
+First Aid Pack; additional combat-specific equipment quality modifiers; Danger Zone rescue and debt mechanics.
+
 ## 14. Boundary register: unresolved / provisional / future / superseded
 
-**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, exact cancellation resource timing if not already established, bleeding cap and outside-combat ticking/treatment details, discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts/meaningful participation boundary, Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
+**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, outside-combat bleeding ticking and treatment details (the 12 HP per-round cap is approved, A1), discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts (values in A2 are provisional), Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
 
 **Future only:** Rapid Reload mastery (highest rank matching Pistols/Rifles; proposed 35 Momentum, reload then one normal shot in the same action, slower than normal shot, actual ammo, ordinary hit/damage, NPC parity). Shared ability/effect representation can support combined actions but this is not a novice ability or current catalogue requirement. Speculative Dune-like aura shielding using Pall-zone resources is a future mid/endgame technology concept, not a conventional shield or approved current mechanic. Mechanical anatomy is hypothetical capability, not a new enemy catalogue.
 

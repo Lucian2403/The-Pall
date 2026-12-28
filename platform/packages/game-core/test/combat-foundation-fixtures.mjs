@@ -29,7 +29,7 @@ export const definition=(id,o={})=>({id,name:o.name??id,kind:o.kind??'npc',attri
   skills:skills(o.skills),maxHealth:o.maxHealth??50,maxStamina:o.maxStamina??100,maxComposure:o.maxComposure??100,
   anatomy:o.anatomy??C.HUMAN_ANATOMY_FOUNDATION,behaviour:o.behaviour});
 
-export const setup=(o={})=>({id:o.id??'t1',seed:Math.imul(o.seed??7,2654435761)>>>0,distance:o.distance??'contact',terrain:o.terrain,
+export const setup=(o={})=>({practice:o.practice,recovery:o.recovery,id:o.id??'t1',seed:Math.imul(o.seed??7,2654435761)>>>0,distance:o.distance??'contact',terrain:o.terrain,
   player:{definition:definition('p',{name:'Player',kind:'player',...o.playerDef}),
     weapons:o.playerWeapons??[],activeWeapon:o.playerActive,armour:o.playerArmour??[],
     ammunition:o.playerAmmo??{},current:o.playerCurrent},

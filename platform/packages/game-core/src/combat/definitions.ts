@@ -90,6 +90,16 @@ export const BASE_MOVEMENT_STAMINA:number = TEST_CONFIG.moveCost;
 /** Existing prototype Use cost (present in the engine, absent from its type declarations). */
 export const USE_ACTION_STAMINA = 2;
 
+/* ---------- Addendum A (2026-12-28) ---------- */
+/** Cover: ranged only. Incoming −50 pp, outgoing −15 pp. Melee unaffected. */
+export const COVER_ACCURACY_PP = Object.freeze({incomingRanged:50,outgoingRanged:15});
+/** Cumulative bleeding taken per round is capped; individual wounds persist. */
+export const BLEED_CAP_PER_ROUND = 12;
+/** Withdrawal is unavailable at Contact and Close, a roll at Near, certain at Far. */
+export const WITHDRAW_DISTANCES = Object.freeze({contact:'unavailable',close:'unavailable',near:'chance',far:'certain'} as const);
+/** Meaningful actions needed before any combat experience is awarded. */
+export const MIN_MEANINGFUL_ACTIONS = 2;
+
 /* ---------- Injuries (section 7) ---------- */
 export type InjurySeverity='minor'|'moderate'|'severe';
 export type InjuryBand = Readonly<{
@@ -149,12 +159,10 @@ export const BALANCING_CANDIDATES = Object.freeze({
     accuracy:Object.freeze({minor:5,moderate:10,severe:20}),
     stamina:Object.freeze({minor:.05,moderate:.10,severe:.20}),
     speed:Object.freeze({minor:1,moderate:2,severe:3})}),
-  /** Bleeding stacks across injuries but never exceeds this many Health per round. */
-  bleedCapPerRound:12,
-  /** Cover reuses the existing prototype cover value as an accuracy penalty on incoming attacks. */
-  coverAccuracyPenaltyPp:Math.round(100*TEST_CONFIG.dodgeChance.cover),
-  /** Arms experience per meaningful engagement; amounts are unresolved. */
-  armsXpPerMeaningfulEngagement:25,
+  /** Near-distance withdrawal success chance (Addendum A1, provisional). */
+  withdrawNearChance:0.5,
+  /** Arms experience by outcome (Addendum A2, provisional). */
+  combatXp:Object.freeze({victory:25,defeat:10,withdrawal:5,insufficient:0}),
 });
 
 /* ---------- Abilities (section 4) ---------- */

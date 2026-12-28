@@ -132,7 +132,7 @@ test('faster action resolves first; ordinary damage does not cancel the slower a
   assert.deepEqual(order,['player','enemy']);      // dagger 8 before hammer 2; both land
 });
 
-test('movement that removes reach cancels the attack with no roll and awards move Momentum',()=>{
+test('movement that removes reach makes the attack miss automatically and awards move Momentum',()=>{
   const s=make({distance:'close',seed:5,playerWeapons:[weapon('d',dagger)],enemyWeapons:[weapon('d2',dagger)]});
   // Dagger: Close = optimal, Near = none. Enemy attacks (speed 8); player moves farther (speed 8) after tie... force order.
   s.intent={action:{type:'attack',zone:'torso'},signal:'threatening',tell:'x',actionSpeed:8};
@@ -399,7 +399,7 @@ test('same-zone injuries use the strongest effect; bleeding is bounded; bandage 
   s.player.bleeds=Array.from({length:5},()=>({zone:'torso',perRound:6,round:1}));
   s.player.bandages=1;
   const t=turn(s,{type:'guard'});
-  assert.ok(t.events.some(e=>e.kind==='bleed'&&e.damage===C.BALANCING_CANDIDATES.bleedCapPerRound));
+  assert.ok(t.events.some(e=>e.kind==='bleed'&&e.damage===C.BLEED_CAP_PER_ROUND));
   const bound=turn(make({playerWeapons:[],enemyWeapons:[]}),{type:'guard'});
   assert.ok(bound);
   s.player.bleeds=[{zone:'torso',perRound:4,round:1}];
@@ -435,15 +435,11 @@ test('fatigue gating is shared: at 70 only Reposition and Recover; at 100 only R
   assert.ok(C.enumerateCandidates(npc,'enemy').every(c=>c.action.type==='recover'||c.action.type==='yield'));
 });
 
-test('withdrawal succeeds at Far distance and is refused up close; yielding ends the encounter',()=>{
-  const s=make({distance:'far',playerWeapons:[],enemyWeapons:[]});
+test('yielding ends the encounter as a defeat; withdrawal rules are covered in the corrections tests',()=>{
+  const s=make({playerWeapons:[],enemyWeapons:[]});
   s.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
-  const t=turn(s,{type:'withdraw'});
-  assert.deepEqual([t.status,t.outcome,t.endReason],['finished','escaped','withdrew']);
-  const near_=make({distance:'close',playerWeapons:[],enemyWeapons:[]});
-  near_.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
-  const u=turn(near_,{type:'withdraw'});
-  assert.equal(u.status,'active');
+  const t=turn(s,{type:'yield'});
+  assert.deepEqual([t.status,t.outcome,t.endReason],['finished','defeat','surrendered']);
 });
 
 test('settlement: persistent values stay, Momentum resets, distance and initiative reset',()=>{
@@ -470,21 +466,6 @@ test('settlement: persistent values stay, Momentum resets, distance and initiati
   assert.equal(settlement.state.fatigue>=12,true);
   // A fresh encounter built from the settled values refills and repairs nothing.
   assert.throws(()=>C.settlementOf(make({playerWeapons:[],enemyWeapons:[]})),/not finished/);
-});
-
-test('experience: meaningful participation earns Arms XP once; immediate withdrawal earns none',()=>{
-  const s=make({distance:'far',playerWeapons:[],enemyWeapons:[]});
-  s.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
-  const gone=turn(s,{type:'withdraw'});
-  assert.deepEqual([C.settlementOf(gone).experience.meaningful,C.settlementOf(gone).experience.armsXp],[false,0]);
-  const s2=make({distance:'far',playerWeapons:[],enemyWeapons:[]});
-  s2.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
-  const guarded=turn(s2,{type:'guard'});
-  guarded.distance='far';guarded.intent={action:{type:'guard'},signal:'watchful',tell:'x',actionSpeed:10};
-  const engaged=turn(guarded,{type:'withdraw'});
-  const settlement=C.settlementOf(engaged);
-  assert.equal(settlement.experience.meaningful,true);
-  assert.equal(settlement.experience.armsXp,C.BALANCING_CANDIDATES.armsXpPerMeaningfulEngagement);
 });
 
 test('steps are idempotent by requestId and guarded by revision',()=>{

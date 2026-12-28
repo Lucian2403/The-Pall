@@ -11,6 +11,7 @@ import {HOME_ID} from './shared-home-state.js';
 import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {citySnapshot,CityTravelConflict,type TravelCommand} from './city-travel.js';
 import {EMPLOYMENT_SITES,activityBlocks,activityRunning,type CityCatalogue} from '@the-pall/game-core';
+import {combatBlocks} from './universal-combat-store.js';
 import {settleActivity,serverTime} from './activity-engine.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict} from './condition-activity-runtime.js';
 import {createHash} from 'node:crypto';
@@ -110,6 +111,9 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(command&&activityBlocks(activity.activity,'travel')){
     await db.query('COMMIT');open=false;return reply.code(409).send({error:'activity_in_progress'});
    }
+   if(command&&await combatBlocks(db,req.params.id)){
+    await db.query('COMMIT');open=false;return reply.code(409).send({error:'combat_active'});
+   }
    const employmentEnabled=await employmentReady(db)&&await progressionActive(db)&&await runtimeConditionActive(db,req.params.id);
    const catalogue=options.cityCatalogue??CITY_OVERVIEW;
    const liveCatalogue:CityCatalogue=employmentEnabled?{...catalogue,pointsOfInterest:catalogue.pointsOfInterest.map(p=>EMPLOYMENT_SITES.some(s=>s.workplace===p.id)?{...p,availability:'available' as const,destination:'employment-'+p.id}:p)}:catalogue;
@@ -151,6 +155,9 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
     const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
     if(!found.rowCount)return reply.code(404).send({error:'not_found'});
     if(!unlocked(found.rows[0])||found.rows[0].free_play_intro_seen_at===null)return reply.code(409).send({error:'free_play_not_unlocked'});
+    if(command&&await combatBlocks(db,req.params.id)){
+     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'combat_active'});
+    }
     const result=await employmentSnapshot(db,req.params.id,command,options.testClock?.(),options.testEmploymentEntropy);
     await db.query('COMMIT');open=false;return result;
    }catch(error){

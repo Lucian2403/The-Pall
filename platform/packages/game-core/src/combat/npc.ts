@@ -45,11 +45,12 @@ type Ctx={
 };
 
 const cap=(n:number,lo=-100,hi=100)=>clamp(n,lo,hi);
+const coverMove=(a:Action)=>a.type==='reposition'&&(a.to==='cover'||a.to==='leave_cover');
 const isAttack=(a:Action)=>a.type==='attack'||a.type==='ability';
 const isAbility=(a:Action)=>a.type==='ability';
 const standardAttack=(a:Action)=>a.type==='attack';
 const GRADE_VALUE={best:3,optimal:2,reduced:1,none:0} as const;
-const stepDistance=(d:Distance,dir:'closer'|'farther'):Distance=>{
+const stepDistance=(d:Distance,dir:string):Distance=>{
   const i=DISTANCES.indexOf(d)+(dir==='closer'?-1:1);
   return DISTANCES[clamp(i,0,DISTANCES.length-1)];
 };
@@ -207,14 +208,14 @@ export const NPC_RULES:readonly Rule[]=Object.freeze([
   {id:'D1',category:'position',label:'Weapon range',
     description:'Prefers the distance at which the equipped weapon is most effective.',
     points:(c,k)=>{
-      if(k.action.type!=='reposition'||k.action.to==='cover')return 0;
+      if(k.action.type!=='reposition'||coverMove(k.action))return 0;
       const weapon=weaponOf(c.me).profile,now=GRADE_VALUE[reachGradeAt(weapon,c.s.distance)];
       const next=GRADE_VALUE[reachGradeAt(weapon,stepDistance(c.s.distance,k.action.to))];
       return 14*(next-now);}},
   {id:'D2',category:'position',label:'Approach',
     description:'When the weapon cannot reach, moves towards a distance where it can.',
     points:(c,k)=>{
-      if(k.action.type!=='reposition'||k.action.to==='cover'||c.iCanReachFoe)return 0;
+      if(k.action.type!=='reposition'||coverMove(k.action)||c.iCanReachFoe)return 0;
       const weapon=weaponOf(c.me).profile;
       if(!weaponUsable(weaponOf(c.me)))return 0;
       if(weapon.ranged&&(weaponOf(c.me).loaded<=0||weaponOf(c.me).malfunction))return 0;
@@ -224,7 +225,7 @@ export const NPC_RULES:readonly Rule[]=Object.freeze([
   {id:'D3',category:'position',label:'Distance keeping',
     description:'A fighter who out-reaches the opponent tries to stay where only it can attack.',
     points:(c,k)=>{
-      if(k.action.type!=='reposition'||k.action.to==='cover')return 0;
+      if(k.action.type!=='reposition'||coverMove(k.action))return 0;
       const next=stepDistance(c.s.distance,k.action.to);
       const mine=reachGradeAt(weaponOf(c.me).profile,next);
       const theirs=reachGradeAt(weaponOf(c.foe).profile,next);
@@ -233,11 +234,14 @@ export const NPC_RULES:readonly Rule[]=Object.freeze([
       if(mine==='none'&&theirs!=='none')return -14;
       return 0;}},
   {id:'D4',category:'position',label:'Cover',
-    description:'Moves into real cover against a loaded ranged weapon.',
+    description:'Enters real cover against a loaded ranged weapon (it costs a Reposition and −15 pp on own ranged attacks); leaves it when it no longer helps.',
     points:(c,k)=>{
-      if(k.action.type!=='reposition'||k.action.to!=='cover')return 0;
-      const fw=weaponOf(c.foe);
-      return fw.profile.ranged&&fw.loaded>0&&!fw.malfunction?18+10*(1-c.behaviour.riskTolerance):4;}},
+      if(!coverMove(k.action))return 0;
+      const fw=weaponOf(c.foe),threat=!!fw.profile.ranged&&fw.loaded>0&&!fw.malfunction;
+      const ownRanged=!!weaponOf(c.me).profile.ranged;
+      if(k.action.type==='reposition'&&k.action.to==='cover')
+        return threat?18+10*(1-c.behaviour.riskTolerance)-(ownRanged?8:0):2;
+      return threat?-12:(ownRanged?10:4);}},
   {id:'D5',category:'position',label:'Escape',
     description:'Opening the distance beyond the opponent\'s reach is valued when the fight turns badly.',
     points:(c,k)=>{
@@ -336,7 +340,7 @@ export const NPC_RULES:readonly Rule[]=Object.freeze([
     points:(c,k)=>{
       if(!c.foeHasDangerousAbility)return 0;
       if(k.action.type==='guard')return 34;
-      if(k.action.type==='reposition'&&k.action.to!=='cover')return 18;
+      if(k.action.type==='reposition'&&!coverMove(k.action))return 18;
       return 0;}},
   /* Momentum and abilities (3) */
   {id:'M1',category:'momentum',label:'Ability eligibility',
@@ -358,7 +362,7 @@ export const NPC_RULES:readonly Rule[]=Object.freeze([
     description:'An opponent building Momentum makes spending worthwhile; with no legal target Momentum is conserved.',
     points:(c,k)=>{
       if(isAbility(k.action))return c.foe.momentum>=20?6:0;
-      if(k.action.type==='reposition'&&k.action.to!=='cover'&&!c.iCanReachFoe&&c.me.momentum>=20)return 10;
+      if(k.action.type==='reposition'&&!coverMove(k.action)&&!c.iCanReachFoe&&c.me.momentum>=20)return 10;
       return 0;}},
   /* Encounter objectives (2) */
   {id:'B1',category:'objective',label:'Duty',
@@ -394,10 +398,10 @@ export function enumerateCandidates(s:EncounterState,who:Side):Candidate[]{
     for(const id of Object.keys(ABILITIES) as AbilityId[])out.push({type:'ability',ability:id,zone});
   }
   out.push({type:'guard'},{type:'reposition',to:'closer'},{type:'reposition',to:'farther'},
-    {type:'reposition',to:'cover'},{type:'recover',mode:'breath'},{type:'recover',mode:'nerves'},
+    {type:'reposition',to:'cover'},{type:'reposition',to:'leave_cover'},{type:'recover',mode:'breath'},{type:'recover',mode:'nerves'},
     {type:'focus'},{type:'use',item:'bandage'},{type:'reload'},{type:'clear_malfunction'},{type:'yield'});
   for(const w of me.weapons)out.push({type:'switch',weapon:w.instanceId});
-  if(s.distance==='far')out.push({type:'withdraw'});
+  out.push({type:'withdraw'});
   return out.filter(a=>legality(s,who,a).ok).map(action=>({action,key:JSON.stringify(action)}));
 }
 

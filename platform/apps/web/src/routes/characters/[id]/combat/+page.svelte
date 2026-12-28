@@ -24,6 +24,7 @@
   let template=$state('practice-dagger');
   let distance=$state<typeof distances[number]>('near');
   let cover=$state(false);
+  let practice=$state(true);
 
   async function refresh(){
     status='loading';
@@ -53,11 +54,27 @@
       if(loadout.status===409&&(await loadout.json() as {error?:string}).error==='combat_active'){await refresh();return;}
       if(!loadout.ok)throw Error('The development loadout could not be prepared ('+loadout.status+').');
       const started=await fetch(api+'/dev/start',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({template,distance,cover})});
+        body:JSON.stringify({template,distance,cover,practice})});
       const body=await started.json() as FoundationCombatView&{error?:string;message?:string};
       if(!started.ok)throw Error(body.message??body.error??'The practice encounter could not start.');
       battle=body;status='ready';
     }catch(error){errorMessage=error instanceof Error?error.message:'Start failed.';}
+    finally{pending=false;}
+  }
+
+  async function recover(destination:'home'|'clinic'){
+    if(pending||!battle)return;
+    pending=true;errorMessage='';
+    try{
+      const response=await fetch(api+'/recover',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({requestId:crypto.randomUUID(),destination})});
+      const result=await response.json() as FoundationCombatView&{error?:string;message?:string};
+      if(response.ok){
+        battle=result;
+        const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
+        if(person.ok)character=(await person.json() as {character:Character}).character;
+      }else errorMessage=result.message??'Recovery failed: '+(result.error??response.status);
+    }catch{errorMessage='Connection interrupted. Try again.';}
     finally{pending=false;}
   }
 
@@ -92,7 +109,7 @@
 <svelte:head><title>The Pall — Combat</title></svelte:head>
 {#if (status==='ready'&&character&&battle)}
   <TutorialShell {character} sceneLocation="Combat" alleyBackdrop={true} travelLocked={battle.status==='active'}>
-    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform}/>
+    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover}/>
     {#if dev&&battle.status==='finished'}
       <p class="again"><button type="button" data-testid="new-practice" onclick={()=>{battle=null;status='idle';}}>New practice encounter</button></p>
     {/if}
@@ -117,6 +134,7 @@
             </select>
           </label>
           <label class="check"><input type="checkbox" bind:checked={cover}/> Cover available</label>
+          <label class="check"><input type="checkbox" bind:checked={practice} data-testid="practice"/> Practice (no experience, no recovery choice)</label>
           <button type="button" data-testid="start-practice" disabled={pending} onclick={startPractice}>
             {pending?'Starting…':'Start practice encounter'}
           </button>
