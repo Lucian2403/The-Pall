@@ -436,6 +436,13 @@ Supersedes the Clinic details of A3 (the fee and what treatment restores). Home 
 - The assessment is a Condition / After Treatment table of Health, Stamina, Composure, Fatigue, injuries and bleeding, built from the saved condition the server returns (never illustrative values), a separate *Treatment Fee* with *Available Funds* beneath it, and a note that Stress is unaffected. Conditions that need nothing read *No change*.
 - The receipt lists only what actually changed (from the saved condition before and after the single transaction) and the coins paid. It contains no NPC dialogue.
 - Colour: muted brown for secondary information, desaturated green for improvements, restrained red for injuries, bleeding and insufficient funds. Existing icons are used where they exist (Health, Stamina, Fatigue, coins); Composure, injuries and bleeding have none and show an empty slot.
+- **Coins sound.** A successful **paid** treatment plays the existing coin sound (`playCoinTransactionSfx`, the same one used for other confirmed payments) once, only after the server confirms it. It does not play on click, cancellation, a failed or refused request, insufficient funds, a zero-cost treatment, a refresh or reconnect (a page load never plays it), or a repeated request id. Global mute and volume apply because it uses the shared audio path; no new asset.
+
+### C7. Injuries & Wounds on the Character Sheet (approved 2026-12-29)
+
+- The Free Play Character Sheet shows an **Injuries & Wounds** section to the right of the condition statistics on wide screens, beneath them on narrow ones.
+- It lists each persistent injury (body part, severity, and the existing functional penalty that applies in combat) and each bleeding wound with its Health loss per round, plus the capped total (A1: never more than 12 per round) and the reminder that Health does not regenerate while bleeding. Healthy characters see "No active injuries or bleeding."
+- Injuries stay until successfully treated; Home Rest never removes them. The data is the saved wound state, carried on the shared status snapshot, so treatment or a new wound changes the section on the next synchronisation (on focus, at an activity deadline, or when the page loads); no new mechanic, state or migration. Penalty values are the existing provisional balancing candidates.
 
 ## 14. Boundary register: unresolved / provisional / future / superseded
 

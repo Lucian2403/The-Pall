@@ -3,6 +3,7 @@
  import {sampleActivityClock,type TimedActivityStatus} from './activity-clock';
  import type {ActivityStatusSnapshot} from '@the-pall/game-core';
  import {assessmentRows,receiptLines,type ClinicCondition} from './clinic-assessment';
+ import {playCoinTransactionSfx} from './pall-audio';
  import './pall-activity-reading.css';
  import './pall-transaction-panel.css';
 
@@ -19,6 +20,7 @@
  let disposed=false;
  // One request id per confirmed attempt, kept until the server answers, so a retry cannot charge twice.
  let attempt:{key:string;id:string}|null=null;
+ const paidRequests=new Set<string>();
  const rows=$derived(offer?assessmentRows(offer.condition):[]);
 
  async function load(){
@@ -37,15 +39,18 @@
   if(!offer||busy||!offer.available||!offer.needed||!offer.affordable)return;
   const key=String(offer.cost);
   if(attempt?.key!==key)attempt={key,id:crypto.randomUUID()};
+  const requestId=attempt.id;
   busy=true;error='';
   try{
-   const res=await fetch(base+'/treat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({requestId:attempt.id,expectedCost:offer.cost})});
+   const res=await fetch(base+'/treat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({requestId,expectedCost:offer.cost})});
    const body=await res.json().catch(()=>({}));
    if(disposed)return;
    if(res.ok){
     attempt=null;
     receipt={lines:receiptLines(body.treatment.before,body.treatment.after),fee:body.treatment.fee};
     view='receipt';
+    // The server has confirmed a paid treatment: one coin sound, once per request, never for a free or failed one.
+    if(body.treatment.fee>0&&!paidRequests.has(requestId)){paidRequests.add(requestId);playCoinTransactionSfx();}
     const status=body as ActivityStatusSnapshot;
     await onTreated({...status,clock:sampleActivityClock(status.serverNow)},body.treatment.coins);
     await load();

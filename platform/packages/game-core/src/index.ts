@@ -34,12 +34,14 @@ export {ACTIVITY_CONFIRMATION_SECONDS,requiresActivityConfirmation} from './acti
 export type {ActivityOffer} from './activity.js';
 
 export {PHYSICAL_ACTIONS,activityBlocks,ACTIVITY_NOTIFICATION_SECONDS,requiresActivityNotification} from './activity.js';
-export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot,HealthSample} from './activity.js';
+export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot,HealthSample,WoundSample} from './activity.js';
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
 export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,restMinutes,nextHealthTickMs,restHealthGain,healthRestMs} from './character/recovery.js';
 export type {HealthEligibility,HealthRestrictedActivity} from './character/recovery.js';
+export {woundsView,injuryPenalty} from './character/wounds-view.js';
+export type {WoundsView,WoundLine,BleedLine} from './character/wounds-view.js';
 
 export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';
 export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';

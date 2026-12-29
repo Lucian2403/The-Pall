@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import {readCharacterCondition} from './character-condition-store.js';
-import {readHealth,woundCounts} from './character-health.js';
+import {readHealth,woundCounts,readWounds} from './character-health.js';
 import {activityRunning,nextHealthTickMs} from '@the-pall/game-core';
 import type {NotificationInbox,ActivitySnapshot,ActivityStatusSnapshot,HealthSample} from '@the-pall/game-core';
 
@@ -51,6 +51,7 @@ export async function healthSample(db:pg.PoolClient,id:string,snapshot:ActivityS
 export async function activityStatus(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot):Promise<ActivityStatusSnapshot>{
   const notifications=await notificationInbox(db,id);
   const health=await healthSample(db,id,snapshot);
+  const wounds=await readWounds(db,id);
   const {stamina}=snapshot.conditionSample?.values??await readCharacterCondition(db,id);
   let employmentTask:ActivityStatusSnapshot['employmentTask'];
   if((await db.query("SELECT to_regclass('player_character_employment') AS name")).rows[0]?.name){
@@ -64,5 +65,5 @@ export async function activityStatus(db:pg.PoolClient,id:string,snapshot:Activit
        snapshot.activity?.accountingPolicy==='productive_work'&&snapshot.activity.work.state.phase==='resolving_incident'?'I am dealing with the incident.':'I am working.'):
       a.phase==='reported'?'I need to inspect the task.':a.phase==='prepared'?'I have reviewed the work. I need to start.':'I need to prepare before I start work.']}:null;
   }
-  return {...snapshot,notifications,stamina,...(health?{health}:{}),...(employmentTask!==undefined?{employmentTask}:{})};
+  return {...snapshot,notifications,stamina,wounds,...(health?{health}:{}),...(employmentTask!==undefined?{employmentTask}:{})};
 }

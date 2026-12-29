@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {activityRunning,type ProgressionView} from '@the-pall/game-core';
+  import {activityRunning,woundsView,type ProgressionView} from '@the-pall/game-core';
   import {onMount} from 'svelte';
   import CharacterAvatar from '$lib/CharacterAvatar.svelte';
   import {originVisual} from '$lib/origin-visuals';
@@ -26,6 +26,8 @@
   let {character,activityStatus}:{character:SavedCharacter;activityStatus?:TimedActivityStatus|null}=$props();
   const freePlay=$derived(character.tutorial.stage===8&&character.tutorial.status==='COMPLETED');
   const projected=$derived(freePlay?projectCondition(activityStatus?.conditionSample,activityStatus?.clock,$activityClock,activityStatus?.activity):undefined);
+  // Saved wounds from the shared status snapshot; it is replaced whenever the server state changes (treatment, defeat recovery).
+  const wounds=$derived(freePlay&&activityStatus?.wounds?woundsView(activityStatus.wounds):null);
 
   const base=$derived('/characters/'+encodeURIComponent(character.id));
   const newArrival=$derived(character.tutorial.stage===1&&character.tutorial.status==='NOT_STARTED');
@@ -152,7 +154,7 @@
     return isMeasured(value)?value.current+' / '+value.maximum:'—';
   }
   const tutorialResources=$derived([
-    {id:'health',label:'Health',value:formatted(activityStatus?.health?{current:activityStatus.health.current,maximum:activityStatus.health.maximum}:character.health),known:isMeasured(character.health)},
+    {id:'health',label:'Health',value:formatted(character.health),known:isMeasured(character.health)},
     {id:'stamina',label:'Stamina',value:formatted(character.stamina??{current:100,maximum:100}),
       known:true,provisional:!isMeasured(character.stamina)},
     {id:'fatigue',label:'Fatigue',value:formatted(character.fatigue),known:isMeasured(character.fatigue)},
@@ -161,15 +163,17 @@
     {id:'stage',label:'Onboarding',value:character.tutorial.stage+' / 8',known:true}
   ]);
 
+  // Free Play shows the saved Health from the shared status snapshot (live during Home Rest); the page-load value is the fallback.
+  const healthResource=$derived({...tutorialResources[0],value:formatted(activityStatus?.health?{current:activityStatus.health.current,maximum:activityStatus.health.maximum}:character.health)});
   const resources=$derived((projected?[
-    tutorialResources[0],
+    healthResource,
     {id:'stamina',label:'Stamina',value:formatted(conditionMeasurement(projected,'stamina')),known:true,provisional:false},
     {id:'composure',label:'Composure',value:formatted(conditionMeasurement(projected,'composure')),known:true,provisional:false},
     {id:'fatigue',label:'Fatigue',value:formatted(conditionMeasurement(projected,'fatigue')),known:true,provisional:false},
     {id:'stress',label:'Stress',value:formatted(conditionMeasurement(projected,'stress')),known:true,provisional:false},
     ...tutorialResources.slice(3)
   ]:freePlay?[
-    tutorialResources[0],
+    healthResource,
     {id:'stamina',label:'Stamina',value:formatted(character.stamina),known:isMeasured(character.stamina),provisional:false},
     {id:'composure',label:'Composure',value:'—',known:false,provisional:false},
     {id:'fatigue',label:'Fatigue',value:formatted(character.fatigue),known:isMeasured(character.fatigue),provisional:false},
@@ -219,6 +223,39 @@
         </ul>
       </div>
 
+      {#if wounds}
+        <aside class="wounds" class:healthy={wounds.none} aria-labelledby="wounds-title" data-testid="wounds-panel">
+          <h2 id="wounds-title"><img src="/ui-kit/icons/character-health.svg" alt="" aria-hidden="true" width="24" height="24"/>Injuries &amp; Wounds</h2>
+          {#if wounds.none}
+            <p class="wounds-none" data-testid="wounds-none">No active injuries or bleeding.</p>
+          {:else}
+            {#if wounds.injuries.length}
+              <ul class="wound-list" aria-label="Injuries">
+                {#each wounds.injuries as injury (injury.zone)}
+                  <li class="wound" data-testid="injury" data-severity={injury.severity}>
+                    <span class="wound-part">{injury.label}</span>
+                    <span class="wound-severity {injury.severity}">{injury.severityLabel}</span>
+                    {#if injury.penalty}<small class="wound-penalty">{injury.penalty}</small>{/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            {#if wounds.bleeding.length}
+              <ul class="wound-list bleeding" aria-label="Bleeding">
+                {#each wounds.bleeding as bleed (bleed.zone)}
+                  <li class="wound" data-testid="bleed">
+                    <span class="wound-part">{bleed.label}</span>
+                    <span class="wound-severity severe">Bleeding</span>
+                    <small class="wound-penalty">{bleed.perRound} Health per round</small>
+                  </li>
+                {/each}
+              </ul>
+              <p class="wounds-note" data-testid="bleed-note">Losing {wounds.bleedPerRound} Health per round while active. Health does not regenerate while bleeding.</p>
+            {/if}
+            <p class="wounds-note">Injuries remain until treated at the Clinic; resting does not heal them.</p>
+          {/if}
+        </aside>
+      {/if}
       {#if !freePlay}<aside class="personal-notices" aria-label="Personal notices">
         <h2>Personal notices</h2>
         {#if newArrival}
@@ -362,6 +399,36 @@
   }
   .resource-item.untracked .resource-value{color:#c5b7a2}
   .resource-item.untracked{border-color:#75634f70}
+
+  /* Injuries & Wounds: same charcoal-brown, brass rules and ivory serif as the condition tiles. */
+  .wounds{
+    min-width:0;box-sizing:border-box;max-width:720px;padding:14px 16px 12px;
+    background:#18140ed4;border:1px solid #94704699;box-shadow:0 2px 7px #09070466;color:#eadcc3;
+  }
+  .wounds h2{
+    display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:0 0 9px;border-bottom:1px solid #947046aa;
+    font:600 20px/1.2 var(--pall-font-reading,Georgia,serif);color:#f6e2c6;
+  }
+  .wounds h2 img{flex:none;display:block}
+  .wound-list{list-style:none;margin:0;padding:0}
+  .wound-list+.wound-list{margin-top:4px;padding-top:4px;border-top:1px solid #94704677}
+  .wound{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:baseline;
+    padding:8px 0;border-bottom:1px solid #94704644;
+  }
+  .wound-list .wound:last-child{border-bottom:0}
+  .wound-part{font:600 17px/1.2 var(--pall-font-reading,Georgia,serif);color:#f3e3c8}
+  .wound-severity{font:700 14px/1.2 var(--pall-font-reading,Georgia,serif);text-align:right;color:#cdbb9c}
+  .wound-severity.severe{color:#c4605a}
+  .wound-severity.moderate{color:#d0975f}
+  .wound-penalty{grid-column:1 / -1;color:#b9a78a;font:400 14px/1.35 var(--pall-font-reading,Georgia,serif)}
+  .wounds-note{margin:8px 0 0;color:#b9a78a;font:400 14px/1.4 var(--pall-font-reading,Georgia,serif)}
+  .wounds-none{margin:0;color:#8fb089;font:600 16px/1.4 var(--pall-font-reading,Georgia,serif)}
+  .wounds.healthy{padding-bottom:13px}
+  @media(min-width:1180px){
+    .management .arrival-layout{grid-template-columns:minmax(0,1fr) minmax(300px,390px);align-items:start}
+    .management .wounds{margin-top:18px}
+  }
 
   /* Position the entire notice high in the previously empty area of the
      origin panorama. The first job is part of this very same notice. */
@@ -557,6 +624,7 @@
   }
   @media(max-width:900px){
     .arrival-layout{grid-template-columns:1fr}
+    .wounds{max-width:100%}
     .personal-notices{max-width:100%}
     .resource-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
     .hero-portrait :global(.portrait){width:96px;height:122px}

@@ -860,6 +860,27 @@ test('the status snapshot carries live Health and the next regeneration instant 
   assert.equal(await healthOf(id),50);
 });
 
+test('the status snapshot carries the saved wounds, they survive Home Rest, and treatment clears them at once',async()=>{
+  const id=await newCharacter();
+  await fullCondition(id);
+  await setWounds(id,[{zone:'arms',severity:'severe',source:'sharp',round:1},{zone:'torso',severity:'minor',source:'blunt',round:1}],[]);
+  await pool.query('UPDATE player_characters SET current_health=40,coins=50 WHERE id=$1',[id]);
+  const t0=new Date();
+  const first=await statusAt(id,t0);
+  assert.deepEqual(first.wounds,{injuries:[{zone:'arms',severity:'severe'},{zone:'torso',severity:'minor'}],bleeds:[]});
+  await runtimeAt(id,t0,async rt=>{await startRest(rt);});
+  const after=await statusAt(id,new Date(t0.getTime()+30*MIN));           // the whole Rest, Health back to full
+  assert.equal(await healthOf(id),50);
+  assert.equal(after.wounds!.injuries.length,2);                          // Rest never removes an injury
+  await pool.query('DELETE FROM player_character_activity WHERE character_id=$1',[id]);
+  await placeAt(id,'clinic');
+  await setWounds(id,[{zone:'arms',severity:'severe',source:'sharp',round:1}],[{zone:'arms',perRound:3,round:1}]);
+  const ok=await treat(id,2);
+  assert.equal(ok.status,200,JSON.stringify(ok.body));
+  assert.deepEqual(ok.body.wounds,{injuries:[],bleeds:[]});               // the returned snapshot already shows the clean sheet
+  assert.deepEqual((await statusAt(id,new Date())).wounds,{injuries:[],bleeds:[]});
+});
+
 test('bleeding stops the regeneration schedule; Health never exceeds the maximum',async()=>{
   const id=await newCharacter();
   await fullCondition(id);
