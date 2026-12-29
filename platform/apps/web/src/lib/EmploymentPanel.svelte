@@ -13,6 +13,7 @@
  import ActivityFacts from './ActivityFacts.svelte';
  import {activityFrameArt,activitySecondaryFrameArt} from './ui-assets';
  import ActivityPreparation from './ActivityPreparation.svelte';
+ import ClinicTreatment from './ClinicTreatment.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
  import './pall-activity-reading.css';
@@ -24,7 +25,7 @@
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
   playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number;
-  health?:{ok:boolean;current:number;maximum:number;required:number;reason:string|null}};
+  health?:{ok:boolean;current:number;maximum:number;required:number;reason:string|null;nextAt?:string|null}};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
@@ -75,8 +76,9 @@
    }
   }else{equipment='';approach='';}
   // Employment revision is a separate concurrency token, never a city revision.
-  const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask}=next;
-  onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock},next.coins);
+  const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,health}=next;
+  onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,
+   ...(health?{health:{current:health.current,maximum:health.maximum,nextAt:health.nextAt??null}}:{}),clock},next.coins);
  }
  export async function refresh():Promise<boolean>{
   if(busy||disposed)return false;
@@ -264,6 +266,9 @@
    {:else if npcHasWork}
     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask for work':'Request Work'}</button>
    {/if}
+  {/if}
+  {#if mode==='clinic'&&!active}
+   <ClinicTreatment {characterId} onTreated={async(status,coins)=>{onStatus(status,coins);await refresh();}}/>
   {/if}
  </aside>
 {/snippet}

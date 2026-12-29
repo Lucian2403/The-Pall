@@ -2,7 +2,7 @@
   import {jobBoardHref} from './job-board-preview';
   import type {Snippet} from 'svelte';
   import {onMount,setContext,untrack} from 'svelte';
-  import {activityRunning,activityDeadline,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityRunning,statusDeadline,activityBlocks,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
   import ActivityWorkControls from '$lib/ActivityWorkControls.svelte';
@@ -147,7 +147,7 @@
         }else{
           fallbackStatus={...snapshot,clock:sampleActivityClock(snapshot.serverNow)};
         }
-        sync.update(snapshot.serverNow,activityDeadline(snapshot.activity),fallbackStatus.clock.receivedAt,snapshot.activity);
+        sync.update(snapshot.serverNow,statusDeadline(snapshot),fallbackStatus.clock.receivedAt,snapshot.activity);
         return true;
       }catch{return false;}
     };
@@ -244,8 +244,10 @@
       ?{current:currentStatus.stamina,maximum:100}
       :isMeasured(character.stamina)
         ?character.stamina:{current:100,maximum:100});
+  // Saved Health from the shared status snapshot (kept current by Home Rest ticks); the character sheet value is only the page-load fallback.
+  const healthShown=$derived(currentStatus?.health?{current:currentStatus.health.current,maximum:currentStatus.health.maximum}:character.health);
   const resources=$derived([
-    {id:'health',label:'Health',data:character.health},
+    {id:'health',label:'Health',data:healthShown},
     {id:'stamina',label:'Stamina',data:staminaShown}
   ] as const);
   const minorResources=$derived([

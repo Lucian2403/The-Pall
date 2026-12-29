@@ -46,6 +46,10 @@ export function clinicTreatmentCost(missingHealth:number,injuryCount:number):num
 export const restMinutes=(startMs:number,atMs:number)=>
   Math.max(0,Math.floor((atMs-startMs)/HEALTH_REGEN_MS_PER_POINT));
 
+/** The next instant at which a running Home Rest adds a point of Health. */
+export const nextHealthTickMs=(startMs:number,atMs:number)=>
+  startMs+(restMinutes(startMs,atMs)+1)*HEALTH_REGEN_MS_PER_POINT;
+
 /** Health gained between two reconciliations of one rest run. */
 export function restHealthGain(input:Readonly<{
   startMs:number;fromMs:number;untilMs:number;current:number;maximum:number;bleeding:boolean;

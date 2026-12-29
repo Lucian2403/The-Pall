@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  minimumHealthToAct,healthEligibility,clinicTreatmentCost,restHealthGain,healthRestMs,restMinutes,
+  minimumHealthToAct,healthEligibility,clinicTreatmentCost,restHealthGain,healthRestMs,restMinutes,nextHealthTickMs,statusDeadline,
   HEALTH_REGEN_MS_PER_POINT,HEALTH_RESTRICTED_ACTIVITIES,
 } from '../dist/index.js';
 
@@ -63,4 +63,17 @@ test('Rest needs enough time to bring Health to maximum, and none while a wound 
   assert.equal(healthRestMs(50,50,false),0);
   assert.equal(healthRestMs(20,50,true),0);
   assert.equal(healthRestMs(60,50,false),0);
+});
+
+test('the next Health tick is the next whole minute of the run, and the status deadline is whichever comes first',()=>{
+  const start=Date.UTC(2026,0,1,12,0,0);
+  assert.equal(nextHealthTickMs(start,start),start+MIN);
+  assert.equal(nextHealthTickMs(start,start+MIN-1),start+MIN);
+  assert.equal(nextHealthTickMs(start,start+MIN),start+2*MIN);
+  const iso=ms=>new Date(ms).toISOString();
+  const run={accountingPolicy:'gradual_rest',key:'home.rest',startedAt:iso(start),endsAt:iso(start+30*MIN),completedAt:null};
+  assert.equal(statusDeadline({activity:run,health:{current:20,maximum:50,nextAt:iso(start+MIN)}}),iso(start+MIN));
+  assert.equal(statusDeadline({activity:run,health:{current:50,maximum:50,nextAt:null}}),iso(start+30*MIN));
+  assert.equal(statusDeadline({activity:null,health:{current:20,maximum:50,nextAt:null}}),null);
+  assert.equal(statusDeadline(null),null);
 });

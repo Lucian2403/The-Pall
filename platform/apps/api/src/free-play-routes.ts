@@ -22,6 +22,7 @@ import {employmentReady,dismissEmploymentInteraction,reconcileEmploymentArrival}
 import {progressionActive} from './character-progression-store.js';
 import {employmentSnapshot,parseEmploymentCommand,type EmploymentCommand} from './employment-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
+import {treatAtClinic,clinicOffer,ClinicTreatmentError} from './clinic-treatment.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const base='/api/characters/:id/free-play';
@@ -350,6 +351,86 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    }finally{
      try{if(open)await db.query('ROLLBACK');}finally{db.release();}
    }
+ });
+ // Ordinary Clinic treatment, independent of combat. One shared price and one shared transaction with defeat recovery.
+ async function clinicBlocked(db:pg.PoolClient,id:string,activityNow:{activity?:unknown},at:Date){
+  if(await combatBlocks(db,id))return 'combat_active';
+  const city=await citySnapshot(db,id,CITY_OVERVIEW,undefined,false,at);
+  if(city.journey||city.currentLocationId!=='clinic')return 'not_at_clinic';
+  if(activityRunning(activityNow.activity as Parameters<typeof activityRunning>[0]))return 'activity_in_progress';
+  return null;
+ }
+ const clinicRefusal:Record<string,string>={combat_active:'You cannot be treated during a fight.',
+  not_at_clinic:'Treatment is only available at the Clinic.',activity_in_progress:'Finish or stop your current activity first.'};
+ app.get<{Params:{id:string}}>(base+'/clinic',async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  const owner=await identity(req.headers);
+  if(!owner)return reply.code(401).send({error:'unauthorized'});
+  if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+  const db=await pool.connect();let open=false;
+  try{
+   await db.query('BEGIN');open=true;
+   const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
+   if(!found.rowCount||!isPlayableCharacterOrigin(found.rows[0].origin))return reply.code(404).send({error:'not_found'});
+   if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
+   const activity=await settleActivity(db,req.params.id,options.testClock?.());
+   const blocked=await clinicBlocked(db,req.params.id,activity,new Date(activity.serverNow));
+   const offer=await clinicOffer(db,req.params.id);
+   const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[req.params.id])).rows[0].coins);
+   await db.query('COMMIT');open=false;
+   return {available:blocked===null,reason:blocked?clinicRefusal[blocked]:offer.needed?null:'You have no wounds or missing Health to treat.',
+    needed:offer.needed,cost:offer.cost,missingHealth:offer.missingHealth,injuryCount:offer.injuryCount,bleeding:offer.bleeding,coins,
+    affordable:coins>=offer.cost};
+  }catch(error){
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(schemaMissing(error))return reply.code(503).send({error:'clinic_schema_missing'});
+   throw error;
+  }finally{try{if(open)await db.query('ROLLBACK');}finally{db.release();}}
+ });
+ app.post<{Params:{id:string}}>(base+'/clinic/treat',async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  const owner=await identity(req.headers);
+  if(!owner)return reply.code(401).send({error:'unauthorized'});
+  if(!UUID.test(req.params.id))return reply.code(404).send({error:'not_found'});
+  if(req.headers.origin&&req.headers.origin!==(process.env.AUTH_BASE_URL??'http://127.0.0.1:5173'))return reply.code(403).send({error:'invalid_origin'});
+  if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))return reply.code(415).send({error:'json_required'});
+  const body=req.body as Record<string,unknown>|null;
+  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='expectedCost,requestId'||
+   typeof body.requestId!=='string'||!UUID.test(body.requestId)||!Number.isSafeInteger(body.expectedCost)||Number(body.expectedCost)<0)
+   return reply.code(400).send({error:'invalid_body'});
+  const cmd={kind:'clinic_treat',requestId:body.requestId,expectedCost:Number(body.expectedCost)};
+  const hash=createHash('sha256').update(JSON.stringify(cmd)).digest('hex');
+  const db=await pool.connect();let open=false;
+  try{
+   await db.query('BEGIN');open=true;
+   const found=await db.query<GateRow>(characterState+' FOR UPDATE OF c',[req.params.id,owner]);
+   if(!found.rowCount||!isPlayableCharacterOrigin(found.rows[0].origin))return reply.code(404).send({error:'not_found'});
+   if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
+   const receipt=await db.query<{request_hash:string;response:unknown}>(
+    'SELECT request_hash,response FROM player_character_tutorial_home_receipts WHERE character_id=$1 AND request_id=$2',[req.params.id,cmd.requestId]);
+   if(receipt.rowCount){
+    await db.query('COMMIT');open=false;
+    return receipt.rows[0].request_hash===hash?receipt.rows[0].response:reply.code(409).send({error:'idempotency_key_reuse'});
+   }
+   const activity=await settleActivity(db,req.params.id,options.testClock?.());
+   const blocked=await clinicBlocked(db,req.params.id,activity,new Date(activity.serverNow));
+   if(blocked){await db.query('ROLLBACK');open=false;return reply.code(409).send({error:blocked,message:clinicRefusal[blocked]});}
+   const treatment=await treatAtClinic(db,req.params.id,{expectedCost:cmd.expectedCost});
+   const status=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id,options.testClock?.()));
+   const result={...status,treatment:{fee:treatment.fee,coins:treatment.coins,missingHealth:treatment.missingHealth,injuryCount:treatment.injuryCount}};
+   await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+    [req.params.id,cmd.requestId,hash,JSON.stringify(result)]);
+   await db.query('COMMIT');open=false;
+   return result;
+  }catch(error){
+   if(error instanceof ClinicTreatmentError){
+    await db.query('ROLLBACK');open=false;
+    return reply.code(error.code==='insufficient_coins'?402:409).send({error:error.code,message:error.message,...error.quote});
+   }
+   if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
+   if(schemaMissing(error))return reply.code(503).send({error:'clinic_schema_missing'});
+   throw error;
+  }finally{try{if(open)await db.query('ROLLBACK');}finally{db.release();}}
  });
  // The overview calls this endpoint when the one-time announcement is acknowledged.
  // Safe to retry across multiple tabs, refreshes and reconnects.

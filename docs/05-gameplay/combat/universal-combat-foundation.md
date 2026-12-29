@@ -413,6 +413,17 @@ Supersedes the Clinic details of A3 (the fee and what treatment restores). Home 
 - Payment and treatment are one transaction. A repeated or concurrent request cannot charge twice or treat twice.
 - A character who cannot afford treatment keeps free Home recovery.
 
+### C4. Seek Treatment at the Clinic (approved 2026-12-29)
+
+- Ordinary medical treatment is also available **independently of combat defeat**: a **Seek Treatment** interaction in the Clinic scene, beside the existing employment interaction ("Ask for work", unchanged).
+- It is the same treatment, the same price rule and the same transaction as C2. The confirmation lists the benefits (Health, Stamina and Composure to maximum; Fatigue cleared; injuries treated; bleeding stopped; **Stress is not affected**) and the server-calculated price before payment.
+- Available only at the Clinic (not travelling), with no running Rest or job and no active combat. If there is nothing to treat (full Health, no injuries, no bleeding) it is refused and charges nothing.
+- Insufficient funds (402) and a changed price (409) change no character state; Home Rest stays free. A repeated request (same request id) returns the saved answer; a new request after treatment finds nothing to treat. Concurrent requests charge once.
+
+### C5. Live Health
+
+- Health changed by Home Rest appears in the HUD, Character Sheet and activity interfaces **without a page refresh**. The server stays authoritative (1 Health per minute, maximum cap, none while bleeding); the shared status snapshot carries the saved Health and the next regeneration instant, and the existing deadline-based refresh reads it at that instant. No second timer and no polling while nothing is resting.
+
 ### C3. Minimum Health
 
 - Employment, crafting and combat require at least **15% of maximum Health**, rounded up (50 maximum requires 8).

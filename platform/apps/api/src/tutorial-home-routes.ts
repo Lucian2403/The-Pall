@@ -15,7 +15,7 @@ import {RENT,advance,payStarterRent,HomeInvalidAction,initial,view} from './shar
 import type {Action,State,Branch,Outcome} from './shared-home-state.js';
 import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
-import {notificationInbox} from './notification-store.js';
+import {notificationInbox,healthSample} from './notification-store.js';
 import {settleActivity,startActivity,serverTime} from './activity-engine.js';
 import {combatBlocks} from './universal-combat-store.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict,type RestConfirmation} from './condition-activity-runtime.js';
@@ -82,8 +82,9 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
     const homeView=view(state,c.name,Number(c.coins),c.rent_paid_at);
     if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
+    const health=state.phase==='COMPLETE'?await healthSample(db,c.id,activity):undefined;
     await db.query('COMMIT');open=false;
-    return {...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
+    return {...homeView,...activity,notifications,restOffer:restOffer(state,activity),...(health?{health}:{})};
    }
    if(c.tutorial_status!=='NOT_STARTED')return reply.code(409).send({error:'home_not_started'});
    const clinic=await db.query<{state:ClinicState}>('SELECT state FROM player_character_clinic WHERE character_id=$1',[c.id]);
@@ -265,7 +266,8 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
    const homeView=view(state,c.name,coins,paidAt);
    if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
-   const result={...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
+   const health=state.phase==='COMPLETE'?await healthSample(db,c.id,activity):undefined;
+   const result={...homeView,...activity,notifications,restOffer:restOffer(state,activity),...(health?{health}:{})};
    await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
     [c.id,cmd.requestId,hash,JSON.stringify(result)]);
    await db.query('COMMIT');open=false;

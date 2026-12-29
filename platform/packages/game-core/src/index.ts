@@ -27,18 +27,18 @@ export type {WageClaimState,WageClaimPhase,WageClaimAction,WageClaimApproach,Wag
 export {cityWalkingSeconds,settleCityJourney,startCityJourney} from './city-overview.js';
 export type {CityPointOfInterest,CityOverviewSnapshot,CityCoordinates,CityTravelConfig,CityCatalogue,CityJourney,CityTravelState} from './city-overview.js';
 
-export {activityRunning,activityCanFinish,activityRemainingSeconds,activityProgress,activityDeadline,permittedWorkActions} from './activity.js';
+export {activityRunning,activityCanFinish,activityRemainingSeconds,activityProgress,activityDeadline,statusDeadline,permittedWorkActions} from './activity.js';
 export type {ActivityRun,RestActivityRun,WorkActivityRun,WorkControl,ActivitySnapshot} from './activity.js';
 
 export {ACTIVITY_CONFIRMATION_SECONDS,requiresActivityConfirmation} from './activity.js';
 export type {ActivityOffer} from './activity.js';
 
 export {PHYSICAL_ACTIONS,activityBlocks,ACTIVITY_NOTIFICATION_SECONDS,requiresActivityNotification} from './activity.js';
-export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot} from './activity.js';
+export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot,HealthSample} from './activity.js';
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
-export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,restMinutes,restHealthGain,healthRestMs} from './character/recovery.js';
+export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,restMinutes,nextHealthTickMs,restHealthGain,healthRestMs} from './character/recovery.js';
 export type {HealthEligibility,HealthRestrictedActivity} from './character/recovery.js';
 
 export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';

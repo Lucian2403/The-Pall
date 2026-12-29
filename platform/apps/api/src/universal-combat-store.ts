@@ -21,7 +21,8 @@ import {narrateFoundationHistory} from './universal-combat-narration.js';
 import type {FoundationEvent} from './universal-combat-narration.js';
 import {settleActivity} from './activity-engine.js';
 import {activityRunning} from '@the-pall/game-core';
-import {clinicQuote,healthEligibilityOf} from './character-health.js';
+import {healthEligibilityOf} from './character-health.js';
+import {treatAtClinic,ClinicTreatmentError} from './clinic-treatment.js';
 import {HOME_ID} from './shared-home-state.js';
 import {loadActiveProgression,progressionActive,writeProgression} from './character-progression-store.js';
 
@@ -338,19 +339,12 @@ export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clin
     await db.query(`UPDATE player_character_combat_wounds SET bleeds='[]'::jsonb,revision=revision+1,updated_at=NOW()
       WHERE character_id=$1`,[id]);
   }else{
-    fee=(await clinicQuote(db,id)).cost;
-    if(options.expectedCost!==undefined&&options.expectedCost!==fee)
-      throw new FoundationCombatError('The treatment price has changed. Review it and confirm again.','price_changed');
-    // Payment and treatment commit together; a short purse changes nothing and Home stays free.
-    const paid=await db.query('UPDATE player_characters SET coins=coins-$2,current_health=max_health WHERE id=$1 AND coins>=$2 RETURNING coins',[id,fee]);
-    if(paid.rowCount!==1)
-      throw new FoundationCombatError(`Treatment costs ${fee} coins. Recover at Home instead; it is free.`,'insufficient_coins');
-    await db.query(`UPDATE player_character_combat_wounds SET injuries='[]'::jsonb,bleeds='[]'::jsonb,
-      revision=revision+1,updated_at=NOW() WHERE character_id=$1`,[id]);
-    const session=await ConditionSession.open(db,id);
-    session.reconcileToNow('passive');
-    session.applyClinicTreatment();
-    await session.flush();
+    try{fee=(await treatAtClinic(db,id,options)).fee;}
+    catch(error){
+      if(error instanceof ClinicTreatmentError)
+        throw new FoundationCombatError(error.message,error.code==='nothing_to_treat'?'destination_unavailable':error.code);
+      throw error;
+    }
   }
   const travel=await db.query("SELECT to_regclass('player_character_city_travel') AS name");
   if(travel.rows[0]?.name){

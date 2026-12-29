@@ -1,7 +1,7 @@
 <script lang="ts">
   import type {ProgressionView} from '@the-pall/game-core';
   import {onMount} from 'svelte';
-  import {activityDeadline,type ActivityStatusSnapshot,type CityOverviewSnapshot} from '@the-pall/game-core';
+  import {statusDeadline,type ActivityStatusSnapshot,type CityOverviewSnapshot} from '@the-pall/game-core';
   import {sampleActivityClock,type TimedActivityStatus} from '$lib/activity-clock';
   import {createActivitySync} from '$lib/activity-sync';
   import {acceptsActivitySnapshot} from '$lib/condition-view';
@@ -33,7 +33,7 @@
     if(!acceptsActivitySnapshot(activityStatus,snapshot))return;
     const clock=activityStatus?.serverNow===snapshot.serverNow?activityStatus.clock:sampleActivityClock(snapshot.serverNow);
     activityStatus={...snapshot,clock};
-    sync?.update(snapshot.serverNow,city?.journey?.arrivesAt??activityDeadline(snapshot.activity),clock.receivedAt,snapshot.activity);
+    sync?.update(snapshot.serverNow,city?.journey?.arrivesAt??statusDeadline(snapshot),clock.receivedAt,snapshot.activity);
   }
   async function loadActivity(){
     if(!freePlay)return false;
@@ -62,7 +62,7 @@
 
   onMount(()=>{
     sync=createActivitySync(loadActivity);
-    if(activityStatus)sync.update(activityStatus.serverNow,city?.journey?.arrivesAt??activityDeadline(activityStatus.activity),activityStatus.clock.receivedAt,activityStatus.activity);
+    if(activityStatus)sync.update(activityStatus.serverNow,city?.journey?.arrivesAt??statusDeadline(activityStatus),activityStatus.clock.receivedAt,activityStatus.activity);
     return ()=>{sync?.dispose();sync=undefined;};
   });
   $effect(()=>{

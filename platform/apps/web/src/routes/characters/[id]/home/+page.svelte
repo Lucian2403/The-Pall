@@ -4,7 +4,7 @@
   import type {FinaleOrigin} from '$lib/shared-finale-origins';
   import {page} from '$app/state';
   import {onMount} from 'svelte';
-  import {activityRunning,activityDeadline,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityRunning,statusDeadline,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import ActivityConfirmation from '$lib/ActivityConfirmation.svelte';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
@@ -24,7 +24,7 @@
     rentPaid:boolean;rentPaidAt:string|null;rentDue:number;
     activity?:ActivityRun|null;serverNow?:string;restOffer?:ActivityOffer|null;
     notifications?:ActivityStatusSnapshot['notifications'];
-    conditionSample?:ActivityStatusSnapshot['conditionSample'];activityRevision?:number;
+    conditionSample?:ActivityStatusSnapshot['conditionSample'];activityRevision?:number;health?:ActivityStatusSnapshot['health'];
     noticeTitle:string;noticeText:string;closingSpeech:string;completed:boolean;
     condition:{stamina:number;composure:number;fatigue:number;stress:number}};
   type Character={id:string;name:string;origin:string;sex:string;avatarId?:string|null;
@@ -39,14 +39,14 @@
   let restAnimating=$state(false),offerLoading=$state(false);
   const activityBusy=$derived(activityRunning(home?.activity));
   let homeClock=$state<ActivityClockSample|null>(null);
-  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer}:null);
+  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer,health:home.health}:null);
   let restConfirmation=$state<ActivityOffer|null>(null);
   let activitySync:ReturnType<typeof createActivitySync>|undefined;
   const REST_RESULT='Stamina and Composure restored. Fatigue and Stress cleared.';
   function syncClock(saved:Home){
     const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
     if(homeClock?.serverNow!==serverNow)homeClock=sampleActivityClock(serverNow);
-    activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt,saved.activity);
+    activitySync?.update(homeClock.serverNow,statusDeadline(saved),homeClock.receivedAt,saved.activity);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock,home?.activity));
@@ -151,6 +151,7 @@
       if(result.revision===home.revision&&result.coins===home.coins&&
          result.activity?.id===previous?.id&&result.activity?.completedAt===previous?.completedAt&&result.activity?.stoppedAt===previous?.stoppedAt&&
          JSON.stringify(result.notifications)===JSON.stringify(home.notifications)&&
+         JSON.stringify(result.health)===JSON.stringify(home.health)&&
          JSON.stringify(result.conditionSample)===JSON.stringify(home.conditionSample)&&JSON.stringify(result.restOffer)===JSON.stringify(home.restOffer))return true;
       home=result;
       if(character&&character.coins!==result.coins)character={...character,coins:result.coins};
@@ -168,7 +169,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home&&homeClock)sync.update(homeClock.serverNow,activityDeadline(home.activity),homeClock.receivedAt,home.activity);
+    if(home&&homeClock)sync.update(homeClock.serverNow,statusDeadline(home),homeClock.receivedAt,home.activity);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{

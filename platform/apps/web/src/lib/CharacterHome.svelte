@@ -152,7 +152,7 @@
     return isMeasured(value)?value.current+' / '+value.maximum:'—';
   }
   const tutorialResources=$derived([
-    {id:'health',label:'Health',value:formatted(character.health),known:isMeasured(character.health)},
+    {id:'health',label:'Health',value:formatted(activityStatus?.health?{current:activityStatus.health.current,maximum:activityStatus.health.maximum}:character.health),known:isMeasured(character.health)},
     {id:'stamina',label:'Stamina',value:formatted(character.stamina??{current:100,maximum:100}),
       known:true,provisional:!isMeasured(character.stamina)},
     {id:'fatigue',label:'Fatigue',value:formatted(character.fatigue),known:isMeasured(character.fatigue)},

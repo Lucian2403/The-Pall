@@ -274,13 +274,14 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    :linenOutcome.startsWith('You cut away the contaminated end')
    ?{player:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimPlayer,claudia:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimClaudia}
    :null);
-
+
+ const status=await activityStatus(db,id,activity);
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:sites.length&&!a&&!activityRunning(activity.activity)?{employerId:sites[0].employer}:null,
   employers:sites.map(site=>({employerId:site.employer,name:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].employerName,professionName:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].name})),
   contextDialogue,directEmployerId:requested?interactionSite?.employer:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
-  coins,health:await healthEligibilityOf(db,id),progression,...await activityStatus(db,id,activity)};
+  coins,progression,...status,health:{...await healthEligibilityOf(db,id),nextAt:status.health?.nextAt??null}};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
  return response;
 }
