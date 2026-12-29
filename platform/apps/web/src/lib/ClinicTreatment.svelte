@@ -1,16 +1,25 @@
 <script lang="ts">
- import {onMount} from 'svelte';
+ import {onMount,type Snippet} from 'svelte';
  import {sampleActivityClock,type TimedActivityStatus} from './activity-clock';
  import type {ActivityStatusSnapshot} from '@the-pall/game-core';
+ import {assessmentRows,receiptLines,type ClinicCondition} from './clinic-assessment';
  import './pall-activity-reading.css';
+ import './pall-transaction-panel.css';
 
- type Offer={available:boolean;reason:string|null;needed:boolean;cost:number;missingHealth:number;injuryCount:number;bleeding:number;coins:number;affordable:boolean};
- let {characterId,onTreated}:{characterId:string;onTreated:(status:TimedActivityStatus,coins:number)=>void|Promise<unknown>}=$props();
+ type Offer={available:boolean;reason:string|null;needed:boolean;cost:number;missingHealth:number;injuryCount:number;bleeding:number;coins:number;affordable:boolean;condition:ClinicCondition};
+ type Receipt={lines:string[];fee:number};
+ let {characterId,onTreated,view=$bindable('initial'),enabled=true,first=true,employment}:{
+  characterId:string;onTreated:(status:TimedActivityStatus,coins:number)=>void|Promise<unknown>;
+  /** initial: Seek Treatment beside the employment interaction; assess: the treatment panel alone; receipt: the compact result. */
+  view?:'initial'|'assess'|'receipt';enabled?:boolean;first?:boolean;employment:Snippet;
+ }=$props();
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/clinic');
- let offer=$state<Offer|null>(null),confirming=$state(false),busy=$state(false),message=$state(''),error=$state('');
+ let offer=$state<Offer|null>(null),busy=$state(false),error=$state('');
+ let receipt=$state<Receipt|null>(null);
  let disposed=false;
  // One request id per confirmed attempt, kept until the server answers, so a retry cannot charge twice.
  let attempt:{key:string;id:string}|null=null;
+ const rows=$derived(offer?assessmentRows(offer.condition):[]);
 
  async function load(){
   try{
@@ -20,19 +29,23 @@
   }catch{/* the button simply stays unavailable */}
  }
  onMount(()=>{void load();return ()=>{disposed=true;};});
+ // A fresh assessment always reflects the saved condition at the moment it opens.
+ async function assess(){error='';receipt=null;await load();if(offer?.available&&offer.needed)view='assess';}
+ function back(){view='initial';receipt=null;error='';void load();}
 
  async function confirm(){
   if(!offer||busy||!offer.available||!offer.needed||!offer.affordable)return;
   const key=String(offer.cost);
   if(attempt?.key!==key)attempt={key,id:crypto.randomUUID()};
-  busy=true;error='';message='';
+  busy=true;error='';
   try{
    const res=await fetch(base+'/treat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({requestId:attempt.id,expectedCost:offer.cost})});
    const body=await res.json().catch(()=>({}));
    if(disposed)return;
    if(res.ok){
-    attempt=null;confirming=false;
-    message='The clinic treats you. Health, Stamina and Composure are restored, Fatigue is cleared and your wounds are dealt with. You paid '+body.treatment.fee+' coins.';
+    attempt=null;
+    receipt={lines:receiptLines(body.treatment.before,body.treatment.after),fee:body.treatment.fee};
+    view='receipt';
     const status=body as ActivityStatusSnapshot;
     await onTreated({...status,clock:sampleActivityClock(status.serverNow)},body.treatment.coins);
     await load();
@@ -41,7 +54,7 @@
    // The server answered, so the attempt is settled either way.
    attempt=null;
    error=body.message??'Treatment could not be completed.';
-   if(body.error==='price_changed'||body.error==='nothing_to_treat'||body.error==='insufficient_coins'){confirming=false;}
+   if(body.error==='price_changed'||body.error==='nothing_to_treat'||body.error==='insufficient_coins')view='initial';
    await load();
   }catch{
    error='The clinic could not be reached. Try again; you will not be charged twice.';
@@ -49,36 +62,64 @@
  }
 </script>
 
-{#if offer}
- <section class="clinic-treatment" aria-label="Medical treatment">
-  {#if message}<p class="activity-explanation" role="status" data-testid="treatment-result">{message}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if !confirming}
+{#snippet seek()}
+ {#if offer}
+  <section class="clinic-treatment" aria-label="Medical treatment">
+   {#if error}<p class="error" role="alert">{error}</p>{/if}
    <button type="button" class="activity-action activity-primary" data-testid="seek-treatment" disabled={busy||!offer.available||!offer.needed}
-    onclick={()=>{confirming=true;message='';error='';}}>Seek Treatment</button>
-   {#if !offer.available||!offer.needed}<p class="activity-condition" data-testid="treatment-unavailable">{offer.reason}</p>{/if}
-  {:else}
-   <div class="activity-decision" role="group" aria-label="Confirm treatment" data-testid="treatment-confirm">
-    <strong>Treatment</strong>
-    <ul class="clinic-benefits">
-     <li>Health restored to maximum{offer.missingHealth>0?' (+'+offer.missingHealth+')':''}</li>
-     <li>Stamina and Composure restored to maximum</li>
-     <li>Fatigue cleared</li>
-     <li>{offer.injuryCount>0?offer.injuryCount+(offer.injuryCount===1?' injury':' injuries')+' treated':'Any injuries treated'}{offer.bleeding>0?', bleeding stopped':''}</li>
-     <li>Stress is not affected</li>
-    </ul>
-    <p data-testid="treatment-cost"><b>Cost: {offer.cost} coins</b> · You have {offer.coins}</p>
-    {#if !offer.affordable}<p class="activity-condition" role="status" data-testid="treatment-unaffordable">You cannot afford this. Resting at Home is free.</p>{/if}
-    <div class="controls">
-     <button type="button" class="activity-action activity-primary" data-testid="confirm-treatment" disabled={busy||!offer.affordable} onclick={()=>void confirm()}>Pay {offer.cost} coins</button>
-     <button type="button" class="activity-action activity-secondary" disabled={busy} onclick={()=>{confirming=false;}}>Not now</button>
+    onclick={()=>void assess()}>Seek Treatment</button>
+   {#if !offer.available||!offer.needed}<p class="tx-note" data-testid="treatment-unavailable">{offer.reason}</p>{/if}
+  </section>
+ {/if}
+{/snippet}
+
+{#if !enabled||!offer}
+ {@render employment()}
+{:else if view==='assess'}
+ <section class="tx-panel" aria-label="Medical Treatment" data-testid="treatment-confirm">
+  <h2 class="activity-title">Medical Treatment</h2>
+  <div class="tx-table" role="table" aria-label="Condition before and after treatment">
+   <div class="tx-head" role="row"><span role="columnheader">Condition</span><span role="columnheader">After Treatment</span></div>
+   {#each rows as r (r.id)}
+    <div class="tx-row" role="row" data-row={r.id}>
+     {#if r.icon}<img class="tx-icon" src={'/ui-kit/icons/character-'+r.icon+'.svg'} alt="" aria-hidden="true"/>{:else}<span class="tx-icon" aria-hidden="true"></span>{/if}
+     <span class="tx-label" role="cell">{r.label}</span>
+     <span class="tx-before" class:harm={r.harm} role="cell">{r.before}</span>
+     <span class="tx-arrow" aria-hidden="true">{r.improves?'→':''}</span>
+     <span class="tx-after" class:improves={r.improves} role="cell">{r.after}</span>
     </div>
-   </div>
-  {/if}
+   {/each}
+  </div>
+  <p class="tx-note">Stress is not affected by treatment.</p>
+  <div class="tx-fee" class:short={!offer.affordable} data-testid="treatment-cost">
+   <div class="tx-fee-line"><span>Treatment Fee</span><strong>{offer.cost} {offer.cost===1?'coin':'coins'}</strong></div>
+   <div class="tx-funds"><span>Available Funds</span><span>{offer.coins} {offer.coins===1?'coin':'coins'}</span></div>
+  </div>
+  {#if error}<p class="tx-warning" role="alert">{error}</p>{/if}
+  {#if !offer.affordable}<p class="tx-warning" role="status" data-testid="treatment-unaffordable">You cannot afford this. Resting at Home is free.</p>{/if}
+  <div class="tx-actions">
+   <button type="button" class="activity-action activity-primary" data-testid="confirm-treatment" disabled={busy||!offer.affordable} onclick={()=>void confirm()}>Receive Treatment · {offer.cost} {offer.cost===1?'coin':'coins'}</button>
+   <button type="button" class="activity-action activity-secondary tx-quiet" data-testid="return-to-conversation" disabled={busy} onclick={back}>Return to Conversation</button>
+  </div>
  </section>
+{:else if view==='receipt'&&receipt}
+ <section class="tx-panel" aria-label="Treatment Complete" data-testid="treatment-result">
+  <h2 class="activity-title">Treatment Complete</h2>
+  <ul class="tx-receipt">
+   {#each receipt.lines as line}<li>{line}</li>{/each}
+   <li class="paid"><span>Coins paid</span><strong>{receipt.fee}</strong></li>
+  </ul>
+  <div class="tx-actions">
+   <button type="button" class="activity-action activity-secondary tx-quiet" data-testid="return-to-conversation" onclick={back}>Return to Conversation</button>
+  </div>
+ </section>
+{:else}
+ {#if first}{@render seek()}{/if}
+ {@render employment()}
+ {#if !first}{@render seek()}{/if}
 {/if}
 
 <style>
  .clinic-treatment{display:grid;gap:.5rem}
- .clinic-benefits{margin:.25rem 0;padding-left:1.1rem}
+ .clinic-treatment :global(.tx-note){margin:0}
 </style>

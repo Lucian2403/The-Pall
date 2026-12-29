@@ -413,6 +413,12 @@ Supersedes the Clinic details of A3 (the fee and what treatment restores). Home 
 - Payment and treatment are one transaction. A repeated or concurrent request cannot charge twice or treat twice.
 - A character who cannot afford treatment keeps free Home recovery.
 
+### C3. Minimum Health
+
+- Employment, crafting and combat require at least **15% of maximum Health**, rounded up (50 maximum requires 8).
+- Enforced by one shared server-side check (`healthEligibility`); the interface shows the restriction and its reason. Employment is checked when work starts, combat when an encounter starts; crafting will use the same check when it exists.
+- It does **not** apply to travelling, trading, dialogue, inventory management or resting.
+
 ### C4. Seek Treatment at the Clinic (approved 2026-12-29)
 
 - Ordinary medical treatment is also available **independently of combat defeat**: a **Seek Treatment** interaction in the Clinic scene, beside the existing employment interaction ("Ask for work", unchanged).
@@ -424,11 +430,12 @@ Supersedes the Clinic details of A3 (the fee and what treatment restores). Home 
 
 - Health changed by Home Rest appears in the HUD, Character Sheet and activity interfaces **without a page refresh**. The server stays authoritative (1 Health per minute, maximum cap, none while bleeding); the shared status snapshot carries the saved Health and the next regeneration instant, and the existing deadline-based refresh reads it at that instant. No second timer and no polling while nothing is resting.
 
-### C3. Minimum Health
+### C6. Clinic presentation (approved 2026-12-29)
 
-- Employment, crafting and combat require at least **15% of maximum Health**, rounded up (50 maximum requires 8).
-- Enforced by one shared server-side check (`healthEligibility`); the interface shows the restriction and its reason. Employment is checked when work starts, combat when an encounter starts; crafting will use the same check when it exists.
-- It does **not** apply to travelling, trading, dialogue, inventory management or resting.
+- Three states in the Clinic scene. **Initial:** *Seek Treatment* and *Ask for Work*. **Assessment:** a dedicated *Medical Treatment* panel; the employment interaction is hidden while treatment is considered. **Completion:** a compact receipt. *Return to Conversation* (and cancelling) returns to the initial interaction; nothing is charged or changed by cancelling.
+- The assessment is a Condition / After Treatment table of Health, Stamina, Composure, Fatigue, injuries and bleeding, built from the saved condition the server returns (never illustrative values), a separate *Treatment Fee* with *Available Funds* beneath it, and a note that Stress is unaffected. Conditions that need nothing read *No change*.
+- The receipt lists only what actually changed (from the saved condition before and after the single transaction) and the coins paid. It contains no NPC dialogue.
+- Colour: muted brown for secondary information, desaturated green for improvements, restrained red for injuries, bleeding and insufficient funds. Existing icons are used where they exist (Health, Stamina, Fatigue, coins); Composure, injuries and bleeding have none and show an empty slot.
 
 ## 14. Boundary register: unresolved / provisional / future / superseded
 

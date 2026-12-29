@@ -22,7 +22,7 @@ import {employmentReady,dismissEmploymentInteraction,reconcileEmploymentArrival}
 import {progressionActive} from './character-progression-store.js';
 import {employmentSnapshot,parseEmploymentCommand,type EmploymentCommand} from './employment-service.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
-import {treatAtClinic,clinicOffer,ClinicTreatmentError} from './clinic-treatment.js';
+import {treatAtClinic,clinicOffer,clinicCondition,ClinicTreatmentError} from './clinic-treatment.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const base='/api/characters/:id/free-play';
@@ -380,7 +380,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    await db.query('COMMIT');open=false;
    return {available:blocked===null,reason:blocked?clinicRefusal[blocked]:offer.needed?null:'You have no wounds or missing Health to treat.',
     needed:offer.needed,cost:offer.cost,missingHealth:offer.missingHealth,injuryCount:offer.injuryCount,bleeding:offer.bleeding,coins,
-    affordable:coins>=offer.cost};
+    affordable:coins>=offer.cost,condition:await clinicCondition(db,req.params.id)};
   }catch(error){
    if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
    if(schemaMissing(error))return reply.code(503).send({error:'clinic_schema_missing'});
@@ -417,7 +417,7 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(blocked){await db.query('ROLLBACK');open=false;return reply.code(409).send({error:blocked,message:clinicRefusal[blocked]});}
    const treatment=await treatAtClinic(db,req.params.id,{expectedCost:cmd.expectedCost});
    const status=await activityStatus(db,req.params.id,await settleActivity(db,req.params.id,options.testClock?.()));
-   const result={...status,treatment:{fee:treatment.fee,coins:treatment.coins,missingHealth:treatment.missingHealth,injuryCount:treatment.injuryCount}};
+   const result={...status,treatment:{fee:treatment.fee,coins:treatment.coins,missingHealth:treatment.missingHealth,injuryCount:treatment.injuryCount,before:treatment.before,after:treatment.after}};
    await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
     [req.params.id,cmd.requestId,hash,JSON.stringify(result)]);
    await db.query('COMMIT');open=false;

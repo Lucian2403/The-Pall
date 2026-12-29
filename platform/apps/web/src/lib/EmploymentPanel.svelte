@@ -30,6 +30,7 @@
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
  let selectedNpc=$state<string|null>(null);
+ let clinicView=$state<'initial'|'assess'|'receipt'>('initial');
  let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
@@ -168,9 +169,7 @@
  {#if uncertain}<div class="activity-reading"><button class="activity-action activity-secondary" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button></div>{/if}
 {/snippet}
 
-{#snippet workplacePanel()}
- <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
-  {@render statusMessages()}
+{#snippet employmentBody()}
   {#if snapshot&&showRolePicker&&!accepted}
    <nav aria-label="Employment professions" class="employment-roles">
     {#each snapshot.employers as employer (employer.employerId)}
@@ -267,8 +266,19 @@
     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask for work':'Request Work'}</button>
    {/if}
   {/if}
-  {#if mode==='clinic'&&!active}
-   <ClinicTreatment {characterId} onTreated={async(status,coins)=>{onStatus(status,coins);await refresh();}}/>
+{/snippet}
+
+{#snippet workplacePanel()}
+ <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
+  {@render statusMessages()}
+  {#if mode==='clinic'}
+   <!-- Initial: Seek Treatment + the employment interaction. Assessment and receipt replace it, so work is hidden while treatment is considered. -->
+   <ClinicTreatment {characterId} bind:view={clinicView} enabled={!active} first={!accepted&&!snapshot?.directRequested}
+    onTreated={async(status,coins)=>{onStatus(status,coins);await refresh();}}>
+    {#snippet employment()}{@render employmentBody()}{/snippet}
+   </ClinicTreatment>
+  {:else}
+   {@render employmentBody()}
   {/if}
  </aside>
 {/snippet}

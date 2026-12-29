@@ -729,6 +729,9 @@ test('Seek Treatment: the server shows the benefits price before confirmation (2
   assert.deepEqual([quote.body.available,quote.body.needed,quote.body.cost,quote.body.missingHealth,quote.body.injuryCount,quote.body.coins,quote.body.affordable],
     [true,true,ceilDiv(20,5)+4,20,2,100,true]);
   assert.equal(await coinsOf(id),100);                              // a quote charges nothing
+  const c=quote.body.condition;                                     // the assessment shows saved data, not illustrations
+  assert.deepEqual([c.health,c.injuries,c.bleeding],[{current:30,maximum:50},2,1]);
+  assert.ok(Math.abs(c.stamina-20)<1&&Math.abs(c.composure-15)<1&&c.fatigue>59&&c.fatigue<=60&&c.stress>11&&c.stress<=12);
   assert.equal((await call('GET',`/api/characters/${id}/free-play/clinic`,undefined,stranger)).status,404);
 });
 const ceilDiv=(a:number,b:number)=>Math.ceil(a/b);
@@ -740,6 +743,10 @@ test('Seek Treatment restores Health, Stamina and Composure, clears Fatigue, inj
   const ok=await treat(id,8,requestId);
   assert.equal(ok.status,200,JSON.stringify(ok.body));
   assert.deepEqual([ok.body.treatment.fee,ok.body.treatment.coins,ok.body.health.current,ok.body.health.maximum],[8,92,50,50]);
+  const {before,after}=ok.body.treatment;                           // the receipt compares the saved condition before and after
+  assert.deepEqual([before.health.current,before.injuries,before.bleeding],[30,2,1]);
+  assert.deepEqual([after.health.current,after.injuries,after.bleeding,after.stamina,after.composure,after.fatigue],[50,0,0,100,100,0]);
+  assert.ok(Math.abs(after.stress-before.stress)<1);
   assert.equal(await healthOf(id),50);
   assert.equal(await coinsOf(id),92);
   const k=(await pool.query('SELECT stamina_units,composure_units,fatigue_units,stress_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
