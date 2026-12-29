@@ -199,7 +199,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
           malfunctioned=true;
           weapon.malfunction=true;
           log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,'weapon',
-            {actor:who,condition:'malfunction',chancePp:pp,automatic:true});
+            {actor:who,condition:'malfunction',chancePp:pp,automatic:true,weaponName:weapon.name});
         }else{
           weapon.loaded=Math.max(0,weapon.loaded-1);
           wearWeapon(weapon,weapon.profile.wear==='bow'?BALANCING_CANDIDATES.weaponWear.bowRelease
@@ -207,7 +207,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
         }
       }else wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
       if(!malfunctioned)log(s,`${poss(s,who)} ${weapon.name} attack misses: the target is no longer within reach.`,
-        'miss',{actor:who,reason:'out_of_reach',ability:abilityId,automatic:true});
+        'miss',{actor:who,reason:'out_of_reach',ability:abilityId,automatic:true,weaponName:weapon.name,discharged:weapon.profile.wear==='firearm'});
       if(ctx.legalAtStart[who]&&ctx.moved[target]&&!ctx.moveRewarded[target]){
         ctx.moveRewarded[target]=true;
         foe.stats.evasions++;foe.stats.meaningful++;
@@ -227,7 +227,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
     if(nextRandom(s)*100<preview.malfunctionPp){
       weapon.malfunction=true;
       log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,'weapon',
-        {actor:who,condition:'malfunction',chancePp:preview.malfunctionPp});
+        {actor:who,condition:'malfunction',chancePp:preview.malfunctionPp,weaponName:weapon.name});
       return;
     }
     weapon.loaded--;
@@ -239,7 +239,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(nextRandom(s)*100>=chance){
     if(profile.wear==='melee')wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
     log(s,`${poss(s,who)} ${weapon.name} attack at the ${zoneLabel.toLowerCase()} misses.`,'miss',
-      {actor:who,zone:action.zone,reason:'attack_roll',ability:abilityId,chance});
+      {actor:who,zone:action.zone,reason:'attack_roll',ability:abilityId,chance,weaponName:weapon.name,discharged:profile.wear==='firearm'});
     return;
   }
   const d=preview.damage;
@@ -270,7 +270,8 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   log(s,parts.join(' '),'damage',{
     actor:who,target,zone:action.zone,...(part?{hitPart:part}:{}),
     raw:Math.round(raw*100)/100,armourAbsorbed:mitigation.absorption.absorbed,
-    guardReduced:guardMitigated,damage,ability:abilityId,guarded:foe.guard,chance,baseRoll:base});
+    guardReduced:guardMitigated,damage,ability:abilityId,guarded:foe.guard,chance,baseRoll:base,weaponName:weapon.name,
+    discharged:profile.wear==='firearm'});
   // Momentum: meaningful standard strike (a real defended hit counts); never for techniques.
   if(!abilityId&&(damage>0||guardMitigated>0))grantMomentum(s,who,MOMENTUM.strike,'standard strike');
   if(mitigation.guard&&guardMitigated>0){
@@ -282,7 +283,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(band&&nextRandom(s)<band.injuryChance){
     const added=addInjury(s,target,action.zone,band.severity,profile.damageType);
     if(added)log(s,`${nm(s,target)} ${verb(target,'suffer','suffers')} a ${band.severity} injury to the ${zoneLabel.toLowerCase()}.`,
-      'wound',{actor:target,zone:action.zone,severity:band.severity});
+      'wound',{actor:target,zone:action.zone,severity:band.severity,zoneLabel:zoneLabel.toLowerCase()});
     if(bleedingPossible(profile.damageType)&&nextRandom(s)<band.bleedChance){
       foe.bleeds.push({zone:action.zone,perRound:band.bleedPerRound,round:s.round});
       log(s,`${nm(s,target)} ${verb(target,'begin','begins')} to bleed.`,'wound',
@@ -365,7 +366,7 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       // One bandage treats one bleeding wound, the most severe first. No Health, no injury change.
       const worst=a.bleeds.reduce((best,b,i)=>b.perRound>a.bleeds[best].perRound?i:best,0);
       a.bandages--;a.bleeds.splice(worst,1);
-      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the most severe bleeding wound. Injuries remain.`,'wound',{actor:who});
+      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the most severe bleeding wound. Injuries remain.`,'wound',{actor:who,condition:'bandaged'});
       return;
     }
     case 'switch':{
@@ -373,7 +374,7 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       if(!check.ok){log(s,`${nm(s,who)} cannot switch weapon: ${check.reason}`,'warning',{actor:who});return;}
       const target=a.weapons.find(w=>w.instanceId===action.weapon)!;
       a.activeWeapon=target.instanceId;
-      log(s,`${nm(s,who)} ${verb(who,'switch','switches')} to ${target.name}.`,'weapon',{actor:who,condition:'switch',weapon:target.instanceId});
+      log(s,`${nm(s,who)} ${verb(who,'switch','switches')} to ${target.name}.`,'weapon',{actor:who,condition:'switch',weapon:target.instanceId,weaponName:target.name});
       return;
     }
     case 'reload':{
@@ -390,7 +391,7 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       const moved=Math.min(ranged.capacity-weapon.loaded,stock.count);
       stock.count-=moved;weapon.loaded+=moved;weapon.loadedAmmoType=type;
       log(s,`${nm(s,who)} ${verb(who,'reload','reloads')} ${weapon.name}. ${moved} loaded (${weapon.loaded}/${ranged.capacity}).`,
-        'weapon',{actor:who,condition:'reload',loaded:moved});
+        'weapon',{actor:who,condition:'reload',loaded:moved,weaponName:weapon.name});
       return;
     }
     case 'clear_malfunction':{
@@ -399,7 +400,7 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       const weapon=weaponOf(a);
       weapon.malfunction=false;weapon.loaded=Math.max(0,weapon.loaded-1);
       log(s,`${nm(s,who)} ${verb(who,'clear','clears')} the malfunction and remove${who==='player'?'':'s'} the affected cartridge.`,
-        'weapon',{actor:who,condition:'malfunction_cleared'});
+        'weapon',{actor:who,condition:'malfunction_cleared',weaponName:weapon.name});
       return;
     }
     case 'withdraw':{

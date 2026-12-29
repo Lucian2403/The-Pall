@@ -17,6 +17,8 @@ import type {
   SettlementResult,WeaponState,AmmunitionStock,
 } from '@the-pall/game-core/combat-foundation';
 import {ConditionSession} from './character-condition-service.js';
+import {narrateFoundationHistory} from './universal-combat-narration.js';
+import type {FoundationEvent} from './universal-combat-narration.js';
 import {settleActivity} from './activity-engine.js';
 import {activityRunning} from '@the-pall/game-core';
 import {CLINIC_FEE} from './millhand-clinic-state.js';
@@ -353,7 +355,12 @@ export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clin
 }
 
 export function snapshot(record:CombatRecord){
-  return {...combatView(record.state,record.history),practice:record.state.practice,status:record.status===
+  const state=record.state;
+  const stories=narrateFoundationHistory(record.history as FoundationEvent[],{
+    enemyName:state.enemy.definition.name,
+    playerWeapon:state.player.weapons.find(w=>w.instanceId===state.player.activeWeapon)?.name??'weapon',
+    outcome:state.outcome,endReason:state.endReason});
+  return {...combatView(state,stories),practice:state.practice,status:record.status===
     'settled'?'finished':record.state.status,settled:record.status==='settled',
     settlement:record.settlement,recordRevision:record.revision,
     recovery:{state:record.recoveryState,choice:record.recoveryChoice,

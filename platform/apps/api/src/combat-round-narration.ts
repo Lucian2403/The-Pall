@@ -73,7 +73,7 @@ function signature(e:CombatEvent):string{
   const n=facts(e);
   const spell=str(n.ability?.id)||ability(e)||'';
   const detail=e.kind==='move'?(str(n.movement?.kind)||str(e.actionDetail)||''):
-    e.kind==='recovery'?(str(e.mode)||''):'';
+    e.kind==='recovery'?(str(e.mode)||''):e.kind==='weapon'?(str(e.condition)||''):'';
   return [actorId(e),e.kind,spell,detail].join('|');
 }
 function recentCombat(events:readonly CombatEvent[],round:number):RecentCombat{
@@ -85,7 +85,7 @@ function recentCombat(events:readonly CombatEvent[],round:number):RecentCombat{
     if(e.round>=round)continue;
     // Count all earlier uses for natural variation over a long fight.
     // Streaks still require the last few rounds, without gaps.
-    if(['damage','miss','guard','move','recovery','focus','technique'].includes(e.kind)){
+    if(['damage','miss','guard','move','recovery','focus','technique','weapon'].includes(e.kind)){
       const key=signature(e);
       repetitions.set(key,(repetitions.get(key)||0)+1);
     }
@@ -175,7 +175,7 @@ function missLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string{
  if(e.reason==='old_position')return period(from+' attacks the place '+to+
    (to==='you'?' were':' was')+', but misses');
  if(spell)return period(from+(who==='player'?' use ':' uses ')+spell+
-   ' but misses '+to+(count?' again':''));
+   (who==='player'?' but miss ':' but misses ')+to+(count?' again':''));
  if(count>0){
    if(who==='player')return period(count%3===1?'You miss '+to+' again':
      count%3===2?'Your attack misses '+to+' again':
@@ -196,12 +196,32 @@ function moveLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undef
  if(mode==='back')return period(from+(from==='You'?' step':' steps')+' back');
  if(mode==='close')return period(from+(from==='You'?' move':' moves')+' closer');
  if(mode==='cover')return period(from+(from==='You'?' move':' moves')+' behind cover');
+ if(mode==='leave_cover')return period(from+(from==='You'?' step':' steps')+' out of cover');
  if(mode==='leave')return period(from+(from==='You'?' leave':' leaves')+' the fight');
  if(mode||n.movement)return period(from+(from==='You'?' move':' moves'));
+}
+/** Firearm handling and weapon changes from the Universal Combat Foundation. Plain facts only. */
+function weaponLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undefined{
+  const from=label(s,e,actorId(e)),you=from==='You';
+  const name=str(e.weaponName);
+  const repeated=repeatCount(recent,e)%2!==0;
+  switch(str(e.condition)){
+    case 'reload':
+      return period(you?(repeated?'You feed fresh rounds into '+(name?'your '+name:'the weapon')
+        :'You reload'+(name?' your '+name:'')):from+' reloads'+(name?' '+possessive(from)+' '+name:''));
+    case 'malfunction':
+      return period((you?'Your ':possessive(from)+' ')+(name||'weapon')+' malfunctions. No shot is fired');
+    case 'malfunction_cleared':
+      return period(from+(you?' clear':' clears')+' the malfunction'+
+        (name?' in '+(you?'your ':possessive(from)+' ')+name:''));
+    case 'switch':
+      return period(from+(you?' switch':' switches')+' to '+(name?(you?'your ':'a ')+name:'another weapon'));
+  }
 }
 function actionLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undefined{
   const from=label(s,e,actorId(e));
   switch(e.kind){
+    case 'weapon':return weaponLine(s,e,recent);
     case 'damage':return hitLine(s,e,recent);
     case 'miss':return missLine(s,e,recent);
     case 'guard':return period(from+(from==='You'?' guard':' guards')+
@@ -243,6 +263,13 @@ function actionLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|und
 function statusLine(s:CombatState,e:CombatEvent):string|undefined{
   const who=actorId(e),from=label(s,e,who);
   if(e.kind==='wound'){
+    if(e.condition==='bandaged')
+      return period(from+(from==='You'?' bind':' binds')+' a bleeding wound');
+    if(e.condition==='injury'&&str(e.severity)){
+      const where=str(e.zoneLabel);
+      return period(from+(from==='You'?' suffer':' suffers')+' a '+str(e.severity)+' injury'+
+        (where?' to the '+where:''));
+    }
     if(e.condition==='bleed_started')return period(from+(from==='You'?' start':' starts')+' bleeding');
     if(e.condition==='serious_wound')return period(from+(from==='You'?' suffer':' suffers')+' a serious injury');
     if(e.condition==='arm_impaired')return period(from+(from==='You'?' have':' has')+' an injured arm');
@@ -260,6 +287,7 @@ function extras(e:CombatEvent,s:CombatState):string[]{
   if(e.kind==='damage'&&amount!==undefined){
     entries.push(amount+' damage to '+object(s,e,to));
     if(e.guarded&&raw!==undefined&&raw>amount)entries.push(raw-amount+' blocked');
+    const absorbed=num(e.armourAbsorbed);if(absorbed&&absorbed>0)entries.push(Math.round(absorbed*100)/100+' absorbed by armour');
     const bonus=num(e.openingDamageBonus);if(bonus&&bonus>0)entries.push('Opening bonus +'+bonus);
   }
   if(e.kind==='bleed'&&amount!==undefined)entries.push(amount+' bleeding damage to '+object(s,e,to));
@@ -335,7 +363,7 @@ export function narrateCommittedRounds(
     const actions:CombatRoundStory['actions']=[];
     const actionKinds=new Set([
       'damage','miss','guard','move','focus','recovery',
-      'ability','effect','status','outcome'
+      'ability','effect','status','outcome','weapon'
     ]);
     for(let k=0;k<ids.length;k++){
       const e=result[ids[k]];
@@ -358,9 +386,10 @@ export function narrateCommittedRounds(
         const priority=e.kind==='outcome'?5:
           e.kind==='damage'?4:
           e.kind==='wound'&&
-            ['bleed_started','serious_wound','arm_impaired'].includes(String(e.condition))?4:
+            ['bleed_started','serious_wound','arm_impaired','injury'].includes(String(e.condition))?4:
           ['miss','warning'].includes(e.kind)?3:
-          ['move','guard','recovery','focus','ability','effect','status','technique'].includes(e.kind)?2:1;
+          ['move','guard','recovery','focus','ability','effect','status','technique','weapon'].includes(e.kind)||
+            e.condition==='bandaged'?2:1;
         pieces.push({text:phrase,kind:e.kind,actor:actorId(e),index:k,priority});
       }
       const flag=tactical(e,state);

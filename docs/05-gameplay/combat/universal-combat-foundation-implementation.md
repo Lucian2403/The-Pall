@@ -17,7 +17,7 @@ This note records where each approved section lives, which values are still bala
 | Codex content (generated from the definitions) | `…/combat/codex.ts`, route `/codex` |
 | Fixture items and practice opponents (development only) | `…/combat/templates.ts` |
 | Persistence | migration `0041_universal_combat_foundation.sql`, `apps/api/src/universal-combat-store.ts`, `universal-combat-routes.ts` |
-| Web | `UniversalCombatScene.svelte`, `CombatTooltip.svelte`, `CombatInspector.svelte`, `CombatLoadoutPanel.svelte`, `routes/characters/[id]/combat`, `routes/codex` |
+| Web | `UniversalCombatScene.svelte`, `CombatTooltip.svelte`, `CombatInspector.svelte`, `CombatLoadoutPanel.svelte`, `universal-combat-presentation.ts` (sound cues and floating feedback), `routes/characters/[id]/combat`, `routes/codex` |
 
 The onboarding encounters (Flint, Owler, Dogman and their clinic continuations) still run on the preserved v0.5.1 engine and UI. Their outcomes, numbers and layout are unchanged. The foundation reuses the v0.5.1 Stamina/Fatigue model, Focused Stance, exhaustion gating, Momentum configuration, RNG and hit-location phrasing by importing them rather than copying them.
 
@@ -61,6 +61,16 @@ Implemented per [section 13B](universal-combat-foundation.md).
 
 **Experience compared with employment.** Employment pays about 100 experience per minute at equal level. A victory now pays 250 (about 2.5 employment-minutes) at the recommended level, 375 for a character five or more levels below, 187.5 ten above and 62.5 at the 25% floor. Defeat pays 40% of a victory and withdrawal 20%. Combat is a few minutes of play, so the reward is comparable to a short employment shift without a new experience system.
 
+## Presentation restoration (2026-12-29)
+
+The combat interface regressed during the first implementation; it now reuses the established v0.5.1 presentation. No rule, number or onboarding encounter changed.
+
+- **Interface.** `UniversalCombatScene.svelte` follows `MillhandCombatScene.svelte`: the alley stage with the opponent portrait (existing Flint and Owler art; the practice opponents have none of their own), the framed parchment with the observable intention, the enemy condition card, the bottom-right hotbar with the existing action icons, Confirm and a Details toggle, and the Battle Chronicle beside the player's condition (`CombatRoundChronicle`). Technical numbers moved out of the main view: the hit chance and damage of the selected option sit beside its name, the full Action Inspector opens under **Details**, and tooltips carry costs and requirements. Condition details are collapsed under "More condition details"; the loaded count, spare ammunition, Malfunction and Bleeding stay visible because they drive decisions.
+- **Actions.** Why Reload seemed missing: it lived inside a generic "Use" tile (a cross symbol) with Switch and Bandage, and appeared only while the firearm was already in hand. Reload, Clear Malfunction and Switch are now the **Reload** tile (ammunition art, loaded count badge, "Jam" when malfunctioned; labelled **Weapon** when no firearm is carried). They are shown whenever a firearm is carried, disabled with the rule's reason when they cannot be used. The **Bandage** tile holds the consumable. **Special** lists only learned, weapon-compatible abilities; one that is temporarily unavailable is disabled with its requirement stated. Weapon switching through the inventory ("Switch to this weapon") now refreshes the open fight immediately.
+- **Narration.** Chronicle text comes from the existing round narrator (`combat-round-narration.ts`) through `universal-combat-narration.ts`, so wording, natural variation (history-aware "again", "another hit") and the truthfulness rules are unchanged. It is computed from the saved event history at read time (deterministic; earlier rounds never change; older saves still read). New plain lines cover reload, malfunction, clearing, binding a wound, stepping out of cover, injuries and an attack on the place a target has just left. Engine events gained `weaponName`, `discharged` and condition tags; no result changed. Two shared-narrator fixes: "You use X but miss" (was "misses") and bleeding damage is credited to the bleeder.
+- **Artwork.** The seven supplied PNGs were converted to lossless WebP (pixel-identical, alpha preserved) in `static/items/` as `ItemEq_*.webp` and `ItemCons_Bandage.webp`, registered once in `ITEM_ART` (`inventory-types.ts`), which the existing inventory windows already read, and reused by the combat tiles.
+- **Sound.** The five supplied MP3s are in `static/audio/the-pall/combat/` (`revolver-reload`, `bandage-apply`, `empty-revolver`, `gun-shot`, `revolver-clear-malfunction`), predecoded and played through `claimCombatSfx`/`playCombatSfx` in `pall-audio.ts` (global mute and volume apply). `universal-combat-presentation.ts` turns the events of **one newly saved turn** into cues in resolution order, for player and opponent alike: gunshot only for an actual firearm discharge (a malfunction fires nothing and is silent), reload, clear, bandage, and the existing hit, grunt, guard, reposition and fight-finished cues. Nothing plays on load, refresh or for a failed request. Confirming an empty firearm plays the click only and submits nothing, so no turn is spent.
+
 ## Deferred, not implemented
 
 First Aid Pack, additional combat-specific equipment quality modifiers, and Danger Zone rescue and debt mechanics.
@@ -78,3 +88,4 @@ Reposition moves one distance step; Stamina is not a hard gate on attacks (exist
 - `npm run test:unit` — includes `combat-foundation-*.test.mjs` (formulas, engine, NPC, view, Codex).
 - `node --env-file=.env --import tsx --test scripts/verify-universal-combat.integration.test.ts` with `STAGE6_TEST_DATABASE_URL` pointing at `pall_stage6_test` (disposable schema).
 - `scripts/verify-stage6-postgres.integration.test.ts` still passes with the new migration in its schema list.
+- `npm run verify:combat-presentation` — Chronicle narration (truthfulness, determinism, variation), sound cues (resolution order, no replay, no gunshot for a malfunction), artwork and sound registration.

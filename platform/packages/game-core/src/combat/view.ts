@@ -36,11 +36,11 @@ export type InspectorLine={label:string;value:string};
 export type Inspector={lines:InspectorLine[];hitChance:number|null;hitBreakdown:{label:string;pp:number}[];
   damage:{min:number;max:number}|null;stamina:number|null;speed:number|null;notes:string[]};
 export type ActionEntry={id:string;group:string;label:string;action:Action;enabled:boolean;
-  reason:string|null;tooltip:Tooltip;inspector:Inspector};
+  reason:string|null;code:string|null;tooltip:Tooltip;inspector:Inspector};
 
 function availability(s:EncounterState,who:Side,action:Action){
   const check=legality(s,who,action);
-  return {available:check.ok,reason:check.ok?null:check.reason};
+  return {available:check.ok,reason:check.ok?null:check.reason,code:check.ok?null:check.code};
 }
 const emptyInspector=():Inspector=>({lines:[],hitChance:null,hitBreakdown:[],damage:null,stamina:null,speed:null,notes:[]});
 
@@ -154,7 +154,7 @@ function entry(s:EncounterState,who:Side,id:string,group:string,label:string,act
   const av=availability(s,who,action);
   const inspector=action.type==='attack'?attackInspector(s,who,action.zone,null)
     :action.type==='ability'?attackInspector(s,who,action.zone,action.ability):emptyInspector();
-  return {id,group,label,action,enabled:av.available,reason:av.reason,tooltip:tooltipFor(s,who,action),inspector};
+  return {id,group,label,action,enabled:av.available,reason:av.reason,code:av.code,tooltip:tooltipFor(s,who,action),inspector};
 }
 
 /** Learned, weapon-compatible abilities only; unavailable ones stay visible with a reason. */
@@ -162,14 +162,16 @@ export function abilitySection(s:EncounterState,who:Side){
   const foe=s[other(who)];
   const zones=orderedZones(foe);
   const out:{id:AbilityId;label:string;effect:string;momentumCost:number;enabled:boolean;reason:string|null;
-    tooltip:Tooltip;zones:{zone:string;label:string;enabled:boolean;inspector:Inspector;action:Action}[]}[]=[];
+    code:string|null;tooltip:Tooltip;
+    zones:{zone:string;label:string;enabled:boolean;inspector:Inspector;action:Action}[]}[]=[];
   for(const id of Object.keys(ABILITIES) as AbilityId[]){
     const status=abilityStatus(s,who,id);
     if(!status.visible)continue;
     const def=ABILITIES[id];
     const sample:Action={type:'ability',ability:id,zone:zones.includes('torso')?'torso':zones[0]};
     out.push({id,label:def.label,effect:def.effect,momentumCost:def.momentumCost,enabled:status.legal,
-      reason:status.legal?null:status.reason??null,tooltip:tooltipFor(s,who,sample),
+      reason:status.legal?null:status.reason??null,code:status.legal?null:status.code??null,
+      tooltip:tooltipFor(s,who,sample),
       zones:zones.map(zone=>{
         const action:Action={type:'ability',ability:id,zone};
         return {zone,label:ZONE_LABEL(foe,zone),enabled:legality(s,who,action).ok,action,
@@ -190,6 +192,7 @@ function actorView(s:EncounterState,side:Side){
     bleeding:a.bleeds.reduce((n,b)=>n+b.perRound,0),
     bandages:a.bandages,cover:a.cover,
     weapon:{name:w.name,loaded:w.profile.ranged?w.loaded:null,capacity:w.profile.ranged?.capacity??null,
+      reserve:w.profile.ranged?a.ammunition[w.loadedAmmoType??w.profile.ranged.ammoType]?.count??0:null,
       malfunction:w.malfunction,condition:Math.round(100*weaponFraction(w))},
   };
 }
@@ -201,7 +204,9 @@ export function combatView(s:EncounterState,history:unknown[]=[]){
   const active=s.status==='active';
   const attacks=zones.map(zone=>entry(s,who,`attack:${zone}`,'attack',ZONE_LABEL(foe,zone),{type:'attack',zone}));
   const weaponEntries=player.weapons.filter(w=>w.instanceId!==player.activeWeapon).map(w=>
-    entry(s,who,`switch:${w.instanceId}`,'use',`Switch to ${w.name}`,{type:'switch',weapon:w.instanceId}));
+    entry(s,who,`switch:${w.instanceId}`,'weapon',`Switch to ${w.name}`,{type:'switch',weapon:w.instanceId}));
+  // Firearm handling is shown whenever a firearm is carried; it explains why it cannot be used yet.
+  const carriesFirearm=player.weapons.some(w=>!!w.profile.ranged);
   const actions:ActionEntry[]=[
     ...attacks,
     entry(s,who,'guard','defence','Guard',{type:'guard'}),
@@ -213,10 +218,10 @@ export function combatView(s:EncounterState,history:unknown[]=[]){
     entry(s,who,'recover:nerves','recover','Steady nerves',{type:'recover',mode:'nerves'}),
     entry(s,who,'focus','focus','Focused Stance',{type:'focus'}),
     ...(player.bleeds.length||player.bandages?[entry(s,who,'use:bandage','use','Bind wound',{type:'use',item:'bandage'})]:[]),
+    ...(carriesFirearm?[
+      entry(s,who,'reload','weapon','Reload',{type:'reload'}),
+      entry(s,who,'clear_malfunction','weapon','Clear Malfunction',{type:'clear_malfunction'})]:[]),
     ...weaponEntries,
-    ...(weaponOf(player).profile.ranged?[
-      entry(s,who,'reload','use','Reload',{type:'reload'}),
-      entry(s,who,'clear_malfunction','use','Clear Malfunction',{type:'clear_malfunction'})]:[]),
     entry(s,who,'withdraw','withdraw','Withdraw',{type:'withdraw'}),
   ];
   return {

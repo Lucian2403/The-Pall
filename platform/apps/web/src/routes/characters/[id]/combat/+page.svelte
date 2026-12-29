@@ -7,12 +7,17 @@
   import UniversalCombatScene from '$lib/UniversalCombatScene.svelte';
   import type {FoundationAction,FoundationCombatView} from '$lib/universal-combat-model';
   import {NPC_TEMPLATES} from '@the-pall/game-core/combat-foundation';
+  import {claimCombatSfx,playCombatSfx} from '$lib/pall-audio';
+  import {cuesForSavedTurn,floatingForSavedTurn,playCues} from '$lib/universal-combat-presentation';
+  import type {CombatFloatingFeedback} from '$lib/millhand-combat-feedback';
 
   type Character={id:string;name:string;origin:FinaleOrigin;sex:string;
     avatarId?:string|null;coins:number;health:{current:number;maximum:number};
     startingLocation:string;tutorial:{stage:number;status:string}};
   let character=$state<Character|null>(null);
   let battle=$state<FoundationCombatView|null>(null);
+  // Transient presentation only: nothing is restored on reload, so history never replays.
+  let feedback=$state<CombatFloatingFeedback[]>([]);
   let status=$state<'loading'|'ready'|'idle'|'login'|'missing'|'schema'|'unavailable'>('loading');
   let pending=$state(false);
   let errorMessage=$state('');
@@ -45,7 +50,20 @@
       errorMessage=error instanceof Error?error.message:'The encounter could not be loaded.';
     }
   }
-  onMount(()=>{void refresh();});
+  // An inventory Equip during a fight is the Switch action: reload the saved encounter silently.
+  async function syncAfterInventory(){
+    if(!battle||battle.status!=='active'||pending)return;
+    const current=await fetch(api,{cache:'no-store'});
+    if(!current.ok)return;
+    const state=await current.json() as FoundationCombatView;
+    if('round' in state&&state.revision>=(battle?.revision??0))battle=state;
+  }
+  onMount(()=>{
+    const releaseCombatSfx=claimCombatSfx();
+    window.addEventListener('pall-inventory-changed',syncAfterInventory);
+    void refresh();
+    return ()=>{releaseCombatSfx();window.removeEventListener('pall-inventory-changed',syncAfterInventory);};
+  });
 
   async function startPractice(){
     pending=true;errorMessage='';
@@ -89,6 +107,10 @@
         body:JSON.stringify({requestId:retryId,expectedRevision:revision,action})});
       const result=await response.json() as FoundationCombatView&{error?:string;message?:string};
       if(response.ok){
+        // Feedback and sound react only to this one newly saved turn.
+        const previous=battle;
+        feedback=previous?floatingForSavedTurn(previous,result):[];
+        if(previous)playCues(cuesForSavedTurn(previous,result,character?.sex),playCombatSfx);
         battle=result;retryId=null;retrySignature=null;
         if(character)character={...character,health:{...character.health,current:result.player.hp}};
       }else{
@@ -108,8 +130,9 @@
 
 <svelte:head><title>The Pall — Combat</title></svelte:head>
 {#if (status==='ready'&&character&&battle)}
-  <TutorialShell {character} sceneLocation="Combat" alleyBackdrop={true} travelLocked={battle.status==='active'}>
-    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover}/>
+  <TutorialShell {character} sceneLocation="Combat" alleyBackdrop={true} travelLocked={battle.status==='active'}
+    combatStamina={{current:battle.player.stamina,maximum:battle.player.staminaMax}}>
+    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover} {feedback}/>
     {#if dev&&battle.status==='finished'}
       <p class="again"><button type="button" data-testid="new-practice" onclick={()=>{battle=null;status='idle';}}>New practice encounter</button></p>
     {/if}

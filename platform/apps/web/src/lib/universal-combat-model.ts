@@ -14,12 +14,12 @@ export type FoundationAction=
   |{type:'focus'}|{type:'use';item:'bandage'}|{type:'switch';weapon:string}
   |{type:'reload';ammoType?:string}|{type:'clear_malfunction'}|{type:'withdraw'}|{type:'yield'};
 export type CombatActionEntry={
-  id:string;group:'attack'|'defence'|'move'|'recover'|'focus'|'use'|'withdraw';label:string;
-  action:FoundationAction;enabled:boolean;reason:string|null;
+  id:string;group:'attack'|'defence'|'move'|'recover'|'focus'|'use'|'weapon'|'withdraw';label:string;
+  action:FoundationAction;enabled:boolean;reason:string|null;code:string|null;
   tooltip:CombatTooltipData;inspector:CombatInspectorData;
 };
 export type CombatAbilityEntry={
-  id:string;label:string;effect:string;momentumCost:number;enabled:boolean;reason:string|null;
+  id:string;label:string;effect:string;momentumCost:number;enabled:boolean;reason:string|null;code:string|null;
   tooltip:CombatTooltipData;
   zones:{zone:string;label:string;enabled:boolean;action:FoundationAction;inspector:CombatInspectorData}[];
 };
@@ -27,9 +27,11 @@ export type CombatActorSummary={
   name:string;hp:number;hpMax:number;ceiling:number;stamina:number;staminaMax:number;
   composure:number;composureMax:number;fatigue:number;momentum:number;focusedTurnsRemaining:number;
   injuries:{zone:string;label:string;severity:string}[];bleeding:number;bandages:number;cover:boolean;
-  weapon:{name:string;loaded:number|null;capacity:number|null;malfunction:boolean;condition:number};
+  weapon:{name:string;loaded:number|null;capacity:number|null;reserve:number|null;malfunction:boolean;condition:number};
 };
-export type CombatEventData={round:number;text:string;kind:string;[key:string]:unknown};
+export type CombatEventData={round:number;text:string;kind:string;[key:string]:unknown;
+  roundStory?:{version:3;round:number;encounterId:string;line:string;detail?:string;eventRefs:number[];tactical:string[];
+    actions:{actorId:string;targetId?:string;kind:string;eventRef:number;actionId?:string}[]}};
 export type FoundationCombatView={
   active?:boolean;id:string;round:number;revision:number;status:'active'|'finished';
   outcome:'victory'|'defeat'|'escaped'|null;endReason:string|null;
