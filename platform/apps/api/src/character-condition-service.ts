@@ -106,6 +106,14 @@ export class ConditionSession {
       fatigue:units(points.fatigue),fatigueRemainder:0};
     this.markBoundary();
   }
+  /** Clinic treatment restores Stamina and Composure to maximum and clears Fatigue. Stress is not part of
+   * the treatment and is left as it is. The caller has reconciled to now and owns the payment. */
+  applyClinicTreatment(){
+    this.mutable();
+    if(this.cursor!==this.nowMs)throw Error('condition_not_reconciled');
+    this.state={...this.state,stamina:MAX_CONDITION_UNITS,composure:MAX_CONDITION_UNITS,fatigue:0,fatigueRemainder:0};
+    this.markBoundary();
+  }
   /** Developer-only instant rest. The authorized adapter owns this decision;
    * grant exactly the intended recovery without manufacturing elapsed time. */
   finishDebugRest(){

@@ -38,7 +38,8 @@ function parse(input:unknown):Command{
  if(v.kind==='start'&&keys==='kind,requestId')return {kind:'start',requestId:v.requestId};
  const restConfirmation=v.action==='rest'&&keys==='action,confirmed,expectedRevision,kind,offeredDurationMs,requestId';
  if(v.kind!=='action'||(keys!=='action,expectedRevision,kind,requestId'&&!restConfirmation))throw Error('invalid_fields');
- if(restConfirmation&&(!Number.isSafeInteger(v.offeredDurationMs)||Number(v.offeredDurationMs)<0||Number(v.offeredDurationMs)>900000||typeof v.confirmed!=='boolean'))
+ // Rest can now also last for Health (1 per minute, at most 50 minutes), so the previous 15 minute cap is raised to one hour.
+ if(restConfirmation&&(!Number.isSafeInteger(v.offeredDurationMs)||Number(v.offeredDurationMs)<0||Number(v.offeredDurationMs)>3_600_000||typeof v.confirmed!=='boolean'))
   throw Error('invalid_rest_confirmation');
  if(!Number.isSafeInteger(v.expectedRevision)||(v.expectedRevision as number)<0)throw Error('invalid_revision');
  if(!['read_notice','put_down','finish','rest','pay_rent'].includes(String(v.action)))throw Error('invalid_action');

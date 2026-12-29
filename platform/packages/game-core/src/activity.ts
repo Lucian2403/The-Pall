@@ -81,7 +81,9 @@ export function activityProgress(run: ActivityRun, now: number): number {
 }
 
 /** Server-owned preview of an available activity, not permission to start it. */
-export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number;durationMs?:number;confirmationRequired?:boolean}>;
+export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number;durationMs?:number;confirmationRequired?:boolean;
+  /** Rest also restores Health (1 per minute) unless a wound bleeds. */
+  health?:Readonly<{current:number;maximum:number;bleeding:boolean}>}>;
 export const ACTIVITY_CONFIRMATION_SECONDS = 15;
 export function requiresActivityConfirmation(seconds:number):boolean {
   return seconds >= ACTIVITY_CONFIRMATION_SECONDS;

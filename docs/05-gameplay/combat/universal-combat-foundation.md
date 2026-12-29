@@ -1,8 +1,8 @@
 # The Pall — Universal Combat Foundation
 
-**Decision record — 2026-12-24, with approved corrections (Addendum A and Addendum B, 2026-12-28). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
+**Decision record — 2026-12-24, with approved corrections (Addenda A, B and C, 2026-12-28 and 2026-12-29). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
 
-> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery. **Addendum B (section 13B) supersedes Addendum A where it differs**: the experience amounts and the learning-difficulty scaling, specialisation progression, and the malfunction check on automatic misses.
+> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery. **Addendum B (section 13B) supersedes Addendum A where it differs**: the experience amounts and the learning-difficulty scaling, specialisation progression, and the malfunction check on automatic misses. **Addendum C (section 13C) supersedes the Clinic details of A3** and adds Home Rest Health regeneration and the minimum Health to begin work, crafting or combat.
 
 This consolidates the December universal-combat discussions and the final four approved subjects (injuries, initiative, contextual NPC behaviour, settlement). It is the controlling combat design wherever it expressly supersedes the October proposals or browser v0.5.1 behaviour. Existing approved mechanics, onboarding outcomes, character/equipment/economy contracts and UI are retained where not changed here. Existing implementation is not proof that a newly approved rule is implemented.
 
@@ -356,7 +356,7 @@ Approved after the first implementation review. Where a value is marked **provis
 
 - For city encounters, a defeated player chooses between waking up at **Home** and at the **Clinic**. The set of offered destinations is defined by the encounter, not by the engine.
 - **Home:** basic stabilisation: active bleeding stops and Health becomes 1, then ordinary Rest and recovery apply.
-- **Clinic:** existing medical treatment mechanics (the existing clinic fee; Health restored to maximum; bleeding and injuries treated).
+- **Clinic.** Paid, immediate treatment (the existing fee and the "Health restored" wording of A3 are superseded by C2): `ceil(missingHealth / 5) + 2 × injuryCount` coins, covering Health, Stamina and Composure to maximum, Fatigue to zero, all injuries and all bleeding. Home recovery stays free.
 - Injuries (except as treated), remaining Stamina/Composure/Fatigue, equipment durability, ammunition and firearm malfunctions are preserved. Until the choice is made the character cannot start other activities.
 
 ### A4. Coexistence
@@ -392,6 +392,32 @@ First Aid Pack; additional combat-specific equipment quality modifiers; Danger Z
 - One Arms experience pool. There are no specialisation experience pools and no new progression system.
 - The encounter records participation credit for Melee, Pistols, Rifles and Defense from the successful actions actually taken (A2), only when overall participation is meaningful and the encounter is not practice. The credit is evidence of relevant practice, not experience and not a rank.
 - Specialisation ranks advance sequentially through their existing qualification requirements (`skills-progression.md`, "Ordinary specialization rank qualification"). Reaching a Major Skill level establishes eligibility only; combat never advances a rank automatically.
+
+## 13C. Addendum C — approved character recovery rules (2026-12-29)
+
+Supersedes the Clinic details of A3 (the fee and what treatment restores). Home stabilisation is unchanged. Nothing here changes onboarding, which keeps its fixed 10-coin clinic.
+
+### C1. Home recovery
+
+- After a combat defeat, Home stabilisation is **free**: active bleeding stops and Health becomes 1. Existing injuries remain.
+- **Home Rest** also restores Health at **1 Health per minute**, inside the existing Rest activity. Whole minutes only, counted from the start of the Rest run, exactly however often the run is read. Health never exceeds maximum Health.
+- **Active bleeding prevents Health regeneration** (Rest still restores Stamina, Composure and Fatigue as before).
+- Rest lasts until Stamina, Composure and Fatigue are restored **and** Health is full (no Health time is added while a wound bleeds). Stopping Rest keeps the Health earned so far.
+- Stamina, Composure and Fatigue recovery are unchanged. Health regenerates only in Home Rest, never in other contexts.
+
+### C2. Clinic treatment
+
+- Paid, **immediate** treatment through the Clinic option of the defeat recovery. It restores Health to maximum, Stamina to maximum, Composure to maximum, Fatigue to zero, treats all injuries and stops all bleeding. Stress is not part of it.
+- **Price: `ceil(missingHealth / 5) + 2 × injuryCount`** coins. Every benefit above is included in that price; nothing else is charged.
+- The server computes and displays the price before confirmation (from saved Health and injuries). The confirmation carries the price that was shown; a different price is refused and never charged.
+- Payment and treatment are one transaction. A repeated or concurrent request cannot charge twice or treat twice.
+- A character who cannot afford treatment keeps free Home recovery.
+
+### C3. Minimum Health
+
+- Employment, crafting and combat require at least **15% of maximum Health**, rounded up (50 maximum requires 8).
+- Enforced by one shared server-side check (`healthEligibility`); the interface shows the restriction and its reason. Employment is checked when work starts, combat when an encounter starts; crafting will use the same check when it exists.
+- It does **not** apply to travelling, trading, dialogue, inventory management or resting.
 
 ## 14. Boundary register: unresolved / provisional / future / superseded
 

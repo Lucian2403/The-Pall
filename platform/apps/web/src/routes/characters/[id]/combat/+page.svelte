@@ -30,6 +30,13 @@
   let distance=$state<typeof distances[number]>('near');
   let cover=$state(false);
   let practice=$state(true);
+  let health=$state<FoundationCombatView['health']|null>(null);
+
+  /** The server's answer on whether a fight may begin (at least 15% of maximum Health). */
+  async function loadHealth(){
+    const response=await fetch(api,{cache:'no-store'});
+    if(response.ok)health=(await response.json() as FoundationCombatView).health??null;
+  }
 
   async function refresh(){
     status='loading';
@@ -43,6 +50,7 @@
       if(!person.ok||!fight.ok){status='unavailable';return;}
       character=(await person.json() as {character:Character}).character;
       const state=await fight.json() as FoundationCombatView;
+      health=state.health??null;
       if('round' in state){battle=state;status='ready';}
       else{battle=null;status='idle';}
     }catch(error){
@@ -80,18 +88,26 @@
     finally{pending=false;}
   }
 
-  async function recover(destination:'home'|'clinic'){
+  async function recover(destination:'home'|'clinic',expectedCost?:number){
     if(pending||!battle)return;
     pending=true;errorMessage='';
     try{
       const response=await fetch(api+'/recover',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({requestId:crypto.randomUUID(),destination})});
+        body:JSON.stringify({requestId:crypto.randomUUID(),destination,...(destination==='clinic'&&expectedCost!==undefined?{expectedCost}:{})})});
       const result=await response.json() as FoundationCombatView&{error?:string;message?:string};
       if(response.ok){
         battle=result;
         const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
         if(person.ok)character=(await person.json() as {character:Character}).character;
-      }else errorMessage=result.message??'Recovery failed: '+(result.error??response.status);
+        await loadHealth();
+      }else{
+        errorMessage=result.message??'Recovery failed: '+(result.error??response.status);
+        // A changed price or purse: show the current authoritative numbers.
+        if(result.error==='price_changed'||result.error==='insufficient_coins'){
+          const current=await fetch(api,{cache:'no-store'});
+          if(current.ok){const state=await current.json() as FoundationCombatView;if('round' in state)battle=state;}
+        }
+      }
     }catch{errorMessage='Connection interrupted. Try again.';}
     finally{pending=false;}
   }
@@ -132,9 +148,9 @@
 {#if (status==='ready'&&character&&battle)}
   <TutorialShell {character} sceneLocation="Combat" alleyBackdrop={true} travelLocked={battle.status==='active'}
     combatStamina={{current:battle.player.stamina,maximum:battle.player.staminaMax}}>
-    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover} {feedback}/>
+    <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover} {feedback} coins={character.coins}/>
     {#if dev&&battle.status==='finished'}
-      <p class="again"><button type="button" data-testid="new-practice" onclick={()=>{battle=null;status='idle';}}>New practice encounter</button></p>
+      <p class="again"><button type="button" data-testid="new-practice" onclick={async()=>{await loadHealth();battle=null;status='idle';}}>New practice encounter</button></p>
     {/if}
   </TutorialShell>
 {:else if status==='idle'&&character}
@@ -158,7 +174,8 @@
           </label>
           <label class="check"><input type="checkbox" bind:checked={cover}/> Cover available</label>
           <label class="check"><input type="checkbox" bind:checked={practice} data-testid="practice"/> Practice (no experience, no recovery choice)</label>
-          <button type="button" data-testid="start-practice" disabled={pending} onclick={startPractice}>
+          {#if health&&!health.ok}<p class="error" role="status" data-testid="health-restriction">{health.reason}</p>{/if}
+          <button type="button" data-testid="start-practice" disabled={pending||health?.ok===false} onclick={startPractice}>
             {pending?'Starting…':'Start practice encounter'}
           </button>
         </div>

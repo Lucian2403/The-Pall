@@ -15,6 +15,7 @@ import {getGameplayPool} from './database-pool.js';
 import {auth} from './auth.js';
 import {developerToolsEnabled} from './developer-timing.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
+import {healthEligibilityOf} from './character-health.js';
 import {FoundationCombatError,NPC_TEMPLATES,loadoutView,createActor} from '@the-pall/game-core/combat-foundation';
 import type {Action} from '@the-pall/game-core/combat-foundation';
 import {
@@ -109,9 +110,10 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
     const db=await pool.connect();
     try{
       if(!await owned(db,req.params.id,g.session.user.id,false))return reply.code(404).send({error:'not_found'});
+      const health=await healthEligibilityOf(db,req.params.id);
       const record=await loadRecord(db,req.params.id);
-      if(!record)return {active:false};
-      return {active:record.status==='active',...snapshot(record)};
+      if(!record)return {active:false,health};
+      return {active:record.status==='active',...snapshot(record),health};
     }catch(error){
       if(databaseSetupError(error))return reply.code(503).send({error:'combat_schema_missing',setup:'npm run combat-foundation:migrate'});
       throw error;
@@ -187,12 +189,15 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
     const g=await guard(req,true);
     if(g.fail)return reply.code(g.fail.code).send(g.fail.body);
     const body=req.body as Record<string,unknown>|null;
-    if(!body||typeof body!=='object'||Array.isArray(body)||!hasOnly(body,['requestId','destination'])||
+    if(!body||typeof body!=='object'||Array.isArray(body)||
+       !hasOnly(body,['requestId','destination',...('expectedCost' in body?['expectedCost']:[])])||
        typeof body.requestId!=='string'||!UUID.test(body.requestId)||
-       (body.destination!=='home'&&body.destination!=='clinic'))
+       (body.destination!=='home'&&body.destination!=='clinic')||
+       (body.expectedCost!==undefined&&(!Number.isSafeInteger(body.expectedCost)||(body.expectedCost as number)<0)))
       return reply.code(400).send({error:'invalid_body'});
     const destination=body.destination;
-    const hash=createHash('sha256').update(JSON.stringify({destination})).digest('hex');
+    const expectedCost=body.expectedCost as number|undefined;
+    const hash=createHash('sha256').update(JSON.stringify({destination,expectedCost})).digest('hex');
     const db=await pool.connect();let open=false;
     try{
       await db.query('BEGIN');open=true;
@@ -205,7 +210,7 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
         await db.query('COMMIT');open=false;
         return old.rows[0].request_hash===hash?old.rows[0].response:reply.code(409).send({error:'idempotency_key_reuse'});
       }
-      const result=await recoverFromDefeat(db,req.params.id,destination);
+      const result=await recoverFromDefeat(db,req.params.id,destination,{expectedCost});
       const record=await loadRecord(db,req.params.id);
       const response={...result,...snapshot(record!)};
       await db.query(

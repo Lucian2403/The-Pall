@@ -23,7 +23,8 @@
  type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string;professionName:string}[];requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
-  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number};
+  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number;
+  health?:{ok:boolean;current:number;maximum:number;required:number;reason:string|null}};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
@@ -136,6 +137,7 @@
   employment_wrong_location:'You need to be at the workplace.',
   employment_request_required:'Ask the employer for work first.',
   employment_already_accepted:'You already have a job.',
+  employment_health_too_low:'You are too hurt to start work. Rest at Home or seek treatment first.',
   activity_in_progress:'Finish your current activity first.',
   employment_schema_missing:'Employment is unavailable. The local database needs updating.'
  };
@@ -214,8 +216,9 @@
  'complex-notes':'Read the ward notes carefully.',
  'behind-schedule':'The dressing round is behind schedule.'
 } as Record<string,string>)[offer.condition]??'': 'Condition: '+offer.condition.replaceAll('-',' ')+'.'}</p>{/if}
+      {#if snapshot.health&&!snapshot.health.ok}<p class="activity-condition health-restriction" role="status" data-testid="health-restriction">{snapshot.health.reason}</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}
-       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
+       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote&&snapshot.health?.ok!==false?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
       {#if snapshot.incidentFeedback}<ActivityIncidentOutcome description={snapshot.incidentFeedback.description}/>

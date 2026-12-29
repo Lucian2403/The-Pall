@@ -7,7 +7,7 @@
  * character-first lock hierarchy used by inventory and the onboarding combat).
  */
 import type pg from 'pg';
-import {CONDITION_UNITS_PER_POINT,accumulateXp,rawMajorLevel} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT,accumulateXp,clinicTreatmentCost,rawMajorLevel} from '@the-pall/game-core';
 import {
   HUMAN_ANATOMY_FOUNDATION,FIXTURE_ITEMS,FoundationCombatError,NPC_TEMPLATES,
   combatView,instantiateNpc,newEncounter,settlementOf,step,
@@ -21,7 +21,7 @@ import {narrateFoundationHistory} from './universal-combat-narration.js';
 import type {FoundationEvent} from './universal-combat-narration.js';
 import {settleActivity} from './activity-engine.js';
 import {activityRunning} from '@the-pall/game-core';
-import {CLINIC_FEE} from './millhand-clinic-state.js';
+import {clinicQuote,healthEligibilityOf} from './character-health.js';
 import {HOME_ID} from './shared-home-state.js';
 import {loadActiveProgression,progressionActive,writeProgression} from './character-progression-store.js';
 
@@ -181,7 +181,9 @@ export async function startEncounter(db:Db,id:string,options:{
     if(journey.rowCount)throw new FoundationCombatError('You are travelling','travelling');
   }
   const {setup}=await loadPlayerSetup(db,id);
-  if((setup.current?.hp??0)<=0)throw new FoundationCombatError('Cannot fight with no Health','no_health');
+  // Shared eligibility with employment and crafting: at least 15% of maximum Health.
+  const eligibility=await healthEligibilityOf(db,id);
+  if(!eligibility.ok)throw new FoundationCombatError(eligibility.reason!,'health_too_low');
   const enemy=instantiateNpc(options.template,options.seed);
   const state=newEncounter({id:options.encounterId,seed:options.seed,distance:options.distance??'near',
     terrain:options.terrain,practice:options.practice??false,recovery:options.recovery??[],
@@ -318,10 +320,11 @@ export async function submitAction(db:Db,id:string,action:Action,options:{
   return {revision,state:next,history,status:'active',outcome:null,settlement:null,recoveryState:'none',recoveryChoice:null};
 }
 
-/** Defeat recovery (Addendum A3). Home: stop bleeding and restore 1 Health, then ordinary Rest.
- * Clinic: existing treatment (the existing fee, Health restored, injuries and bleeding treated).
+/** Defeat recovery (Addendum A3, C). Home is free: bleeding stops and Health becomes 1, injuries remain,
+ * then ordinary Rest regenerates Health. Clinic is paid, immediate treatment priced by the shared rule:
+ * Health, Stamina and Composure to maximum, Fatigue to zero, injuries and bleeding treated.
  * Everything else the fight left behind is preserved. */
-export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clinic'){
+export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clinic',options:{expectedCost?:number}={}){
   const record=await loadRecord(db,id,true);
   const row=(await db.query<{recovery_state:string}>(
     'SELECT recovery_state FROM player_character_universal_combat WHERE character_id=$1',[id])).rows[0];
@@ -329,18 +332,25 @@ export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clin
     throw new FoundationCombatError('There is no defeat to recover from','no_recovery');
   if(!record.settlement.recovery.options.includes(destination))
     throw new FoundationCombatError('This encounter does not offer that destination','destination_unavailable');
-  const character=(await db.query<{current_health:number;max_health:number;coins:string}>(
-    'SELECT current_health,max_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
+  let fee=0;
   if(destination==='home'){
     await db.query('UPDATE player_characters SET current_health=GREATEST(current_health,1) WHERE id=$1',[id]);
     await db.query(`UPDATE player_character_combat_wounds SET bleeds='[]'::jsonb,revision=revision+1,updated_at=NOW()
       WHERE character_id=$1`,[id]);
   }else{
-    if(Number(character.coins)<CLINIC_FEE)
-      throw new FoundationCombatError(`The clinic fee is ${CLINIC_FEE} coins`,'insufficient_coins');
-    await db.query('UPDATE player_characters SET coins=coins-$2,current_health=max_health WHERE id=$1',[id,CLINIC_FEE]);
+    fee=(await clinicQuote(db,id)).cost;
+    if(options.expectedCost!==undefined&&options.expectedCost!==fee)
+      throw new FoundationCombatError('The treatment price has changed. Review it and confirm again.','price_changed');
+    // Payment and treatment commit together; a short purse changes nothing and Home stays free.
+    const paid=await db.query('UPDATE player_characters SET coins=coins-$2,current_health=max_health WHERE id=$1 AND coins>=$2 RETURNING coins',[id,fee]);
+    if(paid.rowCount!==1)
+      throw new FoundationCombatError(`Treatment costs ${fee} coins. Recover at Home instead; it is free.`,'insufficient_coins');
     await db.query(`UPDATE player_character_combat_wounds SET injuries='[]'::jsonb,bleeds='[]'::jsonb,
       revision=revision+1,updated_at=NOW() WHERE character_id=$1`,[id]);
+    const session=await ConditionSession.open(db,id);
+    session.reconcileToNow('passive');
+    session.applyClinicTreatment();
+    await session.flush();
   }
   const travel=await db.query("SELECT to_regclass('player_character_city_travel') AS name");
   if(travel.rows[0]?.name){
@@ -351,7 +361,16 @@ export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clin
   }
   await db.query(`UPDATE player_character_universal_combat SET recovery_state='recovered',recovery_choice=$2,
     updated_at=NOW() WHERE character_id=$1`,[id,destination]);
-  return {destination,fee:destination==='clinic'?CLINIC_FEE:0};
+  return {destination,fee};
+}
+
+/** The authoritative treatment price for a pending defeat. Health and injuries cannot change until the choice. */
+function clinicTreatment(record:CombatRecord){
+  const settled=record.settlement;
+  if(!settled)return null;
+  const missingHealth=Math.max(0,record.state.player.definition.maxHealth-settled.state.hp);
+  const injuryCount=settled.state.injuries.length;
+  return {cost:clinicTreatmentCost(missingHealth,injuryCount),missingHealth,injuryCount};
 }
 
 export function snapshot(record:CombatRecord){
@@ -364,5 +383,5 @@ export function snapshot(record:CombatRecord){
     'settled'?'finished':record.state.status,settled:record.status==='settled',
     settlement:record.settlement,recordRevision:record.revision,
     recovery:{state:record.recoveryState,choice:record.recoveryChoice,
-      options:record.settlement?.recovery.options??[],clinicFee:CLINIC_FEE}};
+      options:record.settlement?.recovery.options??[],clinic:clinicTreatment(record)}};
 }

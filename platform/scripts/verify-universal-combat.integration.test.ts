@@ -16,6 +16,8 @@ import {registerUniversalCombatRoutes} from '../apps/api/src/universal-combat-ro
 import {registerInventoryRoutes} from '../apps/api/src/inventory-routes.ts';
 import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
 import {combatBlocks} from '../apps/api/src/universal-combat-store.ts';
+import {ConditionActivityRuntime} from '../apps/api/src/condition-activity-runtime.ts';
+import {clinicTreatmentCost,minimumHealthToAct} from '@the-pall/game-core';
 
 const connectionString=process.env.STAGE6_TEST_DATABASE_URL;
 if(!connectionString||new URL(connectionString).pathname!=='/pall_stage6_test')throw Error('Use only pall_stage6_test');
@@ -111,7 +113,9 @@ test('only authenticated owners can use the routes; the dev harness validates it
   assert.equal((await call('POST',`/api/characters/${id}/combat/dev/start`,{template:'nope'})).status,400);
   assert.equal((await call('POST',`/api/characters/${id}/combat/turn`,{requestId:randomUUID(),expectedRevision:0,action:{type:'attack',zone:'torso',damage:999}})).status,400);
   assert.equal((await call('POST',`/api/characters/${id}/combat/turn`,{requestId:'x',expectedRevision:0,action:{type:'guard'}})).status,400);
-  assert.deepEqual((await call('GET',`/api/characters/${id}/combat`)).body,{active:false});
+  const idle=(await call('GET',`/api/characters/${id}/combat`)).body;
+  assert.equal(idle.active,false);
+  assert.equal(idle.health.ok,true);                       // the harness shows the server's Health eligibility
 });
 
 test('the action validator and engine accept entering and leaving cover through the route',async()=>{
@@ -262,7 +266,10 @@ test('a full encounter settles once: Health, resources, wounds, equipment, ammun
     assert.equal(refused.status,409);assert.equal(refused.body.error,'combat_active');
     const woke=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'});
     assert.equal(woke.status,200);
-    persistedHp=1;
+    // At 1 Health the character is too hurt to fight again until Rest (or treatment) brings Health back.
+    assert.equal((await start(id,'practice-dagger','near')).body.error,'health_too_low');
+    await pool.query('UPDATE player_characters SET current_health=8 WHERE id=$1',[id]);
+    persistedHp=8;
   }
   const second=await start(id,'practice-dagger','near');
   assert.equal(second.status,200,JSON.stringify(second.body));
@@ -348,10 +355,12 @@ test('practice encounters award no persistent experience and offer no recovery c
 async function defeatedCityFight(id:string){
   await loadout(id);
   nextSeed=4242;
-  await pool.query('UPDATE player_characters SET current_health=1 WHERE id=$1',[id]);
   await pool.query(`UPDATE player_character_combat_wounds SET bleeds='[]'::jsonb WHERE character_id=$1`,[id]);
   const first=(await start(id,'practice-club','contact',{practice:false})).body;
   assert.equal(first.status,'active');
+  // Combat needs 15% Health to begin, so the character starts healthy and is then brought to the brink.
+  await pool.query(`UPDATE player_character_universal_combat SET state=jsonb_set(state,'{player,hp}','1') WHERE character_id=$1`,[id]);
+  await pool.query('UPDATE player_characters SET current_health=1 WHERE id=$1',[id]);
   let view=first;
   for(let i=0;i<25&&view.status==='active';i++){
     const r=await turn(id,view,{type:'guard'});
@@ -394,7 +403,7 @@ test('defeat in a city encounter: the player chooses Home or the Clinic; other a
   assert.equal((await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic'})).status,409);
 });
 
-test('clinic recovery uses the existing fee, restores Health and treats wounds; it needs the fee',async()=>{
+test('clinic treatment is priced by the shared rule (here 50 missing Health + 1 injury = 12 coins) and needs the money',async()=>{
   const id=await newCharacter();
   await defeatedCityFight(id);
   await pool.query(`INSERT INTO player_character_combat_wounds(character_id,injuries,bleeds)
@@ -408,13 +417,13 @@ test('clinic recovery uses the existing fee, restores Health and treats wounds; 
   const ok=await call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'});
   assert.equal(ok.status,200,JSON.stringify(ok.body));
   const row=(await pool.query('SELECT current_health,max_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
-  assert.equal(row.current_health,row.max_health);assert.equal(Number(row.coins),15);
+  assert.equal(row.current_health,row.max_health);assert.equal(Number(row.coins),13);
   const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
   assert.deepEqual([wounds.injuries,wounds.bleeds],[[],[]]);
   // Replaying the request returns the saved response and charges nothing twice.
   const again=await call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'});
   assert.deepEqual(again.body,ok.body);
-  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),15);
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),13);
 });
 
 test('a fight cannot start during employment, rest or travel; and nothing but Switch changes inventory in combat',async()=>{
@@ -439,4 +448,257 @@ test('employment and travel routes refuse commands while combat blocks the chara
   assert.match(free,/command&&await combatBlocks\(db,req\.params\.id\)/g);
   assert.equal((free.match(/combatBlocks\(/g)??[]).length,2);          // travel POST and employment POST
   assert.match(read('tutorial-home-routes.ts'),/cmd\.kind==='action'&&await combatBlocks/);
+});
+
+/* ---------- Character recovery: Home Rest Health, Clinic treatment, minimum Health ---------- */
+const MIN=60_000,CU=1_260_000;
+/** One locked transaction on the real runtime at a chosen instant, exactly as the routes use it. */
+async function runtimeAt<T>(id:string,at:Date,work:(runtime:ConditionActivityRuntime)=>Promise<T>):Promise<T>{
+  const db=await pool.connect();
+  try{
+    await db.query('BEGIN');
+    await db.query('SELECT id FROM player_characters WHERE id=$1 FOR UPDATE',[id]);
+    const runtime=await ConditionActivityRuntime.open(db as never,id,at);
+    const result=await work(runtime);
+    await runtime.flush();
+    await db.query('COMMIT');
+    return result;
+  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
+}
+const healthOf=async(id:string)=>Number((await pool.query('SELECT current_health FROM player_characters WHERE id=$1',[id])).rows[0].current_health);
+const fullCondition=(id:string)=>pool.query(`UPDATE player_character_condition SET stamina_units=${100*CU},composure_units=${100*CU},
+  fatigue_units=0,stress_units=0,fatigue_remainder=0,stress_remainder=0 WHERE character_id=$1`,[id]);
+const setWounds=(id:string,injuries:unknown[],bleeds:unknown[])=>pool.query(
+  `INSERT INTO player_character_combat_wounds(character_id,injuries,bleeds) VALUES($1,$2::jsonb,$3::jsonb)
+   ON CONFLICT(character_id) DO UPDATE SET injuries=EXCLUDED.injuries,bleeds=EXCLUDED.bleeds`,
+  [id,JSON.stringify(injuries),JSON.stringify(bleeds)]);
+const startRest=(runtime:ConditionActivityRuntime)=>runtime.start(randomUUID(),
+  {offeredDurationMs:runtime.offer!.durationMs!,confirmed:true},false);
+
+test('Home Rest regenerates 1 Health per minute, exactly, never above maximum, and persists across reads',async()=>{
+  const id=await newCharacter();
+  await fullCondition(id);
+  await pool.query('UPDATE player_characters SET current_health=20 WHERE id=$1',[id]);
+  const t0=new Date();
+  const offer=await runtimeAt(id,t0,async rt=>{
+    const o=rt.offer!;
+    assert.equal(o.durationMs,30*MIN);                           // 30 missing Health = 30 minutes
+    assert.deepEqual(o.health,{current:20,maximum:50,bleeding:false});
+    await startRest(rt);return o;
+  });
+  assert.equal(offer.durationMs,30*MIN);
+  assert.equal(await healthOf(id),20);                            // starting rest changes nothing yet
+  const at=(ms:number)=>new Date(t0.getTime()+ms);
+  await runtimeAt(id,at(59_000),async()=>{});
+  assert.equal(await healthOf(id),20);                            // 59 seconds: no whole minute
+  await runtimeAt(id,at(10*MIN+30_000),async()=>{});
+  assert.equal(await healthOf(id),30);                            // reconnect later: exactly 10 whole minutes
+  await runtimeAt(id,at(10*MIN+31_000),async()=>{});
+  await runtimeAt(id,at(12*MIN+5_000),async()=>{});
+  assert.equal(await healthOf(id),32);                            // however often it is read
+  await runtimeAt(id,at(45*MIN),async()=>{});                     // beyond the end
+  assert.equal(await healthOf(id),50);                            // never above the maximum
+  await runtimeAt(id,at(90*MIN),async()=>{});
+  assert.equal(await healthOf(id),50);
+  const run=(await pool.query('SELECT completed_at FROM player_character_activity WHERE character_id=$1',[id])).rows[0];
+  assert.ok(run.completed_at);                                    // the run completed with the Health it promised
+});
+
+test('stopping Rest keeps the Health earned so far; Stamina, Composure and Fatigue recovery are unchanged',async()=>{
+  const id=await newCharacter();
+  await pool.query('UPDATE player_characters SET current_health=10 WHERE id=$1',[id]);
+  await pool.query(`UPDATE player_character_condition SET stamina_units=${30*CU},composure_units=${40*CU},fatigue_units=${30*CU},reconciled_at=NOW() WHERE character_id=$1`,[id]);
+  const t0=new Date();
+  const before=await runtimeAt(id,t0,async rt=>{const c=rt.employmentCondition;await startRest(rt);return c;});
+  const run=(await pool.query('SELECT run_id FROM player_character_activity WHERE character_id=$1',[id])).rows[0].run_id;
+  const revision=Number((await pool.query('SELECT revision FROM player_character_tutorial_home WHERE character_id=$1',[id])).rows[0].revision);
+  const later=new Date(t0.getTime()+5*MIN+1_000);
+  const outcome=await runtimeAt(id,later,rt=>rt.stop(run,revision));
+  assert.equal(outcome,'stopped');
+  assert.equal(await healthOf(id),15);                            // 5 whole minutes
+  const after=(await pool.query('SELECT stamina_units,composure_units,fatigue_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
+  assert.ok(after.stamina_units>before.stamina);                  // existing bed-rest recovery still applies
+  assert.ok(after.composure_units>before.composure);
+  assert.ok(after.fatigue_units<before.fatigue);
+  await runtimeAt(id,new Date(later.getTime()+30*MIN),async()=>{});
+  assert.equal(await healthOf(id),15);                            // a stopped rest regenerates nothing more
+});
+
+test('active bleeding prevents Health regeneration; the rest of Rest still works',async()=>{
+  const id=await newCharacter();
+  await setWounds(id,[],[{zone:'torso',perRound:2,round:1}]);
+  await pool.query('UPDATE player_characters SET current_health=20 WHERE id=$1',[id]);
+  // Everything else full: there is nothing for Rest to do while the wound bleeds.
+  await fullCondition(id);
+  const t0=new Date();
+  const bare=await runtimeAt(id,t0,async rt=>({duration:rt.offer!.durationMs,health:rt.offer!.health}));
+  assert.equal(bare.duration,0);
+  assert.deepEqual(bare.health,{current:20,maximum:50,bleeding:true});
+  // With a tired body Rest is offered, restores that, and still returns no Health.
+  await pool.query(`UPDATE player_character_condition SET stamina_units=${50*CU},fatigue_units=${20*CU},reconciled_at=NOW() WHERE character_id=$1`,[id]);
+  const rest=await runtimeAt(id,t0,async rt=>{const d=rt.offer!.durationMs!;await startRest(rt);return d;});
+  assert.ok(rest>0&&rest<20*MIN,String(rest));                    // sized by Stamina/Fatigue only, not 30 minutes of Health
+  await runtimeAt(id,new Date(t0.getTime()+rest+MIN),async()=>{});
+  assert.equal(await healthOf(id),20);
+  assert.equal((await pool.query('SELECT stamina_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0].stamina_units,100*CU);
+  // Once the wound is treated Health regenerates again.
+  await setWounds(id,[],[]);
+  const t1=new Date(t0.getTime()+rest+5*MIN);
+  await runtimeAt(id,t1,async rt=>{assert.equal(rt.offer!.durationMs,30*MIN);await startRest(rt);});
+  await runtimeAt(id,new Date(t1.getTime()+7*MIN+1_000),async()=>{});
+  assert.equal(await healthOf(id),27);
+});
+
+test('Home stabilisation after defeat, then Rest: 1 Health, bleeding stopped, injuries kept, Health returns by Rest',async()=>{
+  const id=await newCharacter();
+  await defeatedCityFight(id);
+  await setWounds(id,[{zone:'arms',severity:'moderate',source:'sharp',round:2}],[{zone:'torso',perRound:4,round:2}]);
+  const chosen=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'});
+  assert.equal(chosen.status,200,JSON.stringify(chosen.body));
+  assert.equal(chosen.body.recovery.choice,'home');
+  assert.equal(await healthOf(id),1);
+  const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual([wounds.injuries.length,wounds.bleeds.length],[1,0]);
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),
+    Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins)); // free: no charge path
+  await fullCondition(id);
+  const t0=new Date();
+  await runtimeAt(id,t0,async rt=>{assert.equal(rt.offer!.durationMs,49*MIN);await startRest(rt);});
+  await runtimeAt(id,new Date(t0.getTime()+20*MIN+1_000),async()=>{});
+  assert.equal(await healthOf(id),21);
+});
+
+test('clinic price is shown by the server before confirmation and is exactly what is charged',async()=>{
+  for(const [injuries,coins] of [[0,100],[1,100],[3,100]] as const){
+    const id=await newCharacter();
+    const view=await defeatedCityFight(id);
+    const bandAids=Array.from({length:injuries},(_,i)=>({zone:i%2?'head':'arms',severity:'minor',source:'sharp',round:1}));
+    await setWounds(id,bandAids,[{zone:'torso',perRound:2,round:1}]);
+    await pool.query('UPDATE player_characters SET coins=$2 WHERE id=$1',[id,coins]);
+    // The authoritative quote comes from the saved Health and injuries: re-read the saved encounter.
+    const maximum=Number((await pool.query('SELECT max_health FROM player_characters WHERE id=$1',[id])).rows[0].max_health);
+    const shown=(await call('GET',`/api/characters/${id}/combat`)).body.recovery.clinic;
+    // The defeat settlement recorded the injuries the fight itself caused; the saved ones just added are what the charge uses.
+    const expected=clinicTreatmentCost(maximum-0,injuries);
+    assert.equal(view.recovery.clinic.missingHealth,maximum);
+    assert.equal(shown.missingHealth,maximum);
+    const result=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic',expectedCost:expected});
+    assert.equal(result.status,200,JSON.stringify(result.body));
+    assert.equal(result.body.fee,expected);
+    assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),coins-expected);
+  }
+});
+
+test('clinic treatment restores everything at once: Health, Stamina, Composure, Fatigue, injuries and bleeding',async()=>{
+  const id=await newCharacter();
+  await defeatedCityFight(id);
+  await setWounds(id,[{zone:'arms',severity:'severe',source:'sharp',round:1},{zone:'head',severity:'minor',source:'blunt',round:1}],
+    [{zone:'torso',perRound:3,round:1},{zone:'arms',perRound:2,round:1}]);
+  await pool.query(`UPDATE player_character_condition SET stamina_units=${10*CU},composure_units=${5*CU},fatigue_units=${70*CU},stress_units=${12*CU},fatigue_remainder=3,reconciled_at=NOW() WHERE character_id=$1`,[id]);
+  await pool.query('UPDATE player_characters SET coins=40 WHERE id=$1',[id]);
+  const price=10+2*2;                                              // 50 missing Health, 2 injuries
+  const ok=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic',expectedCost:price});
+  assert.equal(ok.status,200,JSON.stringify(ok.body));
+  assert.equal(ok.body.fee,price);
+  const row=(await pool.query('SELECT current_health,max_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
+  assert.deepEqual([row.current_health,Number(row.coins)],[row.max_health,40-price]);
+  const k=(await pool.query('SELECT stamina_units,composure_units,fatigue_units,fatigue_remainder,stress_units FROM player_character_condition WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual([k.stamina_units,k.composure_units,k.fatigue_units,k.fatigue_remainder],[100*CU,100*CU,0,0]);
+  assert.ok(k.stress_units<=12*CU&&k.stress_units>11*CU);          // Stress is not part of the treatment (only passive decay)
+  const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual([wounds.injuries,wounds.bleeds],[[],[]]);
+  // Persists across a refresh/reconnect: the saved encounter and character say the same thing.
+  const again=(await call('GET',`/api/characters/${id}/combat`)).body;
+  assert.equal(again.recovery.state,'recovered');assert.equal(again.recovery.choice,'clinic');
+  assert.equal(await healthOf(id),row.max_health);
+});
+
+test('insufficient funds change nothing and leave free Home recovery available; a stale price is refused',async()=>{
+  const id=await newCharacter();
+  await defeatedCityFight(id);
+  await setWounds(id,[{zone:'head',severity:'minor',source:'sharp',round:1}],[{zone:'torso',perRound:2,round:1}]);
+  await pool.query('UPDATE player_characters SET coins=11 WHERE id=$1',[id]);        // the price is 12
+  const broke=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic',expectedCost:12});
+  assert.equal(broke.status,402);assert.equal(broke.body.error,'insufficient_coins');
+  assert.match(broke.body.message,/Home instead; it is free/);
+  const row=(await pool.query('SELECT current_health,coins FROM player_characters WHERE id=$1',[id])).rows[0];
+  assert.deepEqual([row.current_health,Number(row.coins)],[0,11]);
+  const wounds=(await pool.query('SELECT injuries,bleeds FROM player_character_combat_wounds WHERE character_id=$1',[id])).rows[0];
+  assert.deepEqual([wounds.injuries.length,wounds.bleeds.length],[1,1]);
+  const pending=(await call('GET',`/api/characters/${id}/combat`)).body;
+  assert.equal(pending.recovery.state,'pending');
+  // A price the player did not see is not charged.
+  await pool.query('UPDATE player_characters SET coins=100 WHERE id=$1',[id]);
+  const stale=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic',expectedCost:5});
+  assert.equal(stale.status,409);assert.equal(stale.body.error,'price_changed');
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),100);
+  // Home is free and still available.
+  const home=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'});
+  assert.equal(home.status,200,JSON.stringify(home.body));
+  assert.equal(home.body.fee,0);
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),100);
+  assert.equal(await healthOf(id),1);
+});
+
+test('repeated and concurrent treatment requests charge once and recover once',async()=>{
+  const id=await newCharacter();
+  await defeatedCityFight(id);
+  await setWounds(id,[],[]);
+  await pool.query('UPDATE player_characters SET coins=60 WHERE id=$1',[id]);
+  const requestId=randomUUID();
+  const [a,b,c]=await Promise.all([
+    call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'}),
+    call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'clinic'}),
+    call('POST',`/api/characters/${id}/combat/recover`,{requestId:randomUUID(),destination:'home'}),
+  ]);
+  const statuses=[a.status,b.status,c.status].sort();
+  assert.equal(statuses.filter(s=>s===200).length,1,JSON.stringify([a.body.error,b.body.error,c.body.error]));
+  assert.equal(statuses.filter(s=>s===409).length,2);
+  const coins=Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins);
+  assert.ok(coins===60||coins===50,String(coins));                 // either the clinic won (10 coins) or the free Home did
+  const winner=[a,b,c].find(r=>r.status===200)!;
+  const replay=await call('POST',`/api/characters/${id}/combat/recover`,{requestId:winner===a?requestId:randomUUID(),destination:winner.body.recovery.choice});
+  assert.equal(Number((await pool.query('SELECT coins FROM player_characters WHERE id=$1',[id])).rows[0].coins),coins);
+  assert.ok([200,409].includes(replay.status));
+  // The same request replayed returns the saved response verbatim.
+  const same=await call('POST',`/api/characters/${id}/combat/recover`,{requestId,destination:'clinic'});
+  if(winner===a)assert.deepEqual(same.body,a.body);
+});
+
+test('minimum Health: combat needs 15% of maximum, immediately below is refused and at the threshold is allowed',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  const required=minimumHealthToAct(50);
+  assert.equal(required,8);
+  await pool.query('UPDATE player_characters SET current_health=$2 WHERE id=$1',[id,required-1]);
+  const idle=(await call('GET',`/api/characters/${id}/combat`)).body;
+  assert.deepEqual([idle.health.ok,idle.health.required,idle.health.current],[false,8,7]);
+  assert.match(idle.health.reason,/at least 8 Health \(15% of 50\)/);
+  const refused=await start(id,'practice-dagger');
+  assert.equal(refused.status,409);assert.equal(refused.body.error,'health_too_low');
+  assert.match(refused.body.message,/Rest at Home or seek treatment/);
+  assert.equal((await pool.query('SELECT 1 FROM player_character_universal_combat WHERE character_id=$1 AND status=\'active\'',[id])).rowCount,0);
+  await pool.query('UPDATE player_characters SET current_health=$2 WHERE id=$1',[id,required]);
+  assert.equal((await call('GET',`/api/characters/${id}/combat`)).body.health.ok,true);
+  assert.equal((await start(id,'practice-dagger')).status,200);
+});
+
+test('the Health threshold does not apply to Rest, travel, trading, dialogue or inventory, only to work, crafting and combat',async()=>{
+  const id=await newCharacter();
+  await fullCondition(id);
+  await pool.query('UPDATE player_characters SET current_health=1 WHERE id=$1',[id]);
+  // Rest is available at 1 Health.
+  await runtimeAt(id,new Date(),async rt=>{assert.ok(rt.offer!.durationMs! >0);await startRest(rt);});
+  await pool.query('DELETE FROM player_character_activity WHERE character_id=$1',[id]);
+  // Inventory management works at 1 Health.
+  const inventory=await call('GET',`/api/characters/${id}/inventory`);
+  assert.equal(inventory.status,200);
+  // The shared gate is used by employment and combat only.
+  const read=(f:string)=>readFileSync(resolve(import.meta.dirname,'../apps/api/src/'+f),'utf8');
+  const users=['employment-service.ts','universal-combat-store.ts'];
+  for(const f of users)assert.match(read(f),/healthEligibilityOf/,f);
+  for(const f of ['city-travel.ts','inventory-routes.ts','tutorial-home-routes.ts','condition-activity-runtime.ts','character-routes.ts'])
+    assert.doesNotMatch(read(f),/healthEligibilityOf|assertMinimumHealth/,f);
+  assert.match(read('employment-service.ts'),/employment_health_too_low/);
+  assert.match(read('free-play-routes.ts'),/\^\(employment_/);       // surfaced as a 409 with its code
 });

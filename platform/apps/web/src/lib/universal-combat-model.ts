@@ -44,7 +44,8 @@ export type FoundationCombatView={
   events:CombatEventData[];turnEvents:CombatEventData[];
   settled?:boolean;practice?:boolean;
   recovery?:{state:'none'|'pending'|'recovered';choice:'home'|'clinic'|null;
-    options:('home'|'clinic')[];clinicFee:number};
+    options:('home'|'clinic')[];clinic:{cost:number;missingHealth:number;injuryCount:number}|null};
+  health?:{ok:boolean;current:number;maximum:number;required:number;reason:string|null};
   settlement:null|{
     outcome:string|null;endReason:string|null;
     state:{hp:number;stamina:number;composure:number;fatigue:number;

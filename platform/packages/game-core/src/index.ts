@@ -38,6 +38,8 @@ export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSna
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
+export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,restMinutes,restHealthGain,healthRestMs} from './character/recovery.js';
+export type {HealthEligibility,HealthRestrictedActivity} from './character/recovery.js';
 
 export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';
 export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';

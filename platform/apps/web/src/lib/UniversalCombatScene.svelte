@@ -13,11 +13,11 @@
   } from '$lib/universal-combat-model';
   import {SEVERITY_LABEL,percentWidth} from '$lib/universal-combat-model';
 
-  let {view,pending,errorMessage,perform,characterId,recover,feedback=[]}:{
+  let {view,pending,errorMessage,perform,characterId,recover,feedback=[],coins=0}:{
     view:FoundationCombatView;pending:boolean;errorMessage:string;characterId:string;
     perform:(action:FoundationAction)=>Promise<void>;
-    recover:(destination:'home'|'clinic')=>Promise<void>;
-    feedback?:CombatFloatingFeedback[];
+    recover:(destination:'home'|'clinic',expectedCost?:number)=>Promise<void>;
+    feedback?:CombatFloatingFeedback[];coins?:number;
   }=$props();
 
   const XP_REASON:Record<string,string>={victory:'Victory',defeat:'Defeat',withdrawal:'Withdrawal',
@@ -239,12 +239,16 @@
               <div class="recovery-choices">
                 {#if view.recovery.options.includes('home')}
                   <button type="button" disabled={pending} data-testid="recover-home" onclick={()=>recover('home')}>
-                    <b>At Home</b><span>Bleeding stops and you have 1 Health. Then rest as usual.</span>
+                    <b>At Home · free</b><span>Bleeding stops and you have 1 Health. Injuries remain. Rest at Home to recover Health.</span>
                   </button>
                 {/if}
-                {#if view.recovery.options.includes('clinic')}
-                  <button type="button" disabled={pending} data-testid="recover-clinic" onclick={()=>recover('clinic')}>
-                    <b>At the Clinic</b><span>Treatment for {view.recovery.clinicFee} coins: Health restored, injuries and bleeding treated.</span>
+                {#if view.recovery.options.includes('clinic')&&view.recovery.clinic}
+                  {@const clinic=view.recovery.clinic}
+                  {@const short=coins<clinic.cost}
+                  <button type="button" disabled={pending||short} data-testid="recover-clinic" onclick={()=>recover('clinic',clinic.cost)}>
+                    <b>At the Clinic · <span data-testid="clinic-cost">{clinic.cost}</span> coins</b>
+                    <span>Immediate treatment: Health, Stamina and Composure to maximum, Fatigue cleared, {clinic.injuryCount} {clinic.injuryCount===1?'injury':'injuries'} and any bleeding treated. All included in the price.</span>
+                    {#if short}<span class="short" data-testid="clinic-short">You have {coins} coins. Recover at Home instead; it is free.</span>{/if}
                   </button>
                 {/if}
               </div>
@@ -453,6 +457,7 @@
   .recovery-choices button{display:grid;gap:2px;text-align:left;cursor:pointer;padding:7px 10px;color:#2b1c11;background:#e2cba3;border:1px solid #8a6040;font:13px/1.35 Georgia,serif}
   .recovery-choices button:disabled{opacity:.5;cursor:wait}
   .recovery-choices span{font-size:12px;color:#4a3320}
+  .recovery-choices .short{color:#842a21;font-weight:700}
 
   .enemy-status{position:absolute;z-index:3;top:30px;left:31%;width:min(25%,380px);min-width:260px;container:enemy-status / inline-size}
   @container enemy-status (max-width:349px){

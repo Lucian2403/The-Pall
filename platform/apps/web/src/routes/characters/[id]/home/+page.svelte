@@ -234,7 +234,7 @@
         if(!ok){errorMessage='Current rest duration could not be loaded. Try again.';return;}
       }
       if(!home.restOffer){errorMessage='Rest is unavailable. Reload the room.';return;}
-      if(home.restOffer.durationMs===0){restMessage='All four conditions are fully recovered. No rest is needed.';return;}
+      if(home.restOffer.durationMs===0){restMessage=noRestMessage(home.restOffer);return;}
       if(home.restOffer.confirmationRequired??requiresActivityConfirmation(home.restOffer.durationSeconds)){restConfirmation=home.restOffer;return;}
       await startRest(false);return;
     }
@@ -248,6 +248,12 @@
     restAnimating=false;
     if(saved)restMessage=REST_RESULT;
   }
+  /** Health regenerates in Rest unless a wound bleeds; the server's offer says which applies. */
+  function noRestMessage(offer:{health?:{current:number;maximum:number;bleeding:boolean}}):string{
+    return offer.health?.bleeding&&offer.health.current<offer.health.maximum
+      ?'Bleeding prevents Health from recovering. Have the wound treated first.'
+      :'All four conditions are fully recovered. No rest is needed.';
+  }
   async function startRest(confirmed=true){
     const offer=restConfirmation??home?.restOffer??undefined;
     restConfirmation=null;
@@ -255,7 +261,7 @@
     restMessage='';kitchenOpen=false;noticeExpanded=false;
     const previousRun=home.activity?.id;
     if(await perform('rest',offer,confirmed)){
-      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&home.activity?.id===previousRun)restMessage='All four conditions are fully recovered. No rest is needed.';
+      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&home.activity?.id===previousRun)restMessage=noRestMessage(home.restOffer);
       else if(home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
     }
   }
@@ -273,7 +279,7 @@
 <svelte:head><title>The Pall — Return Home</title></svelte:head>
 {#if restConfirmation}
   <ActivityConfirmation title="Rest in bed?" durationSeconds={restConfirmation.durationSeconds}
-    description={restConfirmation.durationMs!==undefined?"Rest gradually restores Stamina and Composure and reduces Fatigue and Stress. You can stop at any time and keep the recovery earned. You cannot travel while resting.":"Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."}
+    description={restConfirmation.durationMs!==undefined?"Rest gradually restores Stamina and Composure and reduces Fatigue and Stress. At home it also restores Health, 1 per minute, unless a wound is bleeding. You can stop at any time and keep the recovery earned. You cannot travel while resting.":"Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."}
     onCancel={()=>restConfirmation=null} onConfirm={()=>{void startRest();}}/>
 {/if}
 {#if status==='ready'&&character?.id===id&&home&&shellCharacter}
