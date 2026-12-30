@@ -35,7 +35,7 @@ export type CombatRecord={
   status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null;
   recoveryState:'none'|'pending'|'recovered';recoveryChoice:RecoveryDestination|null;
 };
-export const BANDAGE_ITEM_CODE='fixture_bandage';
+const BANDAGE_ITEM_CODE='fixture_bandage';
 
 const itemSelect=`SELECT i.id,i.item_code,i.location,i.equipment_slot,i.quantity,
   i.current_durability,i.max_durability,i.loaded_ammo,i.loaded_ammo_type,i.malfunction,
