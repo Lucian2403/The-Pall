@@ -3,15 +3,18 @@
   import ActivityLayout from '$lib/ActivityLayout.svelte';
   import CombatRoundChronicle from '$lib/CombatRoundChronicle.svelte';
   import CombatTooltip from '$lib/CombatTooltip.svelte';
+  import UniversalCombatHotbar from './UniversalCombatHotbar.svelte';
+  import UniversalCombatRecovery from './UniversalCombatRecovery.svelte';
+  import UniversalCombatSettlement from './UniversalCombatSettlement.svelte';
   import CombatInspector from '$lib/CombatInspector.svelte';
   import {ITEM_ART} from '$lib/inventory-types';
   import {playCombatSfx} from '$lib/pall-audio';
   import type {CombatFloatingFeedback} from '$lib/millhand-combat-feedback';
   import {chronicleEvents} from '$lib/universal-combat-presentation';
   import type {
-    AbilityEntry,Action,ActionEntry,ActionGroup,CombatActorView,CombatSnapshot,Tooltip,
+    AbilityEntry,Action,ActionEntry,CombatActorView,CombatSnapshot,Tooltip,
   } from '@the-pall/game-core/combat-foundation';
-  import {SEVERITY_LABEL,percentWidth} from '$lib/universal-combat-model';
+  import {SEVERITY_LABEL,percentWidth,type GroupId,type Tile} from '$lib/universal-combat-model';
 
   let {view,pending,errorMessage,perform,characterId,recover,feedback=[],coins=0}:{
     view:CombatSnapshot;pending:boolean;errorMessage:string;characterId:string;
@@ -20,13 +23,8 @@
     feedback?:CombatFloatingFeedback[];coins?:number;
   }=$props();
 
-  const XP_REASON:Record<string,string>={victory:'Victory',defeat:'Defeat',withdrawal:'Withdrawal',
-    insufficient:'Not enough meaningful actions (2 needed)',practice:'Practice fight: no experience'};
-
   // The established hotbar: same icons, tile size and Confirm control as the earlier fights.
   const iconBase='/ui-kit/combat-actions/';
-  type GroupId=ActionGroup|'special';
-  type Tile={id:GroupId;label:string;title:string;asset?:string;art?:string;symbol?:string};
   const ended=$derived(view.status==='finished');
   const entriesOf=(id:GroupId)=>view.actions.filter(a=>a.group===id);
   const firearm=$derived(view.player.weapon.capacity!==null);
@@ -131,7 +129,6 @@
   const opponentDown=$derived(ended&&view.outcome==='victory');
   const chronicle=$derived(chronicleEvents(view.events));
   const hasReserve=(a:CombatActorView)=>a.weapon.loaded!==null;
-  const experience=$derived(view.settlement?.experience);
 </script>
 
 <svelte:window onkeydown={hotkey}/>
@@ -201,58 +198,8 @@
         </div>
         {#if ended}
           <p class="outcome" data-testid="outcome">{outcomeText}</p>
-          {#if experience}
-            <p class="xp-line">
-              {#if experience.reason==='practice'||experience.reason==='insufficient'}
-                <span data-testid="xp" hidden>{experience.armsXp}</span>
-                <span data-testid="xp-reason">{XP_REASON[experience.reason]}</span>
-              {:else}
-                Arms experience <b data-testid="xp">{experience.armsXp}</b>
-                <span class="xp-basis" data-testid="xp-reason">{XP_REASON[experience.reason]}</span>
-              {/if}
-            </p>
-            {#if experience.baseXp>0}
-              <p class="xp-basis" data-testid="xp-learning">{experience.baseXp} base × {experience.learningPercent}% (Arms {experience.armsLevel} vs recommended {experience.recommendedArms})</p>
-            {/if}
-          {/if}
-          {#if view.settlement}
-            <details class="consequences">
-              <summary>Fight consequences</summary>
-              <dl class="settlement" aria-label="Fight consequences">
-                <div><dt>Health</dt><dd>{view.settlement.state.hp}</dd></div>
-                <div><dt>Stamina</dt><dd>{Math.round(view.settlement.state.stamina*10)/10}</dd></div>
-                <div><dt>Fatigue</dt><dd>{Math.round(view.settlement.state.fatigue*10)/10}</dd></div>
-                <div><dt>Injuries</dt><dd>{view.settlement.state.injuries.length}</dd></div>
-                <div><dt>Bleeding</dt><dd>{view.settlement.state.bleeds.reduce((n,b)=>n+b.perRound,0)} per round</dd></div>
-                <div><dt>Meaningful actions</dt><dd>{view.settlement.experience.meaningfulActions}</dd></div>
-              </dl>
-            </details>
-            <p class="after">Your condition, equipment and ammunition are saved as they now stand.</p>
-          {/if}
-          {#if view.recovery?.state==='pending'}
-            <section class="recovery" aria-label="Where do you wake up?" data-testid="recovery">
-              <h3>You wake up…</h3>
-              <p>Choose where you recover. Your injuries, remaining strength, equipment condition and ammunition stay as they are, except where treated.</p>
-              <div class="recovery-choices">
-                {#if view.recovery.options.includes('home')}
-                  <button type="button" disabled={pending} data-testid="recover-home" onclick={()=>recover('home')}>
-                    <b>At Home · free</b><span>Bleeding stops and you have 1 Health. Injuries remain. Rest at Home to recover Health.</span>
-                  </button>
-                {/if}
-                {#if view.recovery.options.includes('clinic')&&view.recovery.clinic}
-                  {@const clinic=view.recovery.clinic}
-                  {@const short=coins<clinic.cost}
-                  <button type="button" disabled={pending||short} data-testid="recover-clinic" onclick={()=>recover('clinic',clinic.cost)}>
-                    <b>At the Clinic · <span data-testid="clinic-cost">{clinic.cost}</span> coins</b>
-                    <span>Immediate treatment: Health, Stamina and Composure to maximum, Fatigue cleared, {clinic.injuryCount} {clinic.injuryCount===1?'injury':'injuries'} and any bleeding treated. All included in the price.</span>
-                    {#if short}<span class="short" data-testid="clinic-short">You have {coins} coins. Recover at Home instead; it is free.</span>{/if}
-                  </button>
-                {/if}
-              </div>
-            </section>
-          {:else if view.recovery?.state==='recovered'}
-            <p class="after" data-testid="recovered">You woke up {view.recovery.choice==='home'?'at Home':'at the Clinic'}.</p>
-          {/if}
+          <UniversalCombatSettlement settlement={view.settlement}/>
+          <UniversalCombatRecovery recovery={view.recovery} {pending} {coins} {recover}/>
           {#if view.recovery?.state!=='pending'}
             <a class="return-link" href={`/characters/${encodeURIComponent(characterId)}`}>Return to your character</a>
           {/if}
@@ -348,39 +295,8 @@
           {/if}
         </div>
 
-        <div class="actions-row">
-          <div class="choices" role="group" aria-label="Choose a combat action" style:--tiles={tiles.length}>
-            {#each tiles as tile,i (tile.id)}
-              <CombatTooltip tip={tileTip(tile)}>
-                <button class="action-tile" class:chosen={group===tile.id} class:unavailable={unavailableGroup(tile.id)}
-                  type="button" aria-pressed={group===tile.id} aria-disabled={unavailableGroup(tile.id)}
-                  aria-label={`${tile.title}${unavailableGroup(tile.id)?' (unavailable now)':''}`}
-                  data-testid={'group-'+tile.id} onclick={()=>chooseGroup(tile.id)}>
-                  <span class="hotkey" aria-hidden="true">{i+1}</span>
-                  {#if tile.art}<img class="art" src={tile.art} alt="" width="32" height="32" decoding="async"/>
-                  {:else if tile.asset}<img src={iconBase+tile.asset} alt="" width="32" height="32" decoding="async"/>
-                  {:else}<span class="symbol" aria-hidden="true">{tile.symbol}</span>{/if}
-                  <span class="action-name">{tile.label}</span>
-                  {#if tile.id==='weapon'&&firearm}
-                    <span class="tile-badge" class:bad={view.player.weapon.malfunction||view.player.weapon.loaded===0}
-                      data-testid="weapon-badge">{view.player.weapon.malfunction?'Jam':`${view.player.weapon.loaded}/${view.player.weapon.capacity}`}</span>
-                  {/if}
-                </button>
-              </CombatTooltip>
-            {/each}
-          </div>
-          <div class="confirm-holder">
-            <button class="commit" type="button" data-testid="confirm" data-pall-sfx="none"
-              disabled={pending} class:unavailable={!selectedEnabled} aria-disabled={!selectedEnabled||pending}
-              onclick={commit}>
-              <img src={iconBase+'confirm-action.webp'} alt="" width="26" height="26"/>
-              <span>{pending?'Wait':'Confirm'}</span>
-            </button>
-            <button type="button" class="details-toggle" data-testid="details-toggle"
-              aria-expanded={detailsOpen} aria-controls="combat-action-inspector"
-              onclick={()=>detailsOpen=!detailsOpen}>{detailsOpen?'Hide details':'Details'}</button>
-          </div>
-        </div>
+        <UniversalCombatHotbar {tiles} {group} weapon={view.player.weapon} {firearm} {pending} {selectedEnabled}
+          {detailsOpen} {iconBase} {tileTip} {unavailableGroup} {chooseGroup} {commit} toggleDetails={()=>detailsOpen=!detailsOpen}/>
         {#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
       </section>
     {/if}
@@ -414,43 +330,14 @@
   .opponent-figure img{max-height:calc(100% - 28px);max-width:100%;object-fit:contain;object-position:center bottom;
     filter:drop-shadow(0 7px 11px #000b)}
   .figure-label{width:min(100%,250px)}
-  .xp-line{font:600 14px/1.4 Georgia,serif}
-  .xp-basis{font:italic 600 12px/1.4 Georgia,serif;color:#5b4129}
   .codex-link{font:700 10px/1.3 Arial,sans-serif;color:#5c3d26;letter-spacing:.04em;text-transform:uppercase}
   .return-link{font-weight:700;color:#5b2d16}
-  .consequences{margin:0 0 6px;font:600 12px/1.4 Georgia,serif}
-  .consequences summary{cursor:pointer;color:#5b4129}
-  .settlement{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 12px;margin:6px 0 0;font-size:12px}
-  .settlement div{display:flex;justify-content:space-between;border-bottom:1px solid #baa17f}
-  .settlement dd{margin:0;font-weight:700}
-  .recovery{margin:8px 0;padding:8px 10px;border:1px solid #8a6040;background:#f0e1c4}
-  .recovery h3{margin:0 0 4px;font:700 15px/1.2 Georgia,serif}
-  .recovery-choices{display:grid;gap:6px}
-  .recovery-choices button{display:grid;gap:2px;text-align:left;cursor:pointer;padding:7px 10px;color:#2b1c11;background:#e2cba3;border:1px solid #8a6040;font:13px/1.35 Georgia,serif}
-  .recovery-choices button:disabled{opacity:.5;cursor:wait}
-  .recovery-choices span{font-size:12px;color:#4a3320}
-  .recovery-choices .short{color:#842a21;font-weight:700}
-
   .enemy-status{position:absolute;z-index:3;top:30px;left:31%;width:min(25%,380px);min-width:260px;container:enemy-status / inline-size}
   @container enemy-status (max-width:349px){
     .enemy-status .resources{grid-template-columns:repeat(2,minmax(0,1fr))}
     .enemy-status .resource+.resource{border-left:0;padding-left:0}
   }
 
-  .choices{display:grid;grid-template-columns:repeat(var(--tiles),minmax(0,54px));gap:4px;min-width:0}
-  .action-tile img.art{filter:none}
-  .action-tile .symbol{display:grid;place-items:center;width:30px;height:30px;font:700 30px/1 Georgia,serif;
-    color:#e9d9ad;text-shadow:0 0 7px #cba35f}
-  .tile-badge{position:absolute;top:1px;right:3px;min-width:13px;padding:0 2px;color:#fff2d1;background:#4f5f35;
-    border:1px solid #9bb26a;border-radius:2px;font:700 9px/1.25 Arial,sans-serif}
-  .tile-badge.bad{background:#7a2a1d;border-color:#d98068}
-  .action-tile.unavailable:not(.chosen){opacity:.45;filter:saturate(.55)}
-  .action-tile:hover,.commit:hover:not(:disabled){border-color:#e9c68d}
-  .commit{display:flex;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;width:100%;height:36px;
-    padding:2px 4px;color:#f5dfb4;background:linear-gradient(#5d472a,#3b2b1b);border:1px solid #b38d52;
-    border-radius:3px;cursor:pointer;font:700 10px/1 Georgia,serif}
-  .commit.unavailable{opacity:.5}
-  .commit:disabled{opacity:.4;cursor:wait}
   .action-details{display:flex;flex-direction:column;align-items:stretch;gap:4px;box-sizing:border-box;
     width:min(100%,680px);margin:0 0 0 auto;padding:8px 15px;background:transparent;color:#352417;
     border:solid transparent;border-width:10px 14px 9px;border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
@@ -472,7 +359,7 @@
   .action-explanation{margin:2px 0 0;font:italic 600 12px/1.42 Georgia,serif;color:#563721}
   .action-unavailable{margin:0;color:#842a21;font:700 12px/1.4 Georgia,serif}
   .ability-reasons{margin:0;padding:0 0 0 16px;font:600 11px/1.4 Georgia,serif;color:#6b3a2a}
-  .action-tile:focus-visible,.commit:focus-visible,.details-toggle:focus-visible,.choice:focus-visible,.target-line:focus-visible{
+  .choice:focus-visible,.target-line:focus-visible{
     outline:2px solid #ffda9d;outline-offset:3px}
 
   .fighter{min-width:0;box-sizing:border-box;background:#29221eea;border:1px solid #8b6847;padding:15px 16px}
@@ -493,13 +380,6 @@
     .player-status .resources{grid-template-columns:repeat(2,minmax(0,1fr))}
     .player-status .resource+.resource{border-left:0;padding-left:0}
   }
-  @keyframes combat-feedback-float{
-    0%{opacity:0;transform:translate(-50%,18px) scale(.75)}
-    18%{opacity:1;transform:translate(-50%,0) scale(1.14)}
-    67%{opacity:1;transform:translate(-50%,-20px) scale(1)}
-    100%{opacity:0;transform:translate(-50%,-49px) scale(.98)}
-  }
-  @keyframes combat-feedback-reduced{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}}
 
   @media(max-width:1220px){
     .enemy-status{left:29%;width:27%;min-width:230px}
@@ -514,7 +394,6 @@
     .parchment{width:54%;right:2%;top:15px}
     .enemy-status{position:relative;left:auto;top:auto;width:auto;min-width:0;margin:0 12px 8px}
     .action-zone{position:relative;left:auto;right:auto;bottom:auto;width:auto;justify-items:center;padding:9px 10px;background:#211b17ef}
-    .actions-row{margin:0 auto}
     .action-details{margin:0 auto}
     .combat-console{grid-template-columns:1fr}
     .resources{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -526,19 +405,13 @@
     .parchment{position:relative;top:auto;right:auto;width:94%;margin:0 auto 8px;padding:8px 10px;
       border-width:15px 18px 14px;border-image-width:15px 18px 14px}
     .parchment .intent{font-size:14px}
-    .actions-row{width:100%;flex-wrap:wrap;justify-content:center}
-    .choices{width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
-    .action-tile{width:100%;height:53px;padding:5px 1px 1px}
-    .confirm-holder{display:flex;flex-direction:row;align-items:stretch;width:100%;padding:4px 0 0;border-left:0;border-top:1px solid #816748}
-    .commit{width:60%;height:31px}
-    .details-toggle{width:40%;min-height:31px}
     .action-details{width:100%}
     .target-line span+span{border:0;padding:0}
     .combat-console{padding:9px;gap:9px}
     .resources{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   @media(prefers-reduced-motion:reduce){
-    .hp-fill,.mini-fill,.action-tile{transition:none}
+    .hp-fill,.mini-fill{transition:none}
     .combat-float{animation:combat-feedback-reduced 1100ms linear both}
   }
 </style>
