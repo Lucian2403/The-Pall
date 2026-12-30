@@ -56,8 +56,8 @@ export async function runCoalBrowser(characterId,advance,audit){
   };
   const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
   const records=audit?.family==='checking-delivery-records',salvage=audit?.family==='strip-condemned-pump',dressings=audit?.family==='morning-dressings';
- // Claudia's conversation button is "Ask for work"; every depot and yard employer uses "Request Work".
- const requestWork=dressings?'Ask for work':'Request Work';
+ // Claudia's conversation buttons are "Ask for work" and "Inspect assigned beds"; every depot and yard employer uses "Request Work" and "Inspect".
+ const requestWork=dressings?'Ask for work':'Request Work',inspectWork=dressings?'Inspect assigned beds':'Inspect';
    // Character-sheet physical ID differs from the employer-facing Clinic label.
    const physicalLocation=workplace==='clinic'?'Clinic':workplaceName;
   const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard'&&!salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');
@@ -159,7 +159,7 @@ export async function runCoalBrowser(characterId,advance,audit){
      if(salvage)await salvageReady();
      if(records){await clerkReady();assert.equal(await evalJS("document.querySelector('button.npc-select[aria-label=\\\"Ruth Porter\\\"]')?.getAttribute('aria-pressed')"),'true');}
     }else await button('Accept Job');
-    await button('Inspect');
+    await button(inspectWork);
     await until(()=>evalJS("!!document.querySelector('.preparation-field select')"),'preparation');
     assert.deepEqual(await evalJS("(()=>{const s=[...document.querySelectorAll('.preparation-field select')].find(s=>[...s.options].some(o=>o.value==='manual-carrying'||o.value==='basic-tools'||o.value==='basic-records'||o.value==='basic-yard-tools'||o.value==='manual-dressings'));return s?[...s.options].map(o=>o.value):[]})()"),options.length===1?[]:options.map(o=>o.id));
     if(options.length>1)await setSelect(selected);
