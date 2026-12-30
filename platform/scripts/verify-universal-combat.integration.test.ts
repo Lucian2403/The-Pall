@@ -300,6 +300,20 @@ test('stale revisions and duplicate request ids are handled; the saved response 
   assert.equal(illegal.status,422);
 });
 
+test('every Battle Chronicle round story names its own encounter, including histories saved before the fix',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  const first=(await start(id,'practice-club','contact')).body;
+  const after=(await turn(id,first,{type:'guard'})).body;
+  const stories=(view:{events:{roundStory?:{encounterId:string}}[]})=>view.events.filter(e=>e.roundStory).map(e=>e.roundStory!.encounterId);
+  assert.ok(stories(after).length>0);
+  assert.deepEqual(new Set(stories(after)),new Set([first.id]));
+  // Stories are derived on every read from the saved events, so an existing encounter is narrated correctly too.
+  const reread=(await call('GET',`/api/characters/${id}/combat`)).body;
+  assert.deepEqual(new Set(stories(reread)),new Set([first.id]));
+  assert.equal((await state(id)).state.id,first.id);
+});
+
 test('withdrawing at once earns no experience and leaves persistent state alone',async()=>{
   const id=await newCharacter();
   await loadout(id);

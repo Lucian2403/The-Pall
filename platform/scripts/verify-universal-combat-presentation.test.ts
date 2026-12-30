@@ -28,7 +28,7 @@ function fight(script:{type:string;[key:string]:unknown}[],seed=99){
   }
   return {state,history,turns};
 }
-const names=(s:ReturnType<typeof fight>['state'])=>({enemyName:s.enemy.definition.name,playerWeapon:'Fixture Revolver',outcome:s.outcome,endReason:s.endReason});
+const names=(s:ReturnType<typeof fight>['state'])=>({encounterId:s.id,enemyName:s.enemy.definition.name,outcome:s.outcome,endReason:s.endReason});
 const script=[{type:'attack',zone:'torso'},{type:'attack',zone:'torso'},{type:'reload'},{type:'guard'},
   {type:'attack',zone:'torso'},{type:'reposition',to:'farther'},{type:'attack',zone:'torso'},{type:'attack',zone:'torso'}];
 
@@ -40,6 +40,7 @@ test('the Battle Chronicle reuses the established round narrator: every round ha
   assert.equal(stories.length,rounds.length);
   for(const e of stories){
     assert.equal(e.roundStory!.version,3);
+    assert.equal(e.roundStory!.encounterId,state.id,'every story names its own encounter');
     assert.ok(e.roundStory!.line.length>10);
     assert.ok(!/Fixture/.test(e.roundStory!.line),'catalogue prefixes are not prose');
     assert.ok(!/\bHealth\b/.test(e.roundStory!.line),'numbers belong to the compact results line, not the story');
@@ -73,7 +74,7 @@ test('narration is deterministic, never rewrites earlier rounds, and varies repe
   assert.deepEqual(a,b);
   // A prefix of the history (the fight as it stood earlier) yields the same stories for the same rounds.
   const cut=history.findIndex(e=>e.round===4);
-  const early=narrateFoundationHistory(history.slice(0,cut),{enemyName:state.enemy.definition.name,playerWeapon:'Revolver',outcome:null,endReason:null});
+  const early=narrateFoundationHistory(history.slice(0,cut),{encounterId:state.id,enemyName:state.enemy.definition.name,outcome:null,endReason:null});
   const full=a.filter(e=>e.roundStory&&e.round<4).map(e=>e.roundStory!.line);
   assert.deepEqual(early.filter(e=>e.roundStory).map(e=>e.roundStory!.line),full);
   // Variation: the same action repeated reads differently ("again", "another hit", ...).
@@ -83,7 +84,7 @@ test('narration is deterministic, never rewrites earlier rounds, and varies repe
 });
 
 test('saves from before weapon names were recorded still narrate, without guessing a weapon',()=>{
-  const ctx={enemyName:'Raider',playerWeapon:'Revolver',outcome:null,endReason:null};
+  const ctx={encounterId:'enc-raider',enemyName:'Raider',outcome:null,endReason:null};
   const out=narrateFoundationHistory([
     {round:1,text:'',kind:'damage',actor:'player',target:'enemy',damage:5,guardReduced:0,ability:null,hitPart:'chest'},
     {round:1,text:'',kind:'damage',actor:'enemy',target:'player',damage:5,guardReduced:0,ability:null},
@@ -94,7 +95,7 @@ test('saves from before weapon names were recorded still narrate, without guessi
 });
 
 test('new foundation actions are narrated plainly: reload, malfunction, clearing and binding a wound',()=>{
-  const ctx={enemyName:'Raider',playerWeapon:'Revolver',outcome:null,endReason:null};
+  const ctx={encounterId:'enc-raider',enemyName:'Raider',outcome:null,endReason:null};
   const one=(events:{kind:string;[k:string]:unknown}[])=>narrateFoundationHistory(
     events.map(e=>({round:1,text:'',...e})) as never,ctx).find(e=>e.roundStory)!.roundStory!.line;
   assert.equal(one([{kind:'weapon',actor:'player',condition:'reload',weaponName:'Fixture Revolver'}]),'You reload your Revolver.');

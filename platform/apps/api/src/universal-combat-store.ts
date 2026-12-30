@@ -370,8 +370,7 @@ function clinicTreatment(record:CombatRecord){
 export function snapshot(record:CombatRecord){
   const state=record.state;
   const stories=narrateFoundationHistory(record.history as FoundationEvent[],{
-    enemyName:state.enemy.definition.name,
-    playerWeapon:state.player.weapons.find(w=>w.instanceId===state.player.activeWeapon)?.name??'weapon',
+    encounterId:state.id,enemyName:state.enemy.definition.name,
     outcome:state.outcome,endReason:state.endReason});
   return {...combatView(state,stories),practice:state.practice,status:record.status===
     'settled'?'finished':record.state.status,settled:record.status==='settled',

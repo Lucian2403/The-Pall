@@ -6,13 +6,13 @@
  */
 import {ABILITIES} from '@the-pall/game-core/combat-foundation';
 import type {AbilityId} from '@the-pall/game-core/combat-foundation';
-import type {CombatEvent,CombatState} from '@the-pall/game-core/combat-v0.5.1';
+import type {CombatEvent} from '@the-pall/game-core/combat-v0.5.1';
 import {narrateCommittedRounds} from './combat-round-narration.js';
-import type {CombatRoundStory} from './combat-round-narration.js';
+import type {CombatRoundStory,NarrationState} from './combat-round-narration.js';
 
 export type FoundationEvent={round:number;text:string;kind:string;[key:string]:unknown};
 export type StoredFoundationEvent=FoundationEvent&{roundStory?:CombatRoundStory};
-type Context={enemyName:string;playerWeapon:string;outcome:'victory'|'defeat'|'escaped'|null;endReason:string|null};
+type Context={encounterId:string;enemyName:string;outcome:'victory'|'defeat'|'escaped'|null;endReason:string|null};
 
 // Catalogue fixtures carry a "Fixture" prefix that is not part of how a weapon is named in prose.
 const plain=(name:unknown)=>typeof name==='string'?name.replace(/^Fixture\s+/i,'').trim():undefined;
@@ -46,13 +46,14 @@ function toNarrated(e:FoundationEvent):CombatEvent{
 export function narrateFoundationHistory(history:readonly FoundationEvent[],context:Context):StoredFoundationEvent[]{
   // Weapons come from each event's own `weaponName`; saves without it read without a weapon phrase
   // rather than guessing from whatever is held now.
-  const state={
-    player:{hp:context.outcome==='defeat'?0:1,weapon:{label:'',unarmed:true}},
-    enemy:{name:context.enemyName,hp:context.outcome==='victory'&&context.endReason==='incapacitated'?0:1,
-      weapon:{label:'',unarmed:true}},
+  const unarmed={label:'',unarmed:true};
+  const state:NarrationState={
+    id:context.encounterId,
+    player:{hp:context.outcome==='defeat'?0:1,weapon:unarmed},
+    enemy:{name:context.enemyName,hp:context.outcome==='victory'&&context.endReason==='incapacitated'?0:1,weapon:unarmed},
     outcome:context.outcome==='victory'?'player_victory':context.outcome==='defeat'?'player_defeat'
       :context.outcome==='escaped'?'player_escaped':null,
-  } as unknown as CombatState;
+  };
   const narrated=narrateCommittedRounds(history.map(toNarrated),state);
   return history.map((event,i)=>{
     const story=(narrated[i] as {roundStory?:CombatRoundStory}).roundStory;

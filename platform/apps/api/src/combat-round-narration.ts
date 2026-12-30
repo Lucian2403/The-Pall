@@ -11,6 +11,13 @@ export type CombatRoundStory={
   eventRefs:number[];tactical:string[];
   actions:Array<{actorId:string;targetId?:string;kind:string;eventRef:number;actionId?:string}>;
 };
+/** The encounter facts the round narrator reads. The v0.5.1 fights pass their whole state;
+ * the Universal Combat Foundation passes exactly these fields. */
+type NarratedActor={hp:number;weapon:{label?:string;unarmed?:boolean}};
+export type NarrationState={
+  id:string;outcome:CombatState['outcome'];
+  player:NarratedActor;enemy:NarratedActor&{name:string};
+};
 export type RoundStoryEvent=StoryCombatEvent&{roundStory?:CombatRoundStory};
 const str=(x:unknown)=>typeof x==='string'&&x.trim()?x.trim():undefined;
 const num=(x:unknown)=>typeof x==='number'&&Number.isFinite(x)?x:undefined;
@@ -19,16 +26,16 @@ const facts=(e:CombatEvent):NarrationFacts=>
 const period=(s:string)=>/[.!?]$/.test(s.trim())?s.trim():s.trim()+'.';
 const actorId=(e:CombatEvent)=>str(e.actor)||'unknown';
 const targetId=(e:CombatEvent)=>str(e.target);
-const actorNames=(s:CombatState,e:CombatEvent):Record<string,string>=>({
+const actorNames=(s:NarrationState,e:CombatEvent):Record<string,string>=>({
   player:'You',enemy:s.enemy.name,
   ...(e.actorName?{[String(e.actor)]:String(e.actorName)}:{}),
   ...(e.targetName?{[String(e.target)]:String(e.targetName)}:{})
 });
-const label=(s:CombatState,e:CombatEvent,id:string)=>{
+const label=(s:NarrationState,e:CombatEvent,id:string)=>{
   const names=actorNames(s,e);
   return names[id]||'A fighter';
 };
-const object=(s:CombatState,e:CombatEvent,id:string)=>{
+const object=(s:NarrationState,e:CombatEvent,id:string)=>{
   if(id==='player')return 'you';
   if(id==='enemy')return s.enemy.name;
   return str(e.targetName)||'the target';
@@ -40,7 +47,7 @@ function destination(e:CombatEvent):string{
 function possessive(name:string):string{
   return name==='you'?'your':name.endsWith('s')?name+"'":name+"'s";
 }
-function weapon(state:CombatState,e:CombatEvent):string{
+function weapon(state:NarrationState,e:CombatEvent):string{
   const i=facts(e).action?.instrument;
   if(i){
     if(str(i.phrase))return ' '+i.phrase;
@@ -122,7 +129,7 @@ function recentCombat(events:readonly CombatEvent[],round:number):RecentCombat{
 function repeatCount(recent:RecentCombat|undefined,e:CombatEvent):number{
   return recent?.repetitions.get(signature(e))??0;
 }
-function hitLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string{
+function hitLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string{
  const who=actorId(e),from=label(s,e,who),to=object(s,e,destination(e));
  const verb=facts(e).action?.verb;
  const base=str(verb?.base)||'hit';
@@ -162,7 +169,7 @@ function hitLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string{
  }
  return period(line);
 }
-function missLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string{
+function missLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string{
  const who=actorId(e),from=label(s,e,who),to=object(s,e,destination(e));
  const spell=ability(e),count=recent?.misses.get(who)??0;
  const abilityTries=repeatCount(recent,e);
@@ -187,7 +194,7 @@ function missLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string{
  return period(who==='player'?'You attack '+to+' but miss':
    from+' attacks '+to+' but misses');
 }
-function moveLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undefined{
+function moveLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string|undefined{
  const n=facts(e),mode=str(n.movement?.kind)||str(e.actionDetail);
  const from=label(s,e,actorId(e)),repeat=repeatCount(recent,e);
  if(mode==='side')
@@ -201,7 +208,7 @@ function moveLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undef
  if(mode||n.movement)return period(from+(from==='You'?' move':' moves'));
 }
 /** Firearm handling and weapon changes from the Universal Combat Foundation. Plain facts only. */
-function weaponLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undefined{
+function weaponLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string|undefined{
   const from=label(s,e,actorId(e)),you=from==='You';
   const name=str(e.weaponName);
   const repeated=repeatCount(recent,e)%2!==0;
@@ -218,7 +225,7 @@ function weaponLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|und
       return period(from+(you?' switch':' switches')+' to '+(name?(you?'your ':'a ')+name:'another weapon'));
   }
 }
-function actionLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|undefined{
+function actionLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string|undefined{
   const from=label(s,e,actorId(e));
   switch(e.kind){
     case 'weapon':return weaponLine(s,e,recent);
@@ -260,7 +267,7 @@ function actionLine(s:CombatState,e:CombatEvent,recent?:RecentCombat):string|und
       if(s.outcome==='player_escaped')return 'You get away.';
   }
 }
-function statusLine(s:CombatState,e:CombatEvent):string|undefined{
+function statusLine(s:NarrationState,e:CombatEvent):string|undefined{
   const who=actorId(e),from=label(s,e,who);
   if(e.kind==='wound'){
     if(e.condition==='bandaged')
@@ -280,7 +287,7 @@ function statusLine(s:CombatState,e:CombatEvent):string|undefined{
   // bleeding or a serious wound needs an extra sentence.
   if(e.kind==='bleed')return undefined;
 }
-function extras(e:CombatEvent,s:CombatState):string[]{
+function extras(e:CombatEvent,s:NarrationState):string[]{
   const who=actorId(e),to=destination(e),from=label(s,e,who);
   const entries:string[]=[];
   const amount=num(e.damage),raw=num(e.raw);
@@ -314,7 +321,7 @@ function extras(e:CombatEvent,s:CombatState):string[]{
   }
   return entries;
 }
-function tactical(e:CombatEvent,s:CombatState):string|undefined{
+function tactical(e:CombatEvent,s:NarrationState):string|undefined{
   const from=label(s,e,actorId(e));
   if((e.kind==='miss'||e.kind==='damage')&&
     (facts(e).openingUsed===true||(num(e.openingDamageBonus)??0)>0))
@@ -341,7 +348,7 @@ function tactical(e:CombatEvent,s:CombatState):string|undefined{
  * A pre-existing round story is never recomputed.
  */
 export function narrateCommittedRounds(
-  events:readonly CombatEvent[],state:CombatState,prior:readonly CombatEvent[]=[]
+  events:readonly CombatEvent[],state:NarrationState,prior:readonly CombatEvent[]=[]
 ):RoundStoryEvent[]{
   const result=events.map(e=>({...e} as RoundStoryEvent));
   const groups=new Map<number,number[]>();
