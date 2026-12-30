@@ -283,36 +283,37 @@ function statusLine(s:NarrationState,e:CombatEvent):string|undefined{
   // bleeding or a serious wound needs an extra sentence.
   if(e.kind==='bleed')return undefined;
 }
+const display=(value:number)=>String(Number(value.toFixed(2)));
 function extras(e:CombatEvent,s:NarrationState):string[]{
   const who=actorId(e),to=destination(e),from=label(s,e,who);
   const entries:string[]=[];
   const amount=num(e.damage),raw=num(e.raw);
   if(e.kind==='damage'&&amount!==undefined){
-    entries.push(amount+' damage to '+object(s,e,to));
-    if(e.guarded&&raw!==undefined&&raw>amount)entries.push(raw-amount+' blocked');
-    const absorbed=num(e.armourAbsorbed);if(absorbed&&absorbed>0)entries.push(Math.round(absorbed*100)/100+' absorbed by armour');
-    const bonus=num(e.openingDamageBonus);if(bonus&&bonus>0)entries.push('Opening bonus +'+bonus);
+    entries.push(display(amount)+' damage to '+object(s,e,to));
+    if(e.guarded&&raw!==undefined&&raw>amount)entries.push(display(raw-amount)+' blocked');
+    const absorbed=num(e.armourAbsorbed);if(absorbed&&absorbed>0)entries.push(display(absorbed)+' absorbed by armour');
+    const bonus=num(e.openingDamageBonus);if(bonus&&bonus>0)entries.push('Opening bonus +'+display(bonus));
   }
-  if(e.kind==='bleed'&&amount!==undefined)entries.push(amount+' bleeding damage to '+object(s,e,to));
+  if(e.kind==='bleed'&&amount!==undefined)entries.push(display(amount)+' bleeding damage to '+object(s,e,to));
   if(e.kind==='move'&&str(facts(e).movement?.place))
     entries.push('Position: '+facts(e).movement!.place);
   if(e.kind==='momentum'&&num(e.amount)!==undefined)
-    entries.push((Number(e.amount)>=0?'+':'−')+Math.abs(Number(e.amount))+' Momentum ('+from+')');
+    entries.push((Number(e.amount)>=0?'+':'−')+display(Math.abs(Number(e.amount)))+' Momentum ('+from+')');
   if(e.kind==='fatigue'&&num(e.amount)!==undefined)
-    entries.push('+'+e.amount+' Fatigue ('+from+')');
+    entries.push('+'+display(Number(e.amount))+' Fatigue ('+from+')');
   if(e.kind==='technique'&&num(e.amount)!==undefined)
-    entries.push('−'+Math.abs(Number(e.amount))+' Momentum ('+from+')');
+    entries.push('−'+display(Math.abs(Number(e.amount)))+' Momentum ('+from+')');
   if(e.kind==='recovery'){
-    if(num(e.staminaRestored))entries.push('+'+e.staminaRestored+' Stamina ('+from+')');
-    if(num(e.composureRestored))entries.push('+'+e.composureRestored+' Composure ('+from+')');
-    if(num(e.fatigueRemoved))entries.push('−'+e.fatigueRemoved+' Fatigue ('+from+')');
+    if(num(e.staminaRestored))entries.push('+'+display(Number(e.staminaRestored))+' Stamina ('+from+')');
+    if(num(e.composureRestored))entries.push('+'+display(Number(e.composureRestored))+' Composure ('+from+')');
+    if(num(e.fatigueRemoved))entries.push('−'+display(Number(e.fatigueRemoved))+' Fatigue ('+from+')');
   }
   for(const effect of facts(e).effects||[]){
     if(effect.applied!==true||effect.kind==='damage'&&amount!==undefined)continue;
     const name=str(effect.label)||str(effect.kind)||'Effect';
     const duration=num(effect.durationRounds);
     const value=num(effect.amount),unit=str(effect.unit);
-    const quantity=value===undefined?'':': '+(value<0?'−':'')+Math.abs(value)+(unit?' '+unit:'');
+    const quantity=value===undefined?'':': '+(value<0?'−':'')+display(Math.abs(value))+(unit?' '+unit:'');
     entries.push(name+quantity+(duration?' ('+duration+' rounds)':''));
   }
   return entries;
