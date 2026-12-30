@@ -76,7 +76,44 @@ export type RepositionTarget=typeof REPOSITION_TARGETS[number];
 /** Where a defeated player may wake up. */
 export type RecoveryDestination='home'|'clinic';
 
-export type CombatEvent={round:number;text:string;kind:string;[key:string]:unknown};
+/* ---------- Resolved events ----------
+ * One variant per kind (and per `condition`, `reason`, `mode` or `to` where the facts differ).
+ * Saved histories are read back with these types, so a field added after the first encounters
+ * were saved is optional: `weaponName`, `discharged`, `automatic`, `zoneLabel`, and the
+ * `condition` of a bandage (the earliest saves record a bandage as a bare wound event). */
+type EventBase={round:number;text:string};
+type By={actor:Side};
+type Weapon={weaponName?:string};
+type Shot=Weapon&{discharged?:boolean};
+export type CombatEvent=EventBase&(
+  |{kind:'intent';actor:'enemy'}
+  |By&{kind:'fatigue';amount:number;fatigue:number}
+  |By&{kind:'momentum';amount:number}
+  |By&{kind:'technique';amount:number;ability:AbilityId}
+  |{kind:'outcome';outcome:Outcome;reason:string}
+  |By&Weapon&{kind:'weapon';condition:'malfunction';chancePp:number;automatic?:true}
+  |By&Weapon&{kind:'weapon';condition:'switch';weapon:string}
+  |By&Weapon&{kind:'weapon';condition:'reload';loaded:number}
+  |By&Weapon&{kind:'weapon';condition:'malfunction_cleared'}
+  |By&Shot&{kind:'miss';reason:'out_of_reach';ability:AbilityId|null;automatic?:true}
+  |By&Shot&{kind:'miss';reason:'attack_roll';zone:string;ability:AbilityId|null;chance:number}
+  |By&Shot&{kind:'damage';target:Side;zone:string;hitPart?:string;raw:number;armourAbsorbed:number;
+    guardReduced:number;damage:number;ability:AbilityId|null;guarded:boolean;chance:number;baseRoll:number}
+  |By&{kind:'wound';condition?:undefined;zone:string;severity:InjurySeverity;zoneLabel?:string}
+  |By&{kind:'wound';condition:'bleed_started';perRound:number}
+  |By&{kind:'wound';condition?:'bandaged'}
+  |By&{kind:'recovery';mode:'breath';staminaRestored:number;fatigueRemoved:number}
+  |By&{kind:'recovery';mode:'nerves';composureRestored:number;fatigueRemoved:number}
+  |By&{kind:'guard'}
+  |By&{kind:'focus'}
+  |By&{kind:'move';to:'cover'|'leave_cover'}
+  |By&{kind:'move';to:'closer'|'farther';distance:Distance}
+  |By&{kind:'warning';reason?:string;condition?:'withdraw_failed';chance?:number}
+  |By&{kind:'bleed';damage:number}
+);
+export type CombatEventKind=CombatEvent['kind'];
+/** An event as the engine logs it, before the round and the sentence are stamped on. */
+export type CombatEventDetails=CombatEvent extends infer E?E extends CombatEvent?Omit<E,'round'|'text'>:never:never;
 /** One readable sentence per round, written by the server's round narrator beside the resolved events. */
 export type CombatRoundStory={
   version:3;round:number;encounterId:string;line:string;detail?:string;

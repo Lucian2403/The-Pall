@@ -6,38 +6,49 @@
  */
 import {ABILITIES,isAbilityId} from '@the-pall/game-core/combat-foundation';
 import type {CombatEvent as FoundationEvent,CombatRoundStory,StoredCombatEvent} from '@the-pall/game-core/combat-foundation';
-import type {CombatEvent} from '@the-pall/game-core/combat-v0.5.1';
 import {narrateCommittedRounds} from './combat-round-narration.js';
 import type {NarrationState} from './combat-round-narration.js';
+import type {StoryCombatEvent} from './combat-narration.js';
 
 type Context={encounterId:string;enemyName:string;outcome:'victory'|'defeat'|'escaped'|null;endReason:string|null};
+type MoveTarget=Extract<FoundationEvent,{kind:'move'}>['to'];
 
 // Catalogue fixtures carry a "Fixture" prefix that is not part of how a weapon is named in prose.
-const plain=(name:unknown)=>typeof name==='string'?name.replace(/^Fixture\s+/i,'').trim():undefined;
+const plain=(name:string|undefined)=>name?.replace(/^Fixture\s+/i,'').trim()||undefined;
+// Saved events are trusted data, but an ability retired from the catalogue must not break the Chronicle.
 const abilityLabel=(id:unknown)=>isAbilityId(id)?ABILITIES[id].label:null;
-const MOVE_DETAIL:Record<string,string>={closer:'close',farther:'back',cover:'cover',leave_cover:'leave_cover'};
+const MOVE_DETAIL:Record<MoveTarget,string>={closer:'close',farther:'back',cover:'cover',leave_cover:'leave_cover'};
+const OUTCOME_CONDITION:Record<string,string>={surrendered:'surrender',withdrew:'withdraw'};
 
-function toNarrated(e:FoundationEvent):CombatEvent{
-  const out:Record<string,unknown>={...e};
-  const weapon=plain(e.weaponName);
+/** One Foundation event in the v0.5.1 narrator's vocabulary. Every fact is passed through; a few are
+ * renamed or derived. The aim zone is left out: the two engines name zones differently and the
+ * narrator writes from the struck body part, never from the aim zone. */
+function toNarrated(e:FoundationEvent):StoryCombatEvent{
+  const out:StoryCombatEvent={...e,zone:undefined};
+  const weapon='weaponName' in e?plain(e.weaponName):undefined;
   if(weapon)out.weaponName=weapon;
-  if(e.kind==='damage'||e.kind==='miss'||e.kind==='technique')out.ability=abilityLabel(e.ability);
-  if(e.kind==='damage'||e.kind==='miss'){
-    if(weapon)out.narration={action:{instrument:{kind:'weapon',name:weapon}}};
+  const instrument=weapon?{action:{instrument:{kind:'weapon' as const,name:weapon}}}:undefined;
+  switch(e.kind){
+    case 'damage':
+      out.ability=abilityLabel(e.ability);
+      if(instrument)out.narration=instrument;
+      // The narrator reports a block only when Guard really reduced the blow.
+      out.guarded=e.guardReduced>0;
+      out.raw=e.damage+e.guardReduced;
+      break;
+    case 'miss':
+      out.ability=abilityLabel(e.ability);
+      if(instrument)out.narration=instrument;
+      if(e.reason==='out_of_reach'&&e.automatic===true)out.reason='old_position';
+      break;
+    case 'technique':out.ability=abilityLabel(e.ability);break;
+    case 'move':out.actionDetail=MOVE_DETAIL[e.to];break;
+    // Bleeding damage is taken by the bleeder; the narrator would otherwise credit the other side.
+    case 'bleed':out.target=e.actor;break;
+    case 'wound':if('severity' in e)out.condition='injury';break;
+    case 'outcome':out.condition=OUTCOME_CONDITION[e.reason]??e.reason;break;
   }
-  if(e.kind==='damage'){
-    const reduced=Number(e.guardReduced)||0;
-    // The narrator reports a block only when Guard really reduced the blow.
-    out.guarded=reduced>0;
-    out.raw=Number(e.damage)+reduced;
-  }
-  if(e.kind==='miss'&&e.automatic===true&&e.reason==='out_of_reach')out.reason='old_position';
-  if(e.kind==='move')out.actionDetail=MOVE_DETAIL[String(e.to)]??'';
-  // Bleeding damage is taken by the bleeder; the narrator would otherwise credit the other side.
-  if(e.kind==='bleed')out.target=e.actor;
-  if(e.kind==='wound'&&typeof e.severity==='string')out.condition='injury';
-  if(e.kind==='outcome')out.condition=({surrendered:'surrender',withdrew:'withdraw'} as Record<string,string>)[String(e.reason)]??String(e.reason);
-  return out as unknown as CombatEvent;
+  return out;
 }
 
 /** Attach one round story to the last event of every round. Already-attached stories are kept. */

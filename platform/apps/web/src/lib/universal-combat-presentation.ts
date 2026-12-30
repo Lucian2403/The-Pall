@@ -1,6 +1,7 @@
 import type {CombatFloatingFeedback} from './millhand-combat-feedback';
+import type {CombatEventView} from './millhand-combat-model';
 import type {CombatSfxCue} from './pall-audio';
-import type {CombatEvent,CombatSnapshot} from '@the-pall/game-core/combat-foundation';
+import type {CombatEvent,CombatSnapshot,StoredCombatEvent} from '@the-pall/game-core/combat-foundation';
 
 /** Presentation adapter for the Universal Combat Foundation.
  *
@@ -31,12 +32,11 @@ export function cuesForSavedTurn(previous:Before,next:After,playerSex?:string):T
   const beats:CombatSfxCue[][]=[];
   let heavyHits=0;
   for(const event of events){
-    const actor=event.actor as string|undefined;
     switch(event.kind){
       case 'damage':{
         const beat:CombatSfxCue[]=[];
-        if(event.discharged===true)beat.push('gunshot');
-        if(Number(event.damage)>0&&heavyHits<2){
+        if(event.discharged)beat.push('gunshot');
+        if(event.damage>0&&heavyHits<2){
           heavyHits++;
           beat.push('hit');
           if(event.target==='enemy'||(event.target==='player'&&playerSex==='Male'))beat.push('maleGrunt');
@@ -46,7 +46,7 @@ export function cuesForSavedTurn(previous:Before,next:After,playerSex?:string):T
       }
       case 'miss':
         // A discharged round is heard whether or not it hits. A malfunction is a different event.
-        if(event.discharged===true)beats.push(['gunshot']);
+        if(event.discharged)beats.push(['gunshot']);
         break;
       case 'weapon':
         if(event.condition==='reload')beats.push(['reload']);
@@ -56,10 +56,10 @@ export function cuesForSavedTurn(previous:Before,next:After,playerSex?:string):T
         if(event.condition==='bandaged')beats.push(['bandage']);
         break;
       case 'guard':
-        if(actor==='player')beats.push(['guard']);
+        if(event.actor==='player')beats.push(['guard']);
         break;
       case 'move':
-        if(actor==='player')beats.push(['reposition']);
+        if(event.actor==='player')beats.push(['reposition']);
         break;
     }
   }
@@ -81,14 +81,24 @@ export function playCues(cues:readonly TimedCue[],play:(cue:CombatSfxCue)=>void,
   }
 }
 
+/** The saved history in the shape the existing Battle Chronicle reads: round, sentence, actor and round
+ * story. The committed-intent line is not part of the Chronicle. */
+export function chronicleEvents(events:readonly StoredCombatEvent[]):CombatEventView[]{
+  return events.filter(e=>e.kind!=='intent').map(e=>({
+    round:e.round,text:e.text,kind:e.kind,
+    ...('actor' in e?{actor:e.actor}:{}),
+    ...(e.roundStory?{roundStory:e.roundStory}:{}),
+  }));
+}
+
 /** Actual damage from the saved event, floated over the target; a miss floats over the target too. */
 export function floatingForSavedTurn(previous:Turn,next:Pick<CombatSnapshot,'revision'|'turnEvents'>):CombatFloatingFeedback[]{
   const latest=new Map<'player'|'enemy',CombatFloatingFeedback>();
   newSavedEvents(previous,next).forEach((event,index)=>{
-    let target:'player'|'enemy'|undefined;let kind:'hit'|'miss';let label:string;
-    if(event.kind==='damage'&&(event.target==='player'||event.target==='enemy')&&Number(event.damage)>0){
+    let target:'player'|'enemy';let kind:'hit'|'miss';let label:string;
+    if(event.kind==='damage'&&event.damage>0){
       target=event.target;kind='hit';label='−'+String(event.damage);
-    }else if(event.kind==='miss'&&(event.actor==='player'||event.actor==='enemy')){
+    }else if(event.kind==='miss'){
       target=event.actor==='player'?'enemy':'player';kind='miss';label='Miss';
     }else return;
     latest.set(target,{id:`${next.revision}:${index}:${target}`,target,kind,label});

@@ -129,9 +129,13 @@ export function instantiateNpc(templateId:string,seed:number):ActorSetup{
       durability:{current:100,max:100},loaded:w.loaded??0,
       loadedAmmoType:profile.ranged&&(w.loaded??0)>0?profile.ranged.ammoType:null,malfunction:false};
   });
-  const item=(code:string)=>FIXTURE_ITEMS.find(x=>x.code===code)!;
-  const armour=t.armour.map((a,i)=>({instanceId:`npc-armour-${i}`,itemCode:a.code,name:item(a.code).name,
-    profile:item(a.code).combatProfile as never,durability:{current:100,max:100}}));
+  const armourOf=(code:string)=>{
+    const fixture=FIXTURE_ITEMS.find(x=>x.code===code);
+    if(fixture?.combatProfile?.kind!=='armour')throw new Error('unknown_npc_armour');
+    return {name:fixture.name,profile:fixture.combatProfile};
+  };
+  const armour=t.armour.map((a,i)=>({instanceId:`npc-armour-${i}`,itemCode:a.code,...armourOf(a.code),
+    durability:{current:100,max:100}}));
   const maxHealth=pick(t.variation?.maxHealth,t.maxHealth,seed,'health');
   const maxStamina=pick(t.variation?.maxStamina,t.maxStamina,seed,'stamina');
   return {

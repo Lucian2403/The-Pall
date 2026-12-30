@@ -6,7 +6,7 @@
   import {ITEM_ART} from '$lib/inventory-types';
   import {playCombatSfx} from '$lib/pall-audio';
   import type {CombatFloatingFeedback} from '$lib/millhand-combat-feedback';
-  import type {CombatEventView} from '$lib/millhand-combat-model';
+  import {chronicleEvents} from '$lib/universal-combat-presentation';
   import type {
     AbilityEntry,Action,ActionEntry,ActionGroup,CombatActorView,CombatSnapshot,Tooltip,
   } from '@the-pall/game-core/combat-foundation';
@@ -131,7 +131,7 @@
     ?{up:'/locations/stitcher/owler.webp',down:'/locations/stitcher/owler-defeated.webp'}
     :{up:'/characters/flint/flint-standing.webp',down:'/characters/flint/flint-defeated.webp'});
   const opponentDown=$derived(ended&&view.outcome==='victory');
-  const chronicle=$derived(view.events.filter(e=>e.kind!=='intent') as unknown as CombatEventView[]);
+  const chronicle=$derived(chronicleEvents(view.events));
   const hasReserve=(a:CombatActorView)=>a.weapon.loaded!==null;
   const experience=$derived(view.settlement?.experience);
 </script>

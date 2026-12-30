@@ -22,7 +22,7 @@ import {
 } from './rules.js';
 import {FoundationCombatError,other} from './types.js';
 import type {
-  Action,ActorState,AmmunitionStock,ArmourState,CombatantDefinition,CombatEvent,
+  Action,ActorState,AmmunitionStock,ArmourState,CombatantDefinition,CombatEvent,CombatEventDetails,
   CommittedIntent,EncounterState,Injury,Side,WeaponState,
 } from './types.js';
 
@@ -75,8 +75,8 @@ export function newEncounter(setup:EncounterSetup):EncounterState{
 }
 
 /* ---------- logging and narration ---------- */
-function log(s:EncounterState,text:string,kind:string,extra:Record<string,unknown>={}){
-  s.events.push({round:s.round,text,kind,...extra});
+function log(s:EncounterState,text:string,details:CombatEventDetails){
+  s.events.push({round:s.round,text,...details});
 }
 const nm=(s:EncounterState,side:Side)=>side==='player'?'You':s[side].definition.name;
 const verb=(side:Side,you:string,third:string)=>side==='player'?you:third;
@@ -96,8 +96,7 @@ function credit(a:ActorState,skill:string){a.stats.credits[skill]=(a.stats.credi
 function addFatigueLog(s:EncounterState,side:Side,gained:number){
   if(gained<=0)return;
   const a=s[side];
-  log(s,`${nm(s,side)} ${verb(side,'gain','gains')} ${gained} Fatigue. Total Fatigue: ${a.fatigue}/100.`,'fatigue',
-    {actor:side,amount:gained,fatigue:a.fatigue});
+  log(s,`${nm(s,side)} ${verb(side,'gain','gains')} ${gained} Fatigue. Total Fatigue: ${a.fatigue}/100.`,{kind:'fatigue',actor:side,amount:gained,fatigue:a.fatigue});
 }
 function spend(s:EncounterState,side:Side,amount:number,kind:'attack'|'other'){
   addFatigueLog(s,side,spendStamina(s[side],amount,kind));
@@ -107,8 +106,7 @@ function grantMomentum(s:EncounterState,side:Side,amount:number,reason:string){
   const before=a.momentum;
   a.momentum=Math.min(MOMENTUM.cap,a.momentum+amount);
   if(a.momentum>before)
-    log(s,`${nm(s,side)} ${verb(side,'gain','gains')} ${a.momentum-before} Momentum (${reason}).`,'momentum',
-      {actor:side,amount:a.momentum-before});
+    log(s,`${nm(s,side)} ${verb(side,'gain','gains')} ${a.momentum-before} Momentum (${reason}).`,{kind:'momentum',actor:side,amount:a.momentum-before});
 }
 function wearWeapon(w:WeaponState,rate:number){
   if(!w.durability)return;
@@ -148,7 +146,7 @@ function commitIntent(s:EncounterState):CommittedIntent|null{
 /* ---------- finishing ---------- */
 function finish(s:EncounterState,outcome:'victory'|'defeat'|'escaped',reason:string,text:string){
   s.status='finished';s.outcome=outcome;s.endReason=reason;s.intent=null;
-  log(s,text,'outcome',{outcome,reason});
+  log(s,text,{kind:'outcome',outcome,reason});
 }
 function checkDefeat(s:EncounterState){
   if(s.status!=='active')return true;
@@ -174,7 +172,7 @@ function payAttackCosts(s:EncounterState,who:Side,abilityId:AbilityId|null){
     const cost=ABILITIES[abilityId].momentumCost;
     a.momentum-=cost;
     log(s,`${nm(s,who)} ${verb(who,'commit','commits')} ${cost} Momentum to ${ABILITIES[abilityId].label}.`,
-      'technique',{actor:who,amount:-cost,ability:abilityId});
+      {kind:'technique',actor:who,amount:-cost,ability:abilityId});
   }
   spend(s,who,attackStaminaFor(a,weapon).value,'attack');
 }
@@ -198,8 +196,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
         if(nextRandom(s)*100<pp){
           malfunctioned=true;
           weapon.malfunction=true;
-          log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,'weapon',
-            {actor:who,condition:'malfunction',chancePp:pp,automatic:true,weaponName:weapon.name});
+          log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,{kind:'weapon',actor:who,condition:'malfunction',chancePp:pp,automatic:true,weaponName:weapon.name});
         }else{
           weapon.loaded=Math.max(0,weapon.loaded-1);
           wearWeapon(weapon,weapon.profile.wear==='bow'?BALANCING_CANDIDATES.weaponWear.bowRelease
@@ -207,15 +204,14 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
         }
       }else wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
       if(!malfunctioned)log(s,`${poss(s,who)} ${weapon.name} attack misses: the target is no longer within reach.`,
-        'miss',{actor:who,reason:'out_of_reach',ability:abilityId,automatic:true,weaponName:weapon.name,discharged:weapon.profile.wear==='firearm'});
+        {kind:'miss',actor:who,reason:'out_of_reach',ability:abilityId,automatic:true,weaponName:weapon.name,discharged:weapon.profile.wear==='firearm'});
       if(ctx.legalAtStart[who]&&ctx.moved[target]&&!ctx.moveRewarded[target]){
         ctx.moveRewarded[target]=true;
         foe.stats.evasions++;foe.stats.meaningful++;
         credit(foe,'Defense');
         grantMomentum(s,target,MOMENTUM.move,'moved clear of a committed attack');
       }
-    }else log(s,`${nm(s,who)} ${verb(who,'cannot','cannot')} carry out the action: ${check.reason}`,'warning',
-      {actor:who,reason:check.code});
+    }else log(s,`${nm(s,who)} ${verb(who,'cannot','cannot')} carry out the action: ${check.reason}`,{kind:'warning',actor:who,reason:check.code});
     return;
   }
   const weapon=weaponOf(a),profile=weapon.profile;
@@ -226,8 +222,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(profile.ranged){
     if(nextRandom(s)*100<preview.malfunctionPp){
       weapon.malfunction=true;
-      log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,'weapon',
-        {actor:who,condition:'malfunction',chancePp:preview.malfunctionPp,weaponName:weapon.name});
+      log(s,`${poss(s,who)} ${weapon.name} malfunctions. No shot is fired.`,{kind:'weapon',actor:who,condition:'malfunction',chancePp:preview.malfunctionPp,weaponName:weapon.name});
       return;
     }
     weapon.loaded--;
@@ -238,8 +233,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   const zoneLabel=preview.zoneData!.label;
   if(nextRandom(s)*100>=chance){
     if(profile.wear==='melee')wearWeapon(weapon,BALANCING_CANDIDATES.weaponWear.meleeMiss);
-    log(s,`${poss(s,who)} ${weapon.name} attack at the ${zoneLabel.toLowerCase()} misses.`,'miss',
-      {actor:who,zone:action.zone,reason:'attack_roll',ability:abilityId,chance,weaponName:weapon.name,discharged:profile.wear==='firearm'});
+    log(s,`${poss(s,who)} ${weapon.name} attack at the ${zoneLabel.toLowerCase()} misses.`,{kind:'miss',actor:who,zone:action.zone,reason:'attack_roll',ability:abilityId,chance,weaponName:weapon.name,discharged:profile.wear==='firearm'});
     return;
   }
   const d=preview.damage;
@@ -267,7 +261,7 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(mitigation.guard&&guardMitigated>0)
     parts.push(`${target==='player'?'Your guard':'Their guard'} reduces the blow by ${fmt(guardMitigated)}.`);
   parts.push(`${nm(s,target)} ${verb(target,'lose','loses')} ${damage} Health.`);
-  log(s,parts.join(' '),'damage',{
+  log(s,parts.join(' '),{kind:'damage',
     actor:who,target,zone:action.zone,...(part?{hitPart:part}:{}),
     raw:Math.round(raw*100)/100,armourAbsorbed:mitigation.absorption.absorbed,
     guardReduced:guardMitigated,damage,ability:abilityId,guarded:foe.guard,chance,baseRoll:base,weaponName:weapon.name,
@@ -283,11 +277,10 @@ function performAttack(s:EncounterState,who:Side,action:Extract<Action,{type:'at
   if(band&&nextRandom(s)<band.injuryChance){
     const added=addInjury(s,target,action.zone,band.severity,profile.damageType);
     if(added)log(s,`${nm(s,target)} ${verb(target,'suffer','suffers')} a ${band.severity} injury to the ${zoneLabel.toLowerCase()}.`,
-      'wound',{actor:target,zone:action.zone,severity:band.severity,zoneLabel:zoneLabel.toLowerCase()});
+      {kind:'wound',actor:target,zone:action.zone,severity:band.severity,zoneLabel:zoneLabel.toLowerCase()});
     if(bleedingPossible(profile.damageType)&&nextRandom(s)<band.bleedChance){
       foe.bleeds.push({zone:action.zone,perRound:band.bleedPerRound,round:s.round});
-      log(s,`${nm(s,target)} ${verb(target,'begin','begins')} to bleed.`,'wound',
-        {actor:target,condition:'bleed_started',perRound:band.bleedPerRound});
+      log(s,`${nm(s,target)} ${verb(target,'begin','begins')} to bleed.`,{kind:'wound',actor:target,condition:'bleed_started',perRound:band.bleedPerRound});
     }
   }
 }
@@ -302,14 +295,13 @@ function performRecover(s:EncounterState,who:Side,mode:'breath'|'nerves'){
     const gain=Math.min(high?TEST_CONFIG.exhaustedRecoverGain:TEST_CONFIG.recoverGain,
       Math.max(0,Math.min(RESOURCE_CAP,x.definition.maxStamina)-x.stamina));
     x.stamina+=gain;
-    log(s,`${nm(s,who)} ${verb(who,'recover','recovers')} breath. +${gain} Stamina. −${removed} Fatigue.`,'recovery',
-      {actor:who,mode,staminaRestored:gain,fatigueRemoved:removed});
+    log(s,`${nm(s,who)} ${verb(who,'recover','recovers')} breath. +${gain} Stamina. −${removed} Fatigue.`,{kind:'recovery',actor:who,mode,staminaRestored:gain,fatigueRemoved:removed});
   }else{
     const gain=Math.min(TEST_CONFIG.mentalRecoverGain,
       Math.max(0,Math.min(RESOURCE_CAP,x.definition.maxComposure)-x.composure));
     x.composure+=gain;
     log(s,`${nm(s,who)} ${verb(who,'steady','steadies')} ${who==='player'?'yourself':'themself'}. +${gain} Composure. −${removed} Fatigue.`,
-      'recovery',{actor:who,mode,composureRestored:gain,fatigueRemoved:removed});
+      {kind:'recovery',actor:who,mode,composureRestored:gain,fatigueRemoved:removed});
   }
 }
 
@@ -324,21 +316,21 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
     case 'guard':{
       spend(s,who,TEST_CONFIG.guardCost,'other');
       a.stats.guards++;
-      log(s,who==='player'?'You raise a guard.':`${a.definition.name} raises a guard.`,'guard',{actor:who});
+      log(s,who==='player'?'You raise a guard.':`${a.definition.name} raises a guard.`,{kind:'guard',actor:who});
       return;
     }
     case 'reposition':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot move: ${check.reason}`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot move: ${check.reason}`,{kind:'warning',actor:who});return;}
       spend(s,who,movementCostFor(a).value,'other');
       if(action.to==='cover'){
         a.cover=true;
-        log(s,`${nm(s,who)} ${verb(who,'move','moves')} into cover.`,'move',{actor:who,to:'cover'});
+        log(s,`${nm(s,who)} ${verb(who,'move','moves')} into cover.`,{kind:'move',actor:who,to:'cover'});
         return;
       }
       if(action.to==='leave_cover'){
         a.cover=false;
-        log(s,`${nm(s,who)} ${verb(who,'leave','leaves')} cover.`,'move',{actor:who,to:'leave_cover'});
+        log(s,`${nm(s,who)} ${verb(who,'leave','leaves')} cover.`,{kind:'move',actor:who,to:'leave_cover'});
         return;
       }
       const order:Distance[]=['contact','close','near','far'];
@@ -346,40 +338,40 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       s.distance=order[index+(action.to==='closer'?-1:1)];
       a.cover=false;ctx.moved[who]=true;
       log(s,`${nm(s,who)} ${verb(who,'move','moves')} ${action.to==='closer'?'closer':'away'}. Distance is now ${s.distance}.`,
-        'move',{actor:who,to:action.to,distance:s.distance});
+        {kind:'move',actor:who,to:action.to,distance:s.distance});
       return;
     }
     case 'recover':return performRecover(s,who,action.mode);
     case 'focus':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot enter Focused Stance.`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot enter Focused Stance.`,{kind:'warning',actor:who});return;}
       a.composure-=TEST_CONFIG.focusedStanceComposureCost;
       a.focusedUntilRound=s.round+TEST_CONFIG.focusedStanceDuration;
       log(s,`${nm(s,who)} ${verb(who,'enter','enters')} Focused Stance. +${Math.round(100*TEST_CONFIG.focusedStanceAccuracyBonus)} percentage points accuracy for ${TEST_CONFIG.focusedStanceDuration} turns. −${TEST_CONFIG.focusedStanceComposureCost} Composure.`,
-        'focus',{actor:who});
+        {kind:'focus',actor:who});
       return;
     }
     case 'use':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot bind a wound: ${check.reason}`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot bind a wound: ${check.reason}`,{kind:'warning',actor:who});return;}
       spend(s,who,USE_ACTION_STAMINA,'other');
       // One bandage treats one bleeding wound, the most severe first. No Health, no injury change.
       const worst=a.bleeds.reduce((best,b,i)=>b.perRound>a.bleeds[best].perRound?i:best,0);
       a.bandages--;a.bleeds.splice(worst,1);
-      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the most severe bleeding wound. Injuries remain.`,'wound',{actor:who,condition:'bandaged'});
+      log(s,`${nm(s,who)} ${verb(who,'bind','binds')} the most severe bleeding wound. Injuries remain.`,{kind:'wound',actor:who,condition:'bandaged'});
       return;
     }
     case 'switch':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot switch weapon: ${check.reason}`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot switch weapon: ${check.reason}`,{kind:'warning',actor:who});return;}
       const target=a.weapons.find(w=>w.instanceId===action.weapon)!;
       a.activeWeapon=target.instanceId;
-      log(s,`${nm(s,who)} ${verb(who,'switch','switches')} to ${target.name}.`,'weapon',{actor:who,condition:'switch',weapon:target.instanceId,weaponName:target.name});
+      log(s,`${nm(s,who)} ${verb(who,'switch','switches')} to ${target.name}.`,{kind:'weapon',actor:who,condition:'switch',weapon:target.instanceId,weaponName:target.name});
       return;
     }
     case 'reload':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot reload: ${check.reason}`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot reload: ${check.reason}`,{kind:'warning',actor:who});return;}
       const weapon=weaponOf(a),ranged=weapon.profile.ranged!;
       const type=action.ammoType??weapon.loadedAmmoType??ranged.ammoType;
       // Changing ammunition type returns the loaded cartridges to the reserve first.
@@ -391,16 +383,16 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
       const moved=Math.min(ranged.capacity-weapon.loaded,stock.count);
       stock.count-=moved;weapon.loaded+=moved;weapon.loadedAmmoType=type;
       log(s,`${nm(s,who)} ${verb(who,'reload','reloads')} ${weapon.name}. ${moved} loaded (${weapon.loaded}/${ranged.capacity}).`,
-        'weapon',{actor:who,condition:'reload',loaded:moved,weaponName:weapon.name});
+        {kind:'weapon',actor:who,condition:'reload',loaded:moved,weaponName:weapon.name});
       return;
     }
     case 'clear_malfunction':{
       const check=legality(s,who,action);
-      if(!check.ok){log(s,`${nm(s,who)} cannot clear a malfunction: ${check.reason}`,'warning',{actor:who});return;}
+      if(!check.ok){log(s,`${nm(s,who)} cannot clear a malfunction: ${check.reason}`,{kind:'warning',actor:who});return;}
       const weapon=weaponOf(a);
       weapon.malfunction=false;weapon.loaded=Math.max(0,weapon.loaded-1);
       log(s,`${nm(s,who)} ${verb(who,'clear','clears')} the malfunction and remove${who==='player'?'':'s'} the affected cartridge.`,
-        'weapon',{actor:who,condition:'malfunction_cleared',weaponName:weapon.name});
+        {kind:'weapon',actor:who,condition:'malfunction_cleared',weaponName:weapon.name});
       return;
     }
     case 'withdraw':{
@@ -412,7 +404,7 @@ function execute(s:EncounterState,who:Side,action:Action,ctx:RoundContext){
         finish(s,who==='player'?'escaped':'victory','withdrew',
           who==='player'?'You break away and leave the fight.':`${a.definition.name} leaves the fight.`);
       }else log(s,`${nm(s,who)} ${verb(who,'try','tries')} to break away, but the opponent is too close and bars the way.`,
-        'warning',{actor:who,condition:'withdraw_failed',chance});
+        {kind:'warning',actor:who,condition:'withdraw_failed',chance});
       return;
     }
     case 'yield':{
@@ -436,7 +428,7 @@ export function step(input:EncounterState,chosen:Action,options:{requestId:strin
   let npc=s.intent.action;
   // A stale committed action is replaced with a fresh evaluation of the same state.
   if(!legality(s,'enemy',npc).ok)npc=decideNpcAction(s,'enemy');
-  log(s,s.intent.tell,'intent',{actor:'enemy'});
+  log(s,s.intent.tell,{kind:'intent',actor:'enemy'});
   const actions:Record<Side,Action>={player:chosen,enemy:npc};
   const ctx:RoundContext={
     legalAtStart:{player:false,enemy:false},moved:{player:false,enemy:false},
@@ -466,7 +458,7 @@ export function step(input:EncounterState,chosen:Action,options:{requestId:strin
       if(!a.bleeds.length)continue;
       const tick=bleedDamageThisRound(a.bleeds.map(b=>b.perRound));
       a.hp=Math.max(0,a.hp-tick);
-      log(s,`${nm(s,side)} ${verb(side,'lose','loses')} ${tick} Health to bleeding.`,'bleed',{actor:side,damage:tick});
+      log(s,`${nm(s,side)} ${verb(side,'lose','loses')} ${tick} Health to bleeding.`,{kind:'bleed',actor:side,damage:tick});
     }
     checkDefeat(s);
   }

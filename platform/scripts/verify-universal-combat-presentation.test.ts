@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {instantiateNpc,newEncounter,step} from '@the-pall/game-core/combat-foundation';
 import {narrateFoundationHistory} from '../apps/api/src/universal-combat-narration.ts';
-import {BEAT_SPACING_MS,cuesForSavedTurn,floatingForSavedTurn,newSavedEvents,playCues} from '../apps/web/src/lib/universal-combat-presentation.ts';
+import {BEAT_SPACING_MS,chronicleEvents,cuesForSavedTurn,floatingForSavedTurn,newSavedEvents,playCues} from '../apps/web/src/lib/universal-combat-presentation.ts';
 import {ITEM_ART} from '../apps/web/src/lib/inventory-types.ts';
 
 const root=resolve(import.meta.dirname,'..');
@@ -81,6 +81,20 @@ test('narration is deterministic, never rewrites earlier rounds, and varies repe
   const lines=a.filter(e=>e.roundStory).map(e=>e.roundStory!.line);
   assert.ok(new Set(lines).size===lines.length,'no two rounds are worded identically');
   assert.ok(lines.some(l=>/again|another|still/.test(l)),lines.join('\n'));
+});
+
+test('the Battle Chronicle reads each saved event as round, sentence, actor and round story, without the intent line',()=>{
+  const {state,history}=fight(script);
+  const stored=narrateFoundationHistory(history,names(state));
+  const shown=chronicleEvents(stored);
+  const kept=stored.filter(e=>e.kind!=='intent');
+  assert.equal(shown.length,kept.length);
+  shown.forEach((e,i)=>{
+    assert.deepEqual([e.round,e.text,e.kind],[kept[i].round,kept[i].text,kept[i].kind]);
+    assert.deepEqual(Object.keys(e).filter(k=>!['round','text','kind','actor','roundStory'].includes(k)),[]);
+    assert.equal(e.roundStory,kept[i].roundStory);
+  });
+  assert.ok(shown.some(e=>e.roundStory));
 });
 
 test('saves from before weapon names were recorded still narrate, without guessing a weapon',()=>{

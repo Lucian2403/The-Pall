@@ -15,6 +15,7 @@ This note records where each approved section lives, which values are still bala
 | Contextual NPC decisions (30 rules, 8 categories) | `…/combat/npc.ts` |
 | Tooltips, inspector, ability section, equipment numbers | `…/combat/view.ts` |
 | Shared API ↔ browser contracts (actions, events, round stories, views, route responses); the API annotates its responses with them and the web imports them type-only, so neither redeclares them | `…/combat/types.ts`, `view.ts`, `contract.ts` |
+| Resolved events: `CombatEvent` is a discriminated union (one variant per kind and condition/reason/mode). The engine logs through it, and the narration adapter, sound cues, floating feedback and Battle Chronicle narrow on `kind` instead of casting. Fields added after the first saves (`weaponName`, `discharged`, `automatic`, `zoneLabel`, a bandage's `condition`) are optional, so older histories still type-check and read | `…/combat/types.ts` |
 | Codex content (generated from the definitions) | `…/combat/codex.ts`, route `/codex` |
 | Fixture items and practice opponents (development only) | `…/combat/templates.ts` |
 | Persistence | migration `0041_universal_combat_foundation.sql`, `apps/api/src/universal-combat-store.ts`, `universal-combat-routes.ts` |
