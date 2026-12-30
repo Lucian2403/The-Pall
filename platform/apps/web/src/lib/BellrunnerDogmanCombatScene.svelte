@@ -628,15 +628,6 @@
   }
   /* Transient hit/miss overlays are anchored to the target, never to a guessed
      attack roll. Actual damage comes from the committed combat Chronicle. */
-  @keyframes combat-feedback-float{
-    0%{opacity:0;transform:translate(-50%,18px) scale(.75)}
-    18%{opacity:1;transform:translate(-50%,0) scale(1.14)}
-    67%{opacity:1;transform:translate(-50%,-20px) scale(1)}
-    100%{opacity:0;transform:translate(-50%,-49px) scale(.98)}
-  }
-  @keyframes combat-feedback-reduced{
-    0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}
-  }
   /* The personal journal uses a centred viewport dialog, not the skinny
      chronicle column. It remains readable at 1366px and on narrow screens. */
   @media(max-width:500px){
