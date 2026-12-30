@@ -71,6 +71,7 @@ export const FIXTURE_ITEMS:readonly FixtureItem[]=Object.freeze([
 
 export type NpcTemplate=Readonly<{
   id:string;name:string;behaviour:NpcBehaviour;
+  portrait:Readonly<{up:string;down:string}>;
   attributes:{STR:number;DEX:number;INT:number;RES:number};
   skills:{Melee:number;Pistols:number;Rifles:number;Defense:number};
   maxHealth:number;maxStamina:number;maxComposure:number;
@@ -84,26 +85,28 @@ export type NpcTemplate=Readonly<{
   distance:'contact'|'close'|'near'|'far';
 }>;
 
+const flintPortrait={up:'/characters/flint/flint-standing.webp',down:'/characters/flint/flint-defeated.webp'} as const;
+const owlerPortrait={up:'/locations/stitcher/owler.webp',down:'/locations/stitcher/owler-defeated.webp'} as const;
 const behaviour=(b:Partial<NpcBehaviour>):NpcBehaviour=>({experience:'trained',riskTolerance:.5,
   surrenderTendency:.3,guardPreference:.3,objective:'duty',...b});
 export const NPC_TEMPLATES:Readonly<Record<string,NpcTemplate>>=Object.freeze({
-  'practice-dagger':{id:'practice-dagger',name:'Practice Opponent (dagger)',
+  'practice-dagger':{id:'practice-dagger',name:'Practice Opponent (dagger)',portrait:owlerPortrait,
     behaviour:behaviour({experience:'novice',riskTolerance:.35,surrenderTendency:.8,guardPreference:.2}),
     attributes:{STR:5,DEX:5,INT:5,RES:5},skills:{Melee:0,Pistols:0,Rifles:0,Defense:0},
     maxHealth:50,maxStamina:80,maxComposure:65,variation:{maxHealth:[46,54]},anatomy:'human',
     weapons:[{code:'fixture_dagger'}],active:'fixture_dagger',armour:[],distance:'near'},
-  'practice-club':{id:'practice-club',name:'Practice Opponent (baton)',
+  'practice-club':{id:'practice-club',name:'Practice Opponent (baton)',portrait:flintPortrait,
     behaviour:behaviour({experience:'trained',riskTolerance:.6,surrenderTendency:.4,guardPreference:.45}),
     attributes:{STR:5,DEX:5,INT:5,RES:5},skills:{Melee:1,Pistols:0,Rifles:0,Defense:1},
     maxHealth:50,maxStamina:90,maxComposure:75,variation:{maxHealth:[46,54]},anatomy:'human',
     weapons:[{code:'fixture_baton'}],active:'fixture_baton',armour:[{code:'fixture_cap'}],distance:'close'},
-  'practice-revolver':{id:'practice-revolver',name:'Practice Opponent (revolver)',
+  'practice-revolver':{id:'practice-revolver',name:'Practice Opponent (revolver)',portrait:flintPortrait,
     behaviour:behaviour({experience:'trained',riskTolerance:.7,surrenderTendency:.1,guardPreference:.3}),
     attributes:{STR:5,DEX:5,INT:5,RES:5},skills:{Melee:1,Pistols:1,Rifles:0,Defense:0},
     maxHealth:50,maxStamina:90,maxComposure:90,anatomy:'human',
     weapons:[{code:'fixture_revolver',loaded:6},{code:'fixture_baton'}],active:'fixture_revolver',
     armour:[],cartridges:6,distance:'near'},
-  'practice-hammer':{id:'practice-hammer',name:'Practice Opponent (hammer)',
+  'practice-hammer':{id:'practice-hammer',name:'Practice Opponent (hammer)',portrait:flintPortrait,
     behaviour:behaviour({experience:'veteran',riskTolerance:.8,surrenderTendency:.1,guardPreference:.25,objective:'aggression'}),
     attributes:{STR:5,DEX:5,INT:5,RES:5},skills:{Melee:1,Pistols:0,Rifles:0,Defense:2},
     maxHealth:50,maxStamina:100,maxComposure:90,anatomy:'human',recommendedArms:10,
