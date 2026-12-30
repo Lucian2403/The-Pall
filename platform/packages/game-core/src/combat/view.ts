@@ -21,6 +21,7 @@ import {
   weaponOf,
 } from './rules.js';
 import {other} from './types.js';
+import {NPC_TEMPLATES} from './templates.js';
 import type {Action,ActorState,CombatEvent,EncounterState,Side,StoredCombatEvent,WeaponState} from './types.js';
 import type {InjurySeverity} from './definitions.js';
 
@@ -43,7 +44,7 @@ export type AbilityZoneEntry={zone:string;label:string;enabled:boolean;inspector
 export type AbilityEntry={id:AbilityId;label:string;effect:string;momentumCost:number;enabled:boolean;
   reason:string|null;code:string|null;tooltip:Tooltip;zones:AbilityZoneEntry[]};
 export type CombatActorView={
-  name:string;hp:number;hpMax:number;ceiling:number;stamina:number;staminaMax:number;
+  name:string;portrait?:Readonly<{up:string;down:string}>;hp:number;hpMax:number;ceiling:number;stamina:number;staminaMax:number;
   composure:number;composureMax:number;fatigue:number;momentum:number;focusedTurnsRemaining:number;
   injuries:{zone:string;label:string;severity:InjurySeverity}[];bleeding:number;bandages:number;cover:boolean;
   weapon:{name:string;loaded:number|null;capacity:number|null;reserve:number|null;malfunction:boolean;condition:number};
@@ -225,7 +226,7 @@ export function abilitySection(s:EncounterState,who:Side):AbilityEntry[]{
 function actorView(s:EncounterState,side:Side):CombatActorView{
   const a=s[side],w=weaponOf(a);
   return {
-    name:a.definition.name,hp:a.hp,hpMax:a.definition.maxHealth,ceiling:a.ceiling,
+    name:a.definition.name,...(side==='enemy'?{portrait:NPC_TEMPLATES[a.definition.id.replace(/^npc:/,'')]?.portrait??NPC_TEMPLATES['practice-club'].portrait}:{}),hp:a.hp,hpMax:a.definition.maxHealth,ceiling:a.ceiling,
     stamina:round2(a.stamina),staminaMax:a.definition.maxStamina,
     composure:round2(a.composure),composureMax:a.definition.maxComposure,
     fatigue:a.fatigue,momentum:a.momentum,focusedTurnsRemaining:focusTurns(s,side),
