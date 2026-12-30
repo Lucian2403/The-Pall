@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './combat-shared.css';
   import ActivityLayout from '$lib/ActivityLayout.svelte';
   import CombatRoundChronicle from '$lib/CombatRoundChronicle.svelte';
   import CombatTooltip from '$lib/CombatTooltip.svelte';
@@ -406,40 +407,15 @@
 </section>
 
 <style>
-  .battle{min-width:0;background:#1b1815;color:#eed8b5;font-family:var(--pall-font-reading,Georgia,serif);
-    --activity-padding:0;--activity-gap:0}
   .alley{position:relative;min-height:clamp(540px,38vw,660px);isolation:isolate;overflow:hidden;
     background:#1b222b url('/locations/alley/alley-background.webp') center/cover no-repeat}
-  .alley::after{content:'';position:absolute;inset:auto 0 0;height:235px;
-    background:linear-gradient(transparent,#161410aa 65%,#181512f0);pointer-events:none;z-index:1}
-  .stage-scenery{position:absolute;inset:0;pointer-events:none}
   .opponent-figure{position:absolute;left:3%;bottom:7%;width:29%;height:84%;display:flex;flex-direction:column;
     align-items:center;justify-content:flex-end;z-index:1}
   .opponent-figure img{max-height:calc(100% - 28px);max-width:100%;object-fit:contain;object-position:center bottom;
     filter:drop-shadow(0 7px 11px #000b)}
-  .scene-label{box-sizing:border-box;display:flex;align-items:center;justify-content:center;
-    min-height:31px;padding:2px 8px;background:transparent;color:#2e1d11;text-align:center;
-    border:solid transparent;border-width:8px 12px 7px;
-    border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
-    border-image-slice:145 190 125 190 fill;border-image-width:8px 12px 7px;border-image-repeat:stretch;
-    font:700 11px/1.15 var(--pall-font-reading,Georgia,serif)}
   .figure-label{width:min(100%,250px)}
-  .parchment{position:absolute;top:25px;right:2%;width:min(37%,525px);box-sizing:border-box;z-index:3;
-    padding:12px 15px 13px;color:#2b1c11;background:transparent;border:solid transparent;
-    border-width:21px 25px 20px;border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
-    border-image-slice:145 190 125 190 fill;border-image-width:21px 25px 20px;border-image-repeat:stretch;
-    pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)}
-  .parchment h2{font:700 clamp(19px,1.5vw,25px)/1.2 Georgia,serif;margin:0;text-transform:uppercase}
-  .parchment p{margin:0 0 7px;line-height:1.4}
-  .encounter-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
-  .distance{font:700 11px/1.4 Arial,sans-serif;letter-spacing:.045em;color:#5c3d26;text-transform:uppercase;white-space:nowrap}
-  .telegraph-title{font:700 11px/1.3 Arial,sans-serif;letter-spacing:.065em;color:#563b26}
-  .parchment .intent{font:16px/1.4 Georgia,serif}
-  .parchment .outcome{font-weight:700}
   .xp-line{font:600 14px/1.4 Georgia,serif}
   .xp-basis{font:italic 600 12px/1.4 Georgia,serif;color:#5b4129}
-  .parchment .after{border-top:1px solid #baa17f;padding-top:8px;font-size:12px}
-  .heavy{color:#8b2a1f;font-weight:700}
   .codex-link{font:700 10px/1.3 Arial,sans-serif;color:#5c3d26;letter-spacing:.04em;text-transform:uppercase}
   .return-link{font-weight:700;color:#5b2d16}
   .consequences{margin:0 0 6px;font:600 12px/1.4 Georgia,serif}
@@ -461,55 +437,31 @@
     .enemy-status .resource+.resource{border-left:0;padding-left:0}
   }
 
-  .action-zone{position:absolute;right:2.2%;bottom:16px;z-index:4;display:grid;justify-items:end;gap:5px;min-width:0;width:min(74%,790px)}
-  .actions-row{display:flex;justify-content:flex-end;align-items:stretch;gap:7px;box-sizing:border-box;
-    width:max-content;max-width:100%;margin:0 0 0 auto;padding:5px;background:#1d1815ed;border:1px solid #9c7649;
-    border-radius:5px;box-shadow:0 3px 16px #000b}
   .choices{display:grid;grid-template-columns:repeat(var(--tiles),minmax(0,54px));gap:4px;min-width:0}
-  .action-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
-    box-sizing:border-box;width:54px;height:57px;min-width:0;padding:6px 2px 2px;
-    background:linear-gradient(#403026,#201b18);color:#f2dbb2;border:2px solid #7a5e40;border-radius:3px;
-    cursor:pointer;transition:border-color .12s ease,background .12s ease}
-  .action-tile img{width:30px;height:30px;object-fit:contain;filter:sepia(.35) brightness(1.3);pointer-events:none}
   .action-tile img.art{filter:none}
-  .action-tile .action-name{font:700 9px/1.12 Georgia,serif;color:#f3dcad;text-align:center;white-space:nowrap}
-  .action-tile .hotkey{position:absolute;top:1px;left:3px;color:#ccad7c;font:700 9px/1 Arial,sans-serif}
   .action-tile .symbol{display:grid;place-items:center;width:30px;height:30px;font:700 30px/1 Georgia,serif;
     color:#e9d9ad;text-shadow:0 0 7px #cba35f}
   .tile-badge{position:absolute;top:1px;right:3px;min-width:13px;padding:0 2px;color:#fff2d1;background:#4f5f35;
     border:1px solid #9bb26a;border-radius:2px;font:700 9px/1.25 Arial,sans-serif}
   .tile-badge.bad{background:#7a2a1d;border-color:#d98068}
-  .action-tile.chosen{border-color:#f0c77f;box-shadow:inset 0 0 0 1px #d2ac64,0 0 7px #e7b45885;
-    background:linear-gradient(#5b422a,#30251b)}
   .action-tile.unavailable:not(.chosen){opacity:.45;filter:saturate(.55)}
   .action-tile:hover,.commit:hover:not(:disabled){border-color:#e9c68d}
-  .confirm-holder{display:flex;flex-direction:column;gap:3px;flex:none;width:74px;min-width:0;padding:0 0 0 6px;
-    border-left:1px solid #856448}
   .commit{display:flex;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;width:100%;height:36px;
     padding:2px 4px;color:#f5dfb4;background:linear-gradient(#5d472a,#3b2b1b);border:1px solid #b38d52;
     border-radius:3px;cursor:pointer;font:700 10px/1 Georgia,serif}
-  .commit img{width:21px;height:21px;object-fit:contain;filter:brightness(1.5) sepia(.25)}
   .commit.unavailable{opacity:.5}
   .commit:disabled{opacity:.4;cursor:wait}
-  .details-toggle{width:100%;min-height:18px;padding:1px 3px;color:#dec49d;background:#2d241e;border:1px solid #7c6349;
-    border-radius:2px;cursor:pointer;font:700 10px/1.1 Georgia,serif}
-  .details-toggle:hover{background:#4a3629}
   .action-details{display:flex;flex-direction:column;align-items:stretch;gap:4px;box-sizing:border-box;
     width:min(100%,680px);margin:0 0 0 auto;padding:8px 15px;background:transparent;color:#352417;
     border:solid transparent;border-width:10px 14px 9px;border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
     border-image-slice:145 190 125 190 fill;border-image-width:10px 14px 9px;border-image-repeat:stretch}
   .chosen-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 4px;
     border-bottom:1px solid #b18f69;font:700 16px/1.2 Georgia,serif}
-  .heading-title{display:flex;align-items:center;gap:8px}
   .heading-title img{object-fit:contain;filter:brightness(.65) sepia(.2)}
   .heading-title img.item-icon{filter:none}
   .quick-numbers{font:700 12px/1.2 Georgia,serif;color:#5d3a1d;white-space:nowrap}
-  .target-list{display:grid;gap:1px}
   .target-line{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;width:100%;text-align:left;padding:3px 6px;
     border:1px solid transparent;background:transparent;color:#382318;cursor:pointer;font:600 12px/1.35 Georgia,serif}
-  .target-line span{white-space:nowrap}
-  .target-line span+span{padding-left:9px;border-left:1px solid #b69a77}
-  .target-line.selected-target{background:#ecd4a5;border-color:#b68b55;border-radius:3px}
   .target-line:hover{background:#f6e5c6}
   .target-line.unavailable,.choice.unavailable{opacity:.55}
   .choice-list{display:flex;flex-wrap:wrap;gap:5px}
@@ -520,46 +472,20 @@
   .action-explanation{margin:2px 0 0;font:italic 600 12px/1.42 Georgia,serif;color:#563721}
   .action-unavailable{margin:0;color:#842a21;font:700 12px/1.4 Georgia,serif}
   .ability-reasons{margin:0;padding:0 0 0 16px;font:600 11px/1.4 Georgia,serif;color:#6b3a2a}
-  .error{margin:0;padding:8px 12px;background:#29140fef;border:1px solid #b45d4a;color:#ffc6ae;font:13px/1.45 Arial,sans-serif;text-align:center}
   .action-tile:focus-visible,.commit:focus-visible,.details-toggle:focus-visible,.choice:focus-visible,.target-line:focus-visible{
     outline:2px solid #ffda9d;outline-offset:3px}
 
   .fighter{min-width:0;box-sizing:border-box;background:#29221eea;border:1px solid #8b6847;padding:15px 16px}
-  .fighter.opponent{border-color:#92674a}
-  .fighter-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .fighter h3{margin:0;font:700 clamp(17px,1.35vw,23px)/1.2 Georgia,serif;color:#f4dfb8}
-  .hp-value{white-space:nowrap;color:#e8bd7e;font:700 clamp(18px,1.6vw,25px)/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
-  .hp-value span{font:700 13px/1.2 Georgia,serif;color:#e4c69a}
-  .hp-track{height:12px;border:1px solid #967049;overflow:hidden;background:#0d0c0b;border-radius:2px;margin:10px 0}
-  .hp-fill{display:block;height:100%;background:linear-gradient(90deg,#b89558,#f4d397);transition:width .2s ease}
-  .hp-fill.critical,.opponent .hp-fill{background:linear-gradient(90deg,#783326,#bd4a2e)}
-  .resources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;gap:6px}
-  .resource{min-width:0}
-  .resource+.resource{border-left:1px solid #866447;padding-left:8px}
-  .resource-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
-  .resource-top dt{color:#d3b182;font:11px/1.25 Georgia,serif}
-  .resource-top dd{margin:0;color:#eed2a5;font:700 14px/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
-  .mini-track{display:block;height:7px;margin-top:6px;background:#0d0c0b;border:1px solid #967049;border-radius:3px;overflow:hidden}
-  .mini-fill{display:block;height:100%;transition:width .2s ease}
-  .mini-fill.stamina{background:linear-gradient(90deg,#326343,#71a67c)}
-  .mini-fill.composure{background:linear-gradient(90deg,#466580,#8aafc8)}
-  .mini-fill.fatigue{background:linear-gradient(90deg,#8e542b,#d59a52)}
-  .mini-fill.momentum{background:linear-gradient(90deg,#8b733d,#e6cb7c)}
   .weapon-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:10px 0 0;color:#e1c89f;font:13px/1.3 Georgia,serif}
   .weapon-line b{color:#f2dbb2}
   .ammo{font-variant-numeric:tabular-nums;color:#cfe0b0}.ammo.empty{color:#ff9d8a;font-weight:700}
   .chip{padding:0 6px;border:1px solid #8b6847;border-radius:9px;font:700 11px/1.5 Arial,sans-serif;color:#e8cf9f}
   .chip.alert,.alert{color:#ff9d8a;border-color:#a8503f}
   .secondary-stats{margin-top:9px;border-top:1px solid #4f3e31;padding-top:6px}
-  .secondary-stats summary{cursor:pointer;color:#b99b78;font:11px/1.4 Arial,sans-serif}
-  .secondary-stats dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 0}
-  .secondary-stats dl div{display:flex;justify-content:space-between;gap:6px;font:12px/1.3 Arial,sans-serif}
-  .secondary-stats dt{color:#c1a582}.secondary-stats dd{margin:0;color:#f0d7ac}
+.secondary-stats dd{margin:0;color:#f0d7ac}
 
-  .combat-console{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:stretch;gap:14px;padding:14px 16px;min-width:0}
   .inspector-slot{grid-column:1/-1}
-  .player-status{min-width:0;position:relative}
-  .player-status .fighter{height:100%}
   .practice-note{grid-column:1/-1;margin:0;font:italic 11px/1.4 Georgia,serif;color:#a8957a}
   @container activity (min-width:1380px){
     .combat-console{grid-template-columns:minmax(0,1fr);align-content:start;border-left:1px solid #5b442f}
@@ -567,12 +493,6 @@
     .player-status .resources{grid-template-columns:repeat(2,minmax(0,1fr))}
     .player-status .resource+.resource{border-left:0;padding-left:0}
   }
-  .combat-float{position:absolute;z-index:6;top:29%;left:52%;pointer-events:none;user-select:none;white-space:nowrap;
-    color:#ff786a;font:900 clamp(22px,2.6vw,44px)/1.1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.03em;
-    -webkit-text-stroke:1px #47160c;text-shadow:0 2px 3px #160705,0 0 12px #e72e2b8c;
-    animation:combat-feedback-float 1100ms ease-out both}
-  .combat-float.missed{color:#f1e4ca;font-size:clamp(18px,2vw,33px);-webkit-text-stroke:1px #422e1c;text-shadow:0 2px 5px #120d07}
-  .player-status .combat-float{top:-28px;left:50%}
   @keyframes combat-feedback-float{
     0%{opacity:0;transform:translate(-50%,18px) scale(.75)}
     18%{opacity:1;transform:translate(-50%,0) scale(1.14)}
