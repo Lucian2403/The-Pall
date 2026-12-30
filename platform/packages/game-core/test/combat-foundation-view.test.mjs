@@ -25,6 +25,27 @@ test('ability section: unlearned and incompatible abilities are hidden; learned 
   assert.deepEqual(C.abilitySection(none,'player'),[]);
 });
 
+test('ability projection matches authoritative legality for learned, incompatible and untrained actors',()=>{
+  const s=make({distance:'close',playerWeapons:[weapon('d',dagger),gun('r')],playerActive:'d',playerAmmo:ammo(6),
+    playerDef:{skills:{Melee:1,Pistols:1}},enemyWeapons:[]});
+  const check=(id,code)=>{
+    const [a]=C.abilitySection(s,'player');
+    assert.equal(a.id,id);
+    assert.equal(a.code,code);
+    assert.equal(a.enabled,code===null);
+    assert.equal(a.tooltip.availability.available,a.enabled);
+    assert.equal(a.tooltip.availability.reason,a.reason);
+    for(const zone of a.zones)assert.equal(zone.enabled,C.legality(s,'player',zone.action).ok);
+  };
+  check('quick_cut','momentum');
+  s.player.momentum=50;check('quick_cut',null);
+  s.player.fatigue=70;check('quick_cut','fatigue');
+  s.player.fatigue=100;check('quick_cut','fatigue');
+  s.player.fatigue=0;s.player.activeWeapon='r';check('steady_shot',null);
+  s.player.definition.skills.Pistols=0;
+  assert.deepEqual(C.abilitySection(s,'player'),[]);
+});
+
 test('inspector numbers equal the numbers the engine resolves with',()=>{
   const build={distance:'near',playerWeapons:[gun('r')],playerAmmo:ammo(6),playerDef:{skills:{Pistols:3},attributes:{DEX:12}},
     enemyWeapons:[],enemyArmour:[armour('helm','head',{ballistic:4})]};
