@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {CombatLoadoutResponse} from '@the-pall/game-core/combat-foundation';
-  import {SEVERITY_LABEL,titleCase} from './universal-combat-model';
+  import {SEVERITY_LABEL} from './universal-combat-model';
+  import {titleCase} from './activity-presentation';
 
   let {characterId,revision}:{characterId:string;revision:number}=$props();
   let data=$state<CombatLoadoutResponse|null>(null);
