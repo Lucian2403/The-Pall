@@ -210,8 +210,9 @@ export function abilitySection(s:EncounterState,who:Side):AbilityEntry[]{
     if(!status.visible)continue;
     const def=ABILITIES[id];
     const sample:Action={type:'ability',ability:id,zone:zones.includes('torso')?'torso':zones[0]};
-    out.push({id,label:def.label,effect:def.effect,momentumCost:def.momentumCost,enabled:status.legal,
-      reason:status.legal?null:status.reason??null,code:status.legal?null:status.code??null,
+    const av=availability(s,who,sample);
+    out.push({id,label:def.label,effect:def.effect,momentumCost:def.momentumCost,enabled:av.available,
+      reason:av.reason,code:av.code,
       tooltip:tooltipFor(s,who,sample),
       zones:zones.map(zone=>{
         const action:Action={type:'ability',ability:id,zone};
