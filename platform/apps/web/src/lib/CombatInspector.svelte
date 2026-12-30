@@ -9,7 +9,7 @@
   const protectionLabels=new Set(['Target armour','Penetration','If the target guards']);
   const protection=$derived(inspector?.lines.filter(line=>protectionLabels.has(line.label))??[]);
   const secondary=$derived((inspector?.lines??[]).filter(line=>
-    !protectionLabels.has(line.label)&&line.label!=='Damage before protection'&&
+    !protectionLabels.has(line.label)&&line.label!=='Damage before protection'&&line.label!=='Momentum cost'&&
     (line.label!=='Hit chance'||line.value.includes('(raw '))));
 </script>
 
