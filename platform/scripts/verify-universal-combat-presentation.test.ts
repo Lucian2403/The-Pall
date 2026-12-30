@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {instantiateNpc,newEncounter,step} from '@the-pall/game-core/combat-foundation';
 import {narrateFoundationHistory} from '../apps/api/src/universal-combat-narration.ts';
 import {BEAT_SPACING_MS,chronicleEvents,cuesForSavedTurn,floatingForSavedTurn,newSavedEvents,playCues} from '../apps/web/src/lib/universal-combat-presentation.ts';
+import {combatRoundResults} from '../apps/web/src/lib/millhand-combat-chronicle.ts';
 import {ITEM_ART} from '../apps/web/src/lib/inventory-types.ts';
 
 const root=resolve(import.meta.dirname,'..');
@@ -47,6 +48,16 @@ test('the Battle Chronicle reuses the established round narrator: every round ha
   }
   // The original events are preserved untouched alongside the stories.
   assert.deepEqual(out.map(({roundStory:_,...e})=>e),history);
+});
+
+test('Chronicle displays damage and blocked damage to at most two decimals, without altering raw events',()=>{
+  const history=[{round:1,text:'',kind:'damage',actor:'enemy',target:'player',damage:3.1251,guardReduced:2.250000000000001,ability:null}];
+  const ctx={encounterId:'precision',enemyName:'Raider',outcome:null,endReason:null};
+  const out=narrateFoundationHistory(history as never,ctx);
+  assert.equal(out[0].roundStory?.detail,'3.13 damage to you · 2.25 blocked');
+  assert.deepEqual(out.map(({roundStory:_,...e})=>e),history);
+  assert.equal(combatRoundResults({main:'You guard.',detail:'3.1251 damage to you · 2.250000000000001 blocked · 5.00 Stamina',tactical:[]}),
+    '3.13 damage to you · 2.25 blocked · 5 Stamina');
 });
 
 test('narration is truthful: each claim is backed by a resolved event of that round',()=>{
