@@ -36,7 +36,7 @@
 :where(.battle) .action-tile img{width:30px;height:30px;object-fit:contain;filter:sepia(.35) brightness(1.3);pointer-events:none}
 :where(.battle) .action-tile .action-name{font:700 9px/1.12 Georgia,serif;color:#f3dcad;text-align:center;white-space:nowrap}
 :where(.battle) .action-tile .hotkey{position:absolute;top:1px;left:3px;color:#ccad7c;font:700 9px/1 Arial,sans-serif}
-:where(.battle) .action-tile.chosen{border-color:#f0c77f;box-shadow:inset 0 0 0 1px #d2ac64,0 0 7px #e7b45885;
+.battle .action-tile.chosen{border-color:#f0c77f;box-shadow:inset 0 0 0 1px #d2ac64,0 0 7px #e7b45885;
     background:linear-gradient(#5b422a,#30251b)}
 :where(.battle) .confirm-holder{display:flex;flex-direction:column;gap:3px;flex:none;width:74px;min-width:0;padding:0 0 0 6px;
     border-left:1px solid #856448}
@@ -48,9 +48,9 @@
 :where(.battle) .target-list{display:grid;gap:1px}
 :where(.battle) .target-line span{white-space:nowrap}
 :where(.battle) .target-line span+span{padding-left:9px;border-left:1px solid #b69a77}
-:where(.battle) .target-line.selected-target{background:#ecd4a5;border-color:#b68b55;border-radius:3px}
+.battle .target-line.selected-target{background:#ecd4a5;border-color:#b68b55;border-radius:3px}
 :where(.battle) .error{margin:0;padding:8px 12px;background:#29140fef;border:1px solid #b45d4a;color:#ffc6ae;font:13px/1.45 Arial,sans-serif;text-align:center}
-:where(.battle) .fighter.opponent{border-color:#92674a}
+.battle .fighter.opponent{border-color:#92674a}
 :where(.battle) .fighter-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 :where(.battle) .hp-value{white-space:nowrap;color:#e8bd7e;font:700 clamp(18px,1.6vw,25px)/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
 :where(.battle) .hp-value span{font:700 13px/1.2 Georgia,serif;color:#e4c69a}
