@@ -279,7 +279,7 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    :linenOutcome.startsWith('You cut away the contaminated end')
    ?{player:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimPlayer,claudia:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimClaudia}
    :null);
-
+
  const status=await activityStatus(db,id,activity);
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:sites.length&&!a&&!activityRunning(activity.activity)?{employerId:sites[0].employer}:null,
