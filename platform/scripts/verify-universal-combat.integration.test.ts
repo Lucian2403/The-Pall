@@ -125,6 +125,27 @@ test('only authenticated owners can use the routes; the dev harness validates it
   assert.equal(idle.health.ok,true);                       // the harness shows the server's Health eligibility
 });
 
+test('persisted specialization ranks initialize combat ability availability without treating Momentum as training',async()=>{
+  const untrained=await newCharacter();
+  await loadout(untrained);
+  const none=await start(untrained,'practice-dagger','close');
+  assert.equal(none.status,200,JSON.stringify(none.body));
+  assert.deepEqual(none.body.abilities,[]);
+
+  const trained=await newCharacter();
+  await pool.query("UPDATE player_character_progression SET state=jsonb_set(state,'{rank,Melee}','1'::jsonb) WHERE character_id=$1",[trained]);
+  await loadout(trained);
+  const first=await start(trained,'practice-dagger','close');
+  assert.equal(first.status,200,JSON.stringify(first.body));
+  assert.equal((await state(trained)).state.player.definition.skills.Melee,1);
+  assert.deepEqual(first.body.abilities.map(a=>a.id),['heavy_blow']);
+  assert.equal(first.body.abilities[0].code,'momentum');
+  assert.equal(first.body.abilities[0].enabled,false);
+  const saved=await call('GET',`/api/characters/${trained}/combat`);
+  assert.equal(saved.status,200);
+  assert.deepEqual(saved.body.abilities,first.body.abilities);
+});
+
 test('the action validator and engine accept entering and leaving cover through the route',async()=>{
   const id=await newCharacter();
   await loadout(id);
