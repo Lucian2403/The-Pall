@@ -61,7 +61,6 @@ export type CombatView={
   momentum:{value:number;cap:number};
   /** The whole saved history (with round stories) and the events of the last resolved round. */
   events:StoredCombatEvent[];turnEvents:CombatEvent[];
-  prototypeValues:{note:string;candidates:string[]};
 };
 type DamageValues={blunt:number;sharp:number;ballistic:number};
 export type WeaponStatsView={
@@ -277,8 +276,6 @@ export function combatView(s:EncounterState,history:StoredCombatEvent[]=[]):Comb
     abilities:active?abilitySection(s,'player'):[],
     momentum:{value:player.momentum,cap:MOMENTUM.cap},
     events:history,turnEvents:s.events,
-    prototypeValues:{note:'Provisional values are balancing candidates, not approved constants.',
-      candidates:Object.keys(BALANCING_CANDIDATES)},
   };
 }
 
