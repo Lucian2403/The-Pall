@@ -1,6 +1,13 @@
 /** Approved character recovery rules (Home Rest Health, Clinic treatment, minimum Health).
  * Pure and shared: the API enforces them, the interfaces only display the server's answer. */
 
+import {MAX_CONDITION_UNITS} from './condition.js';
+
+/** Condition targets are shared by the treatment transaction and its assessment. */
+export const CLINIC_CONDITION_TARGETS=Object.freeze({
+  stamina:MAX_CONDITION_UNITS,composure:MAX_CONDITION_UNITS,fatigue:0,
+});
+
 /** Health regenerates only inside Home Rest, at this rate, and never while a wound bleeds. */
 export const HEALTH_REGEN_MS_PER_POINT=60_000;
 /** Employment, crafting and combat require this share of maximum Health (rounded up). */
@@ -39,6 +46,12 @@ export function healthEligibility(current:number,maximum:number):HealthEligibili
 export function clinicTreatmentCost(missingHealth:number,injuryCount:number):number{
   return Math.ceil(whole(missingHealth,'missing_health')/CLINIC_HEALTH_PER_COIN)+
     CLINIC_COINS_PER_INJURY*whole(injuryCount,'injury_count');
+}
+
+/** Both Clinic entry points price the same current Health and injury count. */
+export function clinicTreatmentQuote(health:{current:number;maximum:number},injuryCount:number){
+  const missingHealth=Math.max(0,health.maximum-health.current);
+  return {cost:clinicTreatmentCost(missingHealth,injuryCount),missingHealth,injuryCount};
 }
 
 /** Whole minutes of a rest run elapsed at `atMs`. Health is the difference of two such counts,
