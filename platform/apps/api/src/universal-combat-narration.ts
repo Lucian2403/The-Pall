@@ -4,19 +4,17 @@
  * the ones that shipped with the v0.5.1 fights. Nothing here changes a combat result, and the
  * story of a round depends only on the saved, ordered history (no randomness).
  */
-import {ABILITIES} from '@the-pall/game-core/combat-foundation';
-import type {AbilityId} from '@the-pall/game-core/combat-foundation';
+import {ABILITIES,isAbilityId} from '@the-pall/game-core/combat-foundation';
+import type {CombatEvent as FoundationEvent,CombatRoundStory,StoredCombatEvent} from '@the-pall/game-core/combat-foundation';
 import type {CombatEvent} from '@the-pall/game-core/combat-v0.5.1';
 import {narrateCommittedRounds} from './combat-round-narration.js';
-import type {CombatRoundStory,NarrationState} from './combat-round-narration.js';
+import type {NarrationState} from './combat-round-narration.js';
 
-export type FoundationEvent={round:number;text:string;kind:string;[key:string]:unknown};
-export type StoredFoundationEvent=FoundationEvent&{roundStory?:CombatRoundStory};
 type Context={encounterId:string;enemyName:string;outcome:'victory'|'defeat'|'escaped'|null;endReason:string|null};
 
 // Catalogue fixtures carry a "Fixture" prefix that is not part of how a weapon is named in prose.
 const plain=(name:unknown)=>typeof name==='string'?name.replace(/^Fixture\s+/i,'').trim():undefined;
-const abilityLabel=(id:unknown)=>typeof id==='string'&&id in ABILITIES?ABILITIES[id as AbilityId].label:null;
+const abilityLabel=(id:unknown)=>isAbilityId(id)?ABILITIES[id].label:null;
 const MOVE_DETAIL:Record<string,string>={closer:'close',farther:'back',cover:'cover',leave_cover:'leave_cover'};
 
 function toNarrated(e:FoundationEvent):CombatEvent{
@@ -43,7 +41,7 @@ function toNarrated(e:FoundationEvent):CombatEvent{
 }
 
 /** Attach one round story to the last event of every round. Already-attached stories are kept. */
-export function narrateFoundationHistory(history:readonly FoundationEvent[],context:Context):StoredFoundationEvent[]{
+export function narrateFoundationHistory(history:readonly FoundationEvent[],context:Context):StoredCombatEvent[]{
   // Weapons come from each event's own `weaponName`; saves without it read without a weapon phrase
   // rather than guessing from whatever is held now.
   const unarmed={label:'',unarmed:true};
@@ -56,7 +54,7 @@ export function narrateFoundationHistory(history:readonly FoundationEvent[],cont
   };
   const narrated=narrateCommittedRounds(history.map(toNarrated),state);
   return history.map((event,i)=>{
-    const story=(narrated[i] as {roundStory?:CombatRoundStory}).roundStory;
+    const story:CombatRoundStory|undefined=narrated[i].roundStory;
     return story?{...event,roundStory:story}:{...event};
   });
 }

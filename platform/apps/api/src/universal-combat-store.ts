@@ -13,12 +13,11 @@ import {
   combatView,instantiateNpc,newEncounter,settlementOf,step,
 } from '@the-pall/game-core/combat-foundation';
 import type {
-  Action,ActorSetup,ArmourState,CombatEvent,EncounterState,ItemCombatProfile,Injury,
-  SettlementResult,WeaponState,AmmunitionStock,
+  Action,ActorSetup,ArmourState,ClinicQuote,CombatEvent,CombatSnapshot,EncounterState,ItemCombatProfile,Injury,
+  RecoveryDestination,SettlementResult,WeaponState,AmmunitionStock,
 } from '@the-pall/game-core/combat-foundation';
 import {ConditionSession} from './character-condition-service.js';
 import {narrateFoundationHistory} from './universal-combat-narration.js';
-import type {FoundationEvent} from './universal-combat-narration.js';
 import {settleActivity} from './activity-engine.js';
 import {activityRunning} from '@the-pall/game-core';
 import {healthEligibilityOf} from './character-health.js';
@@ -35,7 +34,7 @@ type ItemRow={
 export type CombatRecord={
   revision:number;state:EncounterState;history:CombatEvent[];
   status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null;
-  recoveryState:'none'|'pending'|'recovered';recoveryChoice:'home'|'clinic'|null;
+  recoveryState:'none'|'pending'|'recovered';recoveryChoice:RecoveryDestination|null;
 };
 export const BANDAGE_ITEM_CODE='fixture_bandage';
 
@@ -50,7 +49,7 @@ const itemSelect=`SELECT i.id,i.item_code,i.location,i.equipment_slot,i.quantity
 export async function loadRecord(db:Db,id:string,lock=false):Promise<CombatRecord|null>{
   const result=await db.query<{revision:string;state:EncounterState;history:CombatEvent[];
     status:'active'|'settled';outcome:string|null;settlement:SettlementResult|null;
-    recovery_state:'none'|'pending'|'recovered';recovery_choice:'home'|'clinic'|null}>(
+    recovery_state:'none'|'pending'|'recovered';recovery_choice:RecoveryDestination|null}>(
     `SELECT revision::text,state,history,status,outcome,settlement,recovery_state,recovery_choice
      FROM player_character_universal_combat WHERE character_id=$1${lock?' FOR UPDATE':''}`,[id]);
   if(!result.rowCount)return null;
@@ -169,7 +168,7 @@ export async function grantFixtureLoadout(db:Db,id:string){
 
 export async function startEncounter(db:Db,id:string,options:{
   encounterId:string;template:string;seed:number;distance?:'contact'|'close'|'near'|'far';
-  terrain?:{cover:boolean};practice?:boolean;recovery?:readonly ('home'|'clinic')[];
+  terrain?:{cover:boolean};practice?:boolean;recovery?:readonly RecoveryDestination[];
 }):Promise<CombatRecord>{
   if(await combatBlocks(db,id))throw new FoundationCombatError('A combat or a defeat recovery is already pending','combat_active');
   // A fight cannot start while employment, rest or travel is in progress.
@@ -325,7 +324,7 @@ export async function submitAction(db:Db,id:string,action:Action,options:{
  * then ordinary Rest regenerates Health. Clinic is paid, immediate treatment priced by the shared rule:
  * Health, Stamina and Composure to maximum, Fatigue to zero, injuries and bleeding treated.
  * Everything else the fight left behind is preserved. */
-export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clinic',options:{expectedCost?:number}={}){
+export async function recoverFromDefeat(db:Db,id:string,destination:RecoveryDestination,options:{expectedCost?:number}={}){
   const record=await loadRecord(db,id,true);
   const row=(await db.query<{recovery_state:string}>(
     'SELECT recovery_state FROM player_character_universal_combat WHERE character_id=$1',[id])).rows[0];
@@ -359,7 +358,7 @@ export async function recoverFromDefeat(db:Db,id:string,destination:'home'|'clin
 }
 
 /** The authoritative treatment price for a pending defeat. Health and injuries cannot change until the choice. */
-function clinicTreatment(record:CombatRecord){
+function clinicTreatment(record:CombatRecord):ClinicQuote|null{
   const settled=record.settlement;
   if(!settled)return null;
   const missingHealth=Math.max(0,record.state.player.definition.maxHealth-settled.state.hp);
@@ -367,9 +366,9 @@ function clinicTreatment(record:CombatRecord){
   return {cost:clinicTreatmentCost(missingHealth,injuryCount),missingHealth,injuryCount};
 }
 
-export function snapshot(record:CombatRecord){
+export function snapshot(record:CombatRecord):CombatSnapshot{
   const state=record.state;
-  const stories=narrateFoundationHistory(record.history as FoundationEvent[],{
+  const stories=narrateFoundationHistory(record.history,{
     encounterId:state.id,enemyName:state.enemy.definition.name,
     outcome:state.outcome,endReason:state.endReason});
   return {...combatView(state,stories),practice:state.practice,status:record.status===

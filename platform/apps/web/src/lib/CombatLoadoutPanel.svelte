@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type {LoadoutData} from './universal-combat-model';
+  import type {CombatLoadoutResponse} from '@the-pall/game-core/combat-foundation';
   import {SEVERITY_LABEL,titleCase} from './universal-combat-model';
 
   let {characterId,revision}:{characterId:string;revision:number}=$props();
-  let data=$state<LoadoutData|null>(null);
+  let data=$state<CombatLoadoutResponse|null>(null);
   let error=$state('');
   let epoch=0;
 
@@ -13,7 +13,7 @@
     try{
       const response=await fetch('/api/characters/'+encodeURIComponent(id)+'/combat/loadout',{cache:'no-store'});
       if(!response.ok)throw Error(response.status===503?'Combat statistics need the combat database migration.':'Combat statistics are unavailable.');
-      const body=await response.json() as LoadoutData;
+      const body=await response.json() as CombatLoadoutResponse;
       if(mine===epoch){data=body;error='';}
     }catch(cause){if(mine===epoch)error=cause instanceof Error?cause.message:'Combat statistics are unavailable.';}
   }

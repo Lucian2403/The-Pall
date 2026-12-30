@@ -1,6 +1,6 @@
 import type {CombatFloatingFeedback} from './millhand-combat-feedback';
 import type {CombatSfxCue} from './pall-audio';
-import type {CombatEventData,FoundationCombatView} from './universal-combat-model';
+import type {CombatEvent,CombatSnapshot} from '@the-pall/game-core/combat-foundation';
 
 /** Presentation adapter for the Universal Combat Foundation.
  *
@@ -14,13 +14,13 @@ export type TimedCue={cue:CombatSfxCue;delayMs:number};
 export const BEAT_SPACING_MS=520;
 const FOLLOW_UP_MS=110;
 
-type Turn=Pick<FoundationCombatView,'revision'|'round'>;
-type After=Pick<FoundationCombatView,'revision'|'turnEvents'|'status'>&{
-  player:Pick<FoundationCombatView['player'],'stamina'>;enemy:Pick<FoundationCombatView['enemy'],'stamina'>};
-type Before=Turn&Pick<FoundationCombatView,'status'>&{
-  player:Pick<FoundationCombatView['player'],'stamina'>;enemy:Pick<FoundationCombatView['enemy'],'stamina'>};
+type Turn=Pick<CombatSnapshot,'revision'|'round'>;
+type After=Pick<CombatSnapshot,'revision'|'turnEvents'|'status'>&{
+  player:Pick<CombatSnapshot['player'],'stamina'>;enemy:Pick<CombatSnapshot['enemy'],'stamina'>};
+type Before=Turn&Pick<CombatSnapshot,'status'>&{
+  player:Pick<CombatSnapshot['player'],'stamina'>;enemy:Pick<CombatSnapshot['enemy'],'stamina'>};
 
-export function newSavedEvents(previous:Turn,next:Pick<FoundationCombatView,'revision'|'turnEvents'>):CombatEventData[]{
+export function newSavedEvents(previous:Turn,next:Pick<CombatSnapshot,'revision'|'turnEvents'>):CombatEvent[]{
   if(next.revision!==previous.revision+1)return [];
   return next.turnEvents.filter(e=>e.round===previous.round&&e.kind!=='intent');
 }
@@ -82,7 +82,7 @@ export function playCues(cues:readonly TimedCue[],play:(cue:CombatSfxCue)=>void,
 }
 
 /** Actual damage from the saved event, floated over the target; a miss floats over the target too. */
-export function floatingForSavedTurn(previous:Turn,next:Pick<FoundationCombatView,'revision'|'turnEvents'>):CombatFloatingFeedback[]{
+export function floatingForSavedTurn(previous:Turn,next:Pick<CombatSnapshot,'revision'|'turnEvents'>):CombatFloatingFeedback[]{
   const latest=new Map<'player'|'enemy',CombatFloatingFeedback>();
   newSavedEvents(previous,next).forEach((event,index)=>{
     let target:'player'|'enemy'|undefined;let kind:'hit'|'miss';let label:string;

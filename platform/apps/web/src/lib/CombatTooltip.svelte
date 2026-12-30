@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
-  import type {CombatTooltipData} from './universal-combat-model';
+  import type {Tooltip} from '@the-pall/game-core/combat-foundation';
 
-  let {tip,children,align='start'}:{tip:CombatTooltipData;children:Snippet;align?:'start'|'end'}=$props();
+  let {tip,children,align='start'}:{tip:Tooltip;children:Snippet;align?:'start'|'end'}=$props();
   const id=`combat-tip-${Math.random().toString(36).slice(2,9)}`;
 </script>
 

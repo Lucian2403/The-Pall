@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type {CombatInspectorData} from './universal-combat-model';
+  import type {Inspector} from '@the-pall/game-core/combat-foundation';
 
-  let {title,inspector}:{title:string;inspector:CombatInspectorData|null}=$props();
+  let {title,inspector}:{title:string;inspector:Inspector|null}=$props();
   const signed=(n:number)=>n>0?`+${n}`:n<0?`−${Math.abs(n)}`:'0';
 </script>
 

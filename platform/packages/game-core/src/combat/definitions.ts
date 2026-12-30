@@ -202,6 +202,9 @@ export const ABILITIES: Readonly<Record<AbilityId,AbilityDefinition>> = Object.f
     accuracyBonus:{zones:['arms','head'],pp:20},
     effect:'Ordinary damage. +20 percentage points accuracy when aimed at the Arms or Head.'},
 });
+/** Runtime check for untrusted input (request bodies, saved events). */
+export const isAbilityId=(value:unknown):value is AbilityId=>
+  typeof value==='string'&&Object.prototype.hasOwnProperty.call(ABILITIES,value);
 
 /* ---------- Momentum (existing configuration, retained) ---------- */
 export const MOMENTUM = Object.freeze({

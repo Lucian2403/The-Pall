@@ -61,7 +61,7 @@ export type Action=
   |{type:'attack';zone:string}
   |{type:'ability';ability:AbilityId;zone:string}
   |{type:'guard'}
-  |{type:'reposition';to:'closer'|'farther'|'cover'|'leave_cover'}
+  |{type:'reposition';to:RepositionTarget}
   |{type:'recover';mode:'breath'|'nerves'}
   |{type:'focus'}
   |{type:'use';item:'bandage'}
@@ -71,8 +71,20 @@ export type Action=
   |{type:'withdraw'}
   |{type:'yield'};
 export type ActionType=Action['type'];
+export const REPOSITION_TARGETS=['closer','farther','cover','leave_cover'] as const;
+export type RepositionTarget=typeof REPOSITION_TARGETS[number];
+/** Where a defeated player may wake up. */
+export type RecoveryDestination='home'|'clinic';
 
 export type CombatEvent={round:number;text:string;kind:string;[key:string]:unknown};
+/** One readable sentence per round, written by the server's round narrator beside the resolved events. */
+export type CombatRoundStory={
+  version:3;round:number;encounterId:string;line:string;detail?:string;
+  eventRefs:number[];tactical:string[];
+  actions:{actorId:string;targetId?:string;kind:string;eventRef:number;actionId?:string}[];
+};
+/** A resolved event as the client receives it: the last event of each round carries the round story. */
+export type StoredCombatEvent=CombatEvent&{roundStory?:CombatRoundStory};
 export type Outcome='victory'|'defeat'|'escaped';
 export type CommittedIntent={action:Action;signal:string;tell:string;actionSpeed:number};
 
@@ -90,7 +102,7 @@ export type EncounterState={
   /** Recommended Arms level; measures learning difficulty when experience is settled. */
   recommendedArms?:number;
   /** Where a defeated player may wake up; defined by the encounter. */
-  recovery:readonly ('home'|'clinic')[];
+  recovery:readonly RecoveryDestination[];
 };
 
 export class FoundationCombatError extends Error{

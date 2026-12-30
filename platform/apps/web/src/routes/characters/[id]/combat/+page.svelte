@@ -5,17 +5,19 @@
   import TutorialShell from '$lib/TutorialShell.svelte';
   import type {FinaleOrigin} from '$lib/shared-finale-origins';
   import UniversalCombatScene from '$lib/UniversalCombatScene.svelte';
-  import type {FoundationAction,FoundationCombatView} from '$lib/universal-combat-model';
+  import type {HealthEligibility} from '@the-pall/game-core';
+  import type {Action,CombatRecoveryResponse,CombatSnapshot,CombatStatusResponse} from '@the-pall/game-core/combat-foundation';
   import {NPC_TEMPLATES} from '@the-pall/game-core/combat-foundation';
   import {claimCombatSfx,playCombatSfx} from '$lib/pall-audio';
   import {cuesForSavedTurn,floatingForSavedTurn,playCues} from '$lib/universal-combat-presentation';
   import type {CombatFloatingFeedback} from '$lib/millhand-combat-feedback';
 
+  type Failure={error?:string;message?:string};
   type Character={id:string;name:string;origin:FinaleOrigin;sex:string;
     avatarId?:string|null;coins:number;health:{current:number;maximum:number};
     startingLocation:string;tutorial:{stage:number;status:string}};
   let character=$state<Character|null>(null);
-  let battle=$state<FoundationCombatView|null>(null);
+  let battle=$state<CombatSnapshot|null>(null);
   // Transient presentation only: nothing is restored on reload, so history never replays.
   let feedback=$state<CombatFloatingFeedback[]>([]);
   let status=$state<'loading'|'ready'|'idle'|'login'|'missing'|'schema'|'unavailable'>('loading');
@@ -30,12 +32,12 @@
   let distance=$state<typeof distances[number]>('near');
   let cover=$state(false);
   let practice=$state(true);
-  let health=$state<FoundationCombatView['health']|null>(null);
+  let health=$state<HealthEligibility|null>(null);
 
   /** The server's answer on whether a fight may begin (at least 15% of maximum Health). */
   async function loadHealth(){
     const response=await fetch(api,{cache:'no-store'});
-    if(response.ok)health=(await response.json() as FoundationCombatView).health??null;
+    if(response.ok)health=(await response.json() as CombatStatusResponse).health;
   }
 
   async function refresh(){
@@ -49,8 +51,8 @@
       if(fight.status===503){status='schema';return;}
       if(!person.ok||!fight.ok){status='unavailable';return;}
       character=(await person.json() as {character:Character}).character;
-      const state=await fight.json() as FoundationCombatView;
-      health=state.health??null;
+      const state=await fight.json() as CombatStatusResponse;
+      health=state.health;
       if('round' in state){battle=state;status='ready';}
       else{battle=null;status='idle';}
     }catch(error){
@@ -63,7 +65,7 @@
     if(!battle||battle.status!=='active'||pending)return;
     const current=await fetch(api,{cache:'no-store'});
     if(!current.ok)return;
-    const state=await current.json() as FoundationCombatView;
+    const state=await current.json() as CombatStatusResponse;
     if('round' in state&&state.revision>=(battle?.revision??0))battle=state;
   }
   onMount(()=>{
@@ -81,7 +83,7 @@
       if(!loadout.ok)throw Error('The development loadout could not be prepared ('+loadout.status+').');
       const started=await fetch(api+'/dev/start',{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify({template,distance,cover,practice})});
-      const body=await started.json() as FoundationCombatView&{error?:string;message?:string};
+      const body=await started.json() as CombatSnapshot&Failure;
       if(!started.ok)throw Error(body.message??body.error??'The practice encounter could not start.');
       battle=body;status='ready';
     }catch(error){errorMessage=error instanceof Error?error.message:'Start failed.';}
@@ -94,7 +96,7 @@
     try{
       const response=await fetch(api+'/recover',{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify({requestId:crypto.randomUUID(),destination,...(destination==='clinic'&&expectedCost!==undefined?{expectedCost}:{})})});
-      const result=await response.json() as FoundationCombatView&{error?:string;message?:string};
+      const result=await response.json() as CombatRecoveryResponse&Failure;
       if(response.ok){
         battle=result;
         const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
@@ -105,14 +107,14 @@
         // A changed price or purse: show the current authoritative numbers.
         if(result.error==='price_changed'||result.error==='insufficient_coins'){
           const current=await fetch(api,{cache:'no-store'});
-          if(current.ok){const state=await current.json() as FoundationCombatView;if('round' in state)battle=state;}
+          if(current.ok){const state=await current.json() as CombatStatusResponse;if('round' in state)battle=state;}
         }
       }
     }catch{errorMessage='Connection interrupted. Try again.';}
     finally{pending=false;}
   }
 
-  async function perform(action:FoundationAction){
+  async function perform(action:Action){
     const revision=battle?.revision;
     if(pending||revision===undefined||!battle||battle.status!=='active')return;
     pending=true;errorMessage='';
@@ -121,7 +123,7 @@
     try{
       const response=await fetch(api+'/turn',{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify({requestId:retryId,expectedRevision:revision,action})});
-      const result=await response.json() as FoundationCombatView&{error?:string;message?:string};
+      const result=await response.json() as CombatSnapshot&Failure;
       if(response.ok){
         // Feedback and sound react only to this one newly saved turn.
         const previous=battle;
@@ -133,7 +135,7 @@
         if(response.status===409){
           retryId=null;retrySignature=null;
           const current=await fetch(api,{cache:'no-store'});
-          if(current.ok){const state=await current.json() as FoundationCombatView;if('round' in state)battle=state;}
+          if(current.ok){const state=await current.json() as CombatStatusResponse;if('round' in state)battle=state;}
         }
         errorMessage=result.error==='stale_revision'?'The encounter changed in another tab; the saved turn has been reloaded.'
           :result.message??'The turn could not be saved: '+(result.error??response.status);

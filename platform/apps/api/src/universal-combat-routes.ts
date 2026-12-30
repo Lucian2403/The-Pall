@@ -16,8 +16,10 @@ import {auth} from './auth.js';
 import {developerToolsEnabled} from './developer-timing.js';
 import {CharacterConditionMissing} from './character-condition-store.js';
 import {healthEligibilityOf} from './character-health.js';
-import {FoundationCombatError,NPC_TEMPLATES,loadoutView,createActor} from '@the-pall/game-core/combat-foundation';
-import type {Action} from '@the-pall/game-core/combat-foundation';
+import {FoundationCombatError,NPC_TEMPLATES,REPOSITION_TARGETS,isAbilityId,loadoutView,createActor} from '@the-pall/game-core/combat-foundation';
+import type {
+  Action,CombatLoadoutResponse,CombatRecoveryResponse,CombatStatusResponse,RepositionTarget,
+} from '@the-pall/game-core/combat-foundation';
 import {
   grantFixtureLoadout,loadPlayerSetup,loadRecord,recoverFromDefeat,snapshot,startEncounter,submitAction,
 } from './universal-combat-store.js';
@@ -29,9 +31,10 @@ type SessionAccount={user:{id:string;emailVerified:boolean}}|null;
 type SessionResolver=(headers:IncomingHttpHeaders)=>Promise<SessionAccount>;
 type Turn={requestId:string;expectedRevision:number;action:Action};
 
-const ABILITY_IDS=['quick_cut','heavy_blow','thrust','crushing_blow','steady_shot'];
 const hasOnly=(o:Record<string,unknown>,keys:string[])=>Object.keys(o).sort().join(',')===[...keys].sort().join(',');
 const AMMO=/^[a-z][a-z0-9_]{2,63}$/;
+const isRepositionTarget=(value:unknown):value is RepositionTarget=>
+  (REPOSITION_TARGETS as readonly unknown[]).includes(value);
 
 /** No client override for speed, AI intent, damage, ammunition counts or outcomes. */
 export function parseAction(value:unknown):Action{
@@ -43,11 +46,11 @@ export function parseAction(value:unknown):Action{
       return {type:'attack',zone:a.zone};
     case 'ability':
       if(!hasOnly(a,['type','ability','zone'])||typeof a.zone!=='string'||!ZONE.test(a.zone)||
-         typeof a.ability!=='string'||!ABILITY_IDS.includes(a.ability))throw Error('invalid_action');
-      return {type:'ability',ability:a.ability as never,zone:a.zone};
+         !isAbilityId(a.ability))throw Error('invalid_action');
+      return {type:'ability',ability:a.ability,zone:a.zone};
     case 'reposition':
-      if(!hasOnly(a,['type','to'])||!['closer','farther','cover','leave_cover'].includes(a.to as string))throw Error('invalid_action');
-      return {type:'reposition',to:a.to as 'closer'};
+      if(!hasOnly(a,['type','to'])||!isRepositionTarget(a.to))throw Error('invalid_action');
+      return {type:'reposition',to:a.to};
     case 'recover':
       if(!hasOnly(a,['type','mode'])||(a.mode!=='breath'&&a.mode!=='nerves'))throw Error('invalid_action');
       return {type:'recover',mode:a.mode};
@@ -112,8 +115,8 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
       if(!await owned(db,req.params.id,g.session.user.id,false))return reply.code(404).send({error:'not_found'});
       const health=await healthEligibilityOf(db,req.params.id);
       const record=await loadRecord(db,req.params.id);
-      if(!record)return {active:false,health};
-      return {active:record.status==='active',...snapshot(record),health};
+      const body:CombatStatusResponse=record?{active:record.status==='active',...snapshot(record),health}:{active:false,health};
+      return body;
     }catch(error){
       if(databaseSetupError(error))return reply.code(503).send({error:'combat_schema_missing',setup:'npm run combat-foundation:migrate'});
       throw error;
@@ -132,9 +135,9 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
         return reply.code(404).send({error:'not_found'});}
       const {setup}=await loadPlayerSetup(db,req.params.id);
       const actor=createActor(setup);
-      const result=loadoutView(actor);
+      const body:CombatLoadoutResponse={...loadoutView(actor),injuries:actor.injuries,bleeding:actor.bleeds};
       await db.query('COMMIT');open=false;
-      return {...result,injuries:actor.injuries,bleeding:actor.bleeds};
+      return body;
     }catch(error){
       if(open){try{await db.query('ROLLBACK');}catch{/* original error */}}
       if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message});
@@ -212,7 +215,7 @@ export function registerUniversalCombatRoutes(app:FastifyInstance,options:{
       }
       const result=await recoverFromDefeat(db,req.params.id,destination,{expectedCost});
       const record=await loadRecord(db,req.params.id);
-      const response={...result,...snapshot(record!)};
+      const response:CombatRecoveryResponse={...result,...snapshot(record!)};
       await db.query(
         'INSERT INTO player_character_universal_combat_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
         [req.params.id,body.requestId,hash,JSON.stringify(response)]);

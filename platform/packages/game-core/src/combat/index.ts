@@ -15,7 +15,13 @@ export {
 } from './npc.js';
 export type {RuleCategory,RankedOption,Candidate} from './npc.js';
 export {combatView,abilitySection,weaponStats,protectionStats,loadoutView} from './view.js';
-export type {Tooltip,Inspector,InspectorLine,ActionEntry} from './view.js';
+export type {
+  Tooltip,Inspector,InspectorLine,ActionEntry,ActionGroup,AbilityEntry,AbilityZoneEntry,
+  CombatActorView,CombatView,WeaponStatsView,ProtectionView,LoadoutView,
+} from './view.js';
+export type {
+  ClinicQuote,CombatRecoveryView,CombatSnapshot,CombatStatusResponse,CombatRecoveryResponse,CombatLoadoutResponse,
+} from './contract.js';
 export {buildCodex} from './codex.js';
 export type {CodexSection,CodexTable} from './codex.js';
 export {FIXTURE_ITEMS,FIXTURE_WEAPONS,NPC_TEMPLATES,instantiateNpc} from './templates.js';

@@ -21,7 +21,8 @@ import {
   weaponOf,
 } from './rules.js';
 import {other} from './types.js';
-import type {Action,ActorState,EncounterState,Side,WeaponState} from './types.js';
+import type {Action,ActorState,CombatEvent,EncounterState,Side,StoredCombatEvent,WeaponState} from './types.js';
+import type {InjurySeverity} from './definitions.js';
 
 /** Stored JSON may reorder object keys, so zones display by aim penalty (Torso, Arms, Head). */
 const orderedZones=(a:ActorState)=>Object.keys(a.definition.anatomy.zones)
@@ -35,8 +36,50 @@ export type Tooltip={title:string;effect:string;expense:string[];requirements:st
 export type InspectorLine={label:string;value:string};
 export type Inspector={lines:InspectorLine[];hitChance:number|null;hitBreakdown:{label:string;pp:number}[];
   damage:{min:number;max:number}|null;stamina:number|null;speed:number|null;notes:string[]};
-export type ActionEntry={id:string;group:string;label:string;action:Action;enabled:boolean;
+export type ActionGroup='attack'|'defence'|'move'|'recover'|'focus'|'use'|'weapon'|'withdraw';
+export type ActionEntry={id:string;group:ActionGroup;label:string;action:Action;enabled:boolean;
   reason:string|null;code:string|null;tooltip:Tooltip;inspector:Inspector};
+export type AbilityZoneEntry={zone:string;label:string;enabled:boolean;inspector:Inspector;action:Action};
+export type AbilityEntry={id:AbilityId;label:string;effect:string;momentumCost:number;enabled:boolean;
+  reason:string|null;code:string|null;tooltip:Tooltip;zones:AbilityZoneEntry[]};
+export type CombatActorView={
+  name:string;hp:number;hpMax:number;ceiling:number;stamina:number;staminaMax:number;
+  composure:number;composureMax:number;fatigue:number;momentum:number;focusedTurnsRemaining:number;
+  injuries:{zone:string;label:string;severity:InjurySeverity}[];bleeding:number;bandages:number;cover:boolean;
+  weapon:{name:string;loaded:number|null;capacity:number|null;reserve:number|null;malfunction:boolean;condition:number};
+};
+/** Public encounter projection for the acting player. */
+export type CombatView={
+  schema:EncounterState['schema'];id:string;round:number;revision:number;
+  status:EncounterState['status'];outcome:EncounterState['outcome'];endReason:string|null;
+  distance:{key:Distance;label:string;index:number;levels:string[]};
+  terrain:{cover:boolean};
+  enemyIntent:{tell:string;signal:string}|null;
+  player:CombatActorView;enemy:CombatActorView;
+  actions:ActionEntry[];abilities:AbilityEntry[];
+  momentum:{value:number;cap:number};
+  /** The whole saved history (with round stories) and the events of the last resolved round. */
+  events:StoredCombatEvent[];turnEvents:CombatEvent[];
+  prototypeValues:{note:string;candidates:string[]};
+};
+type DamageValues={blunt:number;sharp:number;ballistic:number};
+export type WeaponStatsView={
+  name:string;family:string;damageType:string;attackProfile:string;specialization:string|null;rank:number;
+  accuracyPp:number;accuracyBreakdown:{label:string;pp:number}[];
+  damage:{min:number;max:number;baseMin:number;baseMax:number;strengthBonus:number;conditionPenalty:number};
+  stamina:{value:number;base:number;masteryReduction:number;attributeDiscount:number;handling:string};
+  speed:{value:number;base:number;mastery:number};
+  reach:{distance:Distance;label:string;grade:string;penaltyPp:number|null}[];
+  condition:{percent:number;usable:boolean};
+  ranged:null|{loaded:number;capacity:number;ammoType:string;malfunction:boolean;malfunctionPp:number};
+};
+export type ProtectionView={
+  zones:{zone:string;item:string|null;condition?:number;protection:DamageValues|null;full?:DamageValues}[];
+  guard:{base:number;melee:number;arrow:number;ballistic:number};
+  movement:{stamina:number;base:number;clothingMultiplier:number;bootDiscount:number;dexterityDiscount:number};
+  injuryImpairments:{accuracyPp:number;staminaMultiplier:number;speedPenalty:number};
+};
+export type LoadoutView={weapons:(WeaponStatsView&{instanceId:string;active:boolean})[];protection:ProtectionView};
 
 function availability(s:EncounterState,who:Side,action:Action){
   const check=legality(s,who,action);
@@ -150,7 +193,7 @@ function tooltipFor(s:EncounterState,who:Side,action:Action):Tooltip{
   }
 }
 
-function entry(s:EncounterState,who:Side,id:string,group:string,label:string,action:Action):ActionEntry{
+function entry(s:EncounterState,who:Side,id:string,group:ActionGroup,label:string,action:Action):ActionEntry{
   const av=availability(s,who,action);
   const inspector=action.type==='attack'?attackInspector(s,who,action.zone,null)
     :action.type==='ability'?attackInspector(s,who,action.zone,action.ability):emptyInspector();
@@ -158,12 +201,10 @@ function entry(s:EncounterState,who:Side,id:string,group:string,label:string,act
 }
 
 /** Learned, weapon-compatible abilities only; unavailable ones stay visible with a reason. */
-export function abilitySection(s:EncounterState,who:Side){
+export function abilitySection(s:EncounterState,who:Side):AbilityEntry[]{
   const foe=s[other(who)];
   const zones=orderedZones(foe);
-  const out:{id:AbilityId;label:string;effect:string;momentumCost:number;enabled:boolean;reason:string|null;
-    code:string|null;tooltip:Tooltip;
-    zones:{zone:string;label:string;enabled:boolean;inspector:Inspector;action:Action}[]}[]=[];
+  const out:AbilityEntry[]=[];
   for(const id of Object.keys(ABILITIES) as AbilityId[]){
     const status=abilityStatus(s,who,id);
     if(!status.visible)continue;
@@ -181,7 +222,7 @@ export function abilitySection(s:EncounterState,who:Side){
   return out;
 }
 
-function actorView(s:EncounterState,side:Side){
+function actorView(s:EncounterState,side:Side):CombatActorView{
   const a=s[side],w=weaponOf(a);
   return {
     name:a.definition.name,hp:a.hp,hpMax:a.definition.maxHealth,ceiling:a.ceiling,
@@ -198,7 +239,7 @@ function actorView(s:EncounterState,side:Side){
 }
 
 /** Public encounter projection for the acting player. */
-export function combatView(s:EncounterState,history:unknown[]=[]){
+export function combatView(s:EncounterState,history:StoredCombatEvent[]=[]):CombatView{
   const who:Side='player',player=s.player,foe=s.enemy;
   const zones=orderedZones(foe);
   const active=s.status==='active';
@@ -241,7 +282,7 @@ export function combatView(s:EncounterState,history:unknown[]=[]){
 }
 
 /** Effective stats of one weapon for the character/equipment panels, with breakdowns. */
-export function weaponStats(actor:ActorState,weapon:WeaponState){
+export function weaponStats(actor:ActorState,weapon:WeaponState):WeaponStatsView{
   const p=weapon.profile,rank=skillRank(actor,weapon);
   const attr=actor.definition.attributes;
   const strength=p.strengthDamage?strengthDamageBonus(attr.STR):0;
@@ -270,7 +311,7 @@ export function weaponStats(actor:ActorState,weapon:WeaponState){
 }
 
 /** Armour, protection and movement for the character/equipment panels. */
-export function protectionStats(actor:ActorState){
+export function protectionStats(actor:ActorState):ProtectionView{
   const cover=(zone:string)=>{
     const item=armourCovering(actor,zone);
     if(!item)return {zone,item:null,protection:null};
@@ -294,7 +335,7 @@ export function protectionStats(actor:ActorState){
   };
 }
 
-export const loadoutView=(actor:ActorState)=>({
+export const loadoutView=(actor:ActorState):LoadoutView=>({
   weapons:actor.weapons.map(w=>({instanceId:w.instanceId,active:w.instanceId===actor.activeWeapon,...weaponStats(actor,w)})),
   protection:protectionStats(actor),
 });

@@ -8,14 +8,13 @@
   import type {CombatFloatingFeedback} from '$lib/millhand-combat-feedback';
   import type {CombatEventView} from '$lib/millhand-combat-model';
   import type {
-    CombatActionEntry,CombatAbilityEntry,CombatActorSummary,CombatTooltipData,
-    FoundationAction,FoundationCombatView,
-  } from '$lib/universal-combat-model';
+    AbilityEntry,Action,ActionEntry,ActionGroup,CombatActorView,CombatSnapshot,Tooltip,
+  } from '@the-pall/game-core/combat-foundation';
   import {SEVERITY_LABEL,percentWidth} from '$lib/universal-combat-model';
 
   let {view,pending,errorMessage,perform,characterId,recover,feedback=[],coins=0}:{
-    view:FoundationCombatView;pending:boolean;errorMessage:string;characterId:string;
-    perform:(action:FoundationAction)=>Promise<void>;
+    view:CombatSnapshot;pending:boolean;errorMessage:string;characterId:string;
+    perform:(action:Action)=>Promise<void>;
     recover:(destination:'home'|'clinic',expectedCost?:number)=>Promise<void>;
     feedback?:CombatFloatingFeedback[];coins?:number;
   }=$props();
@@ -25,7 +24,7 @@
 
   // The established hotbar: same icons, tile size and Confirm control as the earlier fights.
   const iconBase='/ui-kit/combat-actions/';
-  type GroupId='attack'|'special'|'defence'|'move'|'recover'|'focus'|'weapon'|'use'|'withdraw';
+  type GroupId=ActionGroup|'special';
   type Tile={id:GroupId;label:string;title:string;asset?:string;art?:string;symbol?:string};
   const ended=$derived(view.status==='finished');
   const entriesOf=(id:GroupId)=>view.actions.filter(a=>a.group===id);
@@ -52,24 +51,24 @@
   let abilityZone=$state('torso');
   let detailsOpen=$state(false);
 
-  const ability=$derived<CombatAbilityEntry|null>(group==='special'
+  const ability=$derived<AbilityEntry|null>(group==='special'
     ?(view.abilities.find(a=>a.id===abilityId)??view.abilities[0]??null):null);
   const zoneEntry=$derived(ability?(ability.zones.find(z=>z.zone===abilityZone)??ability.zones[0]):null);
-  const selectedEntry=$derived<CombatActionEntry|null>(group==='special'?null
+  const selectedEntry=$derived<ActionEntry|null>(group==='special'?null
     :(view.actions.find(a=>a.id===entryId&&a.group===group)??entriesOf(group)[0]??null));
-  const selectedAction=$derived<FoundationAction|null>(zoneEntry?zoneEntry.action:selectedEntry?.action??null);
+  const selectedAction=$derived<Action|null>(zoneEntry?zoneEntry.action:selectedEntry?.action??null);
   const selectedEnabled=$derived(ability?(ability.enabled&&!!zoneEntry?.enabled):selectedEntry?.enabled??false);
   const selectedReason=$derived(ability?(ability.reason??(zoneEntry&&!zoneEntry.enabled?'That target cannot be reached.':null))
     :selectedEntry?.reason??null);
   const selectedCode=$derived(ability?ability.code:selectedEntry?.code??null);
   const selectedTitle=$derived(ability?`${ability.label} — ${zoneEntry?.label??''}`:selectedEntry?.tooltip.title??'');
-  const selectedTip=$derived<CombatTooltipData|null>(ability?ability.tooltip:selectedEntry?.tooltip??null);
+  const selectedTip=$derived<Tooltip|null>(ability?ability.tooltip:selectedEntry?.tooltip??null);
   const inspector=$derived(zoneEntry?zoneEntry.inspector:selectedEntry?.inspector??null);
   const activeTile=$derived(tiles.find(t=>t.id===group));
   const unavailableGroup=(id:GroupId)=>id==='special'
     ?!view.abilities.some(a=>a.enabled):!entriesOf(id).some(e=>e.enabled);
   // A tile summarises its group; a single-choice group shows that choice's own tooltip.
-  function tileTip(tile:Tile):CombatTooltipData{
+  function tileTip(tile:Tile):Tooltip{
     const entries=entriesOf(tile.id);
     if(tile.id==='special'){
       const any=view.abilities.find(a=>a.enabled);
@@ -92,8 +91,8 @@
     const list=entriesOf(id);
     entryId=(list.find(e=>e.enabled)??list[0])?.id??entryId;
   }
-  function chooseEntry(entry:CombatActionEntry){group=entry.group as GroupId;entryId=entry.id;}
-  function chooseAbility(next:CombatAbilityEntry){abilityId=next.id;}
+  function chooseEntry(entry:ActionEntry){group=entry.group;entryId=entry.id;}
+  function chooseAbility(next:AbilityEntry){abilityId=next.id;}
   // An empty firearm gives audible feedback only: nothing is submitted, so no turn is spent.
   function commit(){
     if(pending||!selectedAction)return;
@@ -118,7 +117,7 @@
     event.preventDefault();chooseGroup(tile.id);
   }
 
-  const resources=(a:CombatActorSummary)=>[
+  const resources=(a:CombatActorView)=>[
     {key:'stamina',label:'Stamina',value:a.stamina,max:a.staminaMax},
     {key:'composure',label:'Composure',value:a.composure,max:a.composureMax},
     {key:'fatigue',label:'Fatigue',value:a.fatigue,max:100},
@@ -133,13 +132,13 @@
     :{up:'/characters/flint/flint-standing.webp',down:'/characters/flint/flint-defeated.webp'});
   const opponentDown=$derived(ended&&view.outcome==='victory');
   const chronicle=$derived(view.events.filter(e=>e.kind!=='intent') as unknown as CombatEventView[]);
-  const hasReserve=(a:CombatActorSummary)=>a.weapon.loaded!==null;
+  const hasReserve=(a:CombatActorView)=>a.weapon.loaded!==null;
   const experience=$derived(view.settlement?.experience);
 </script>
 
 <svelte:window onkeydown={hotkey}/>
 
-{#snippet fighter(actor:CombatActorSummary,title:string,opponent:boolean)}
+{#snippet fighter(actor:CombatActorView,title:string,opponent:boolean)}
   <div class="fighter" class:opponent data-testid={opponent?'enemy-card':'player-card'}>
     <div class="fighter-top">
       <h3>{title}</h3>

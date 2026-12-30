@@ -14,6 +14,7 @@ This note records where each approved section lives, which values are still bala
 | Encounter engine, initiative, settlement | `…/combat/engine.ts` |
 | Contextual NPC decisions (30 rules, 8 categories) | `…/combat/npc.ts` |
 | Tooltips, inspector, ability section, equipment numbers | `…/combat/view.ts` |
+| Shared API ↔ browser contracts (actions, events, round stories, views, route responses); the API annotates its responses with them and the web imports them type-only, so neither redeclares them | `…/combat/types.ts`, `view.ts`, `contract.ts` |
 | Codex content (generated from the definitions) | `…/combat/codex.ts`, route `/codex` |
 | Fixture items and practice opponents (development only) | `…/combat/templates.ts` |
 | Persistence | migration `0041_universal_combat_foundation.sql`, `apps/api/src/universal-combat-store.ts`, `universal-combat-routes.ts` |

@@ -4,13 +4,9 @@
  */
 import {hitLocationPhrase} from '@the-pall/game-core/combat-v0.5.1';
 import type {CombatEvent,CombatState} from '@the-pall/game-core/combat-v0.5.1';
+import type {CombatRoundStory} from '@the-pall/game-core/combat-foundation';
 import type {StoryCombatEvent,NarrationFacts} from './combat-narration.js';
 
-export type CombatRoundStory={
-  version:3;round:number;encounterId:string;line:string;detail?:string;
-  eventRefs:number[];tactical:string[];
-  actions:Array<{actorId:string;targetId?:string;kind:string;eventRef:number;actionId?:string}>;
-};
 /** The encounter facts the round narrator reads. The v0.5.1 fights pass their whole state;
  * the Universal Combat Foundation passes exactly these fields. */
 type NarratedActor={hp:number;weapon:{label?:string;unarmed?:boolean}};
