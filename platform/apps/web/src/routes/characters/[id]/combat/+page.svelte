@@ -5,7 +5,7 @@
   import TutorialShell from '$lib/TutorialShell.svelte';
   import type {FinaleOrigin} from '$lib/shared-finale-origins';
   import UniversalCombatScene from '$lib/UniversalCombatScene.svelte';
-  import type {HealthEligibility} from '@the-pall/game-core';
+  import {healthEligibility,type HealthEligibility} from '@the-pall/game-core';
   import type {Action,CombatRecoveryResponse,CombatSnapshot,CombatStatusResponse} from '@the-pall/game-core/combat-foundation';
   import {NPC_TEMPLATES} from '@the-pall/game-core/combat-foundation';
   import {claimCombatSfx,playCombatSfx} from '$lib/pall-audio';
@@ -34,10 +34,16 @@
   let practice=$state(true);
   let health=$state<HealthEligibility|null>(null);
 
-  /** The server's answer on whether a fight may begin (at least 15% of maximum Health). */
-  async function loadHealth(){
-    const response=await fetch(api,{cache:'no-store'});
-    if(response.ok)health=(await response.json() as CombatStatusResponse).health;
+  function updateHealth(){
+    if(character)health=healthEligibility(character.health.current,character.health.maximum);
+  }
+
+  async function reloadEncounter(){
+    const current=await fetch(api,{cache:'no-store'});
+    if(!current.ok)return;
+    const state=await current.json() as CombatStatusResponse;
+    health=state.health;
+    if('round' in state&&state.revision>=(battle?.revision??0))battle=state;
   }
 
   async function refresh(){
@@ -63,10 +69,7 @@
   // An inventory Equip during a fight is the Switch action: reload the saved encounter silently.
   async function syncAfterInventory(){
     if(!battle||battle.status!=='active'||pending)return;
-    const current=await fetch(api,{cache:'no-store'});
-    if(!current.ok)return;
-    const state=await current.json() as CombatStatusResponse;
-    if('round' in state&&state.revision>=(battle?.revision??0))battle=state;
+    await reloadEncounter();
   }
   onMount(()=>{
     const releaseCombatSfx=claimCombatSfx();
@@ -101,13 +104,12 @@
         battle=result;
         const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
         if(person.ok)character=(await person.json() as {character:Character}).character;
-        await loadHealth();
+        updateHealth();
       }else{
         errorMessage=result.message??'Recovery failed: '+(result.error??response.status);
         // A changed price or purse: show the current authoritative numbers.
         if(result.error==='price_changed'||result.error==='insufficient_coins'){
-          const current=await fetch(api,{cache:'no-store'});
-          if(current.ok){const state=await current.json() as CombatStatusResponse;if('round' in state)battle=state;}
+          await reloadEncounter();
         }
       }
     }catch{errorMessage='Connection interrupted. Try again.';}
@@ -134,8 +136,7 @@
       }else{
         if(response.status===409){
           retryId=null;retrySignature=null;
-          const current=await fetch(api,{cache:'no-store'});
-          if(current.ok){const state=await current.json() as CombatStatusResponse;if('round' in state)battle=state;}
+          await reloadEncounter();
         }
         errorMessage=result.error==='stale_revision'?'The encounter changed in another tab; the saved turn has been reloaded.'
           :result.message??'The turn could not be saved: '+(result.error??response.status);
