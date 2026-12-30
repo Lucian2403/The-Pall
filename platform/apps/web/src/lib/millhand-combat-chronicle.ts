@@ -86,7 +86,8 @@ export function combatRoundResults(
     }
     parts.push(tag);
   }
-  return parts.join(' · ');
+  // Previously saved round stories may contain unrounded values. Format the display only.
+  return parts.join(' · ').replace(/\b\d+\.\d+\b/g,value=>String(Number(Number(value).toFixed(2))));
 }
 
 /** Event presentation is separate from the saved engine record.
