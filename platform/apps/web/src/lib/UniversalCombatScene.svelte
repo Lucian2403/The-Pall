@@ -121,7 +121,7 @@
     {key:'stamina',label:'Stamina',value:a.stamina,max:a.staminaMax},
     {key:'composure',label:'Composure',value:a.composure,max:a.composureMax},
     {key:'fatigue',label:'Fatigue',value:a.fatigue,max:100},
-    {key:'momentum',label:'Momentum',value:a.momentum,max:100},
+    {key:'momentum',label:'Momentum',value:a.momentum,max:view.momentum.cap},
   ];
   const outcomeText=$derived(view.outcome==='victory'
     ?(view.endReason==='surrendered'?`${view.enemy.name} yields.`:view.endReason==='withdrew'?`${view.enemy.name} leaves the fight.`:`${view.enemy.name} can no longer continue.`)
