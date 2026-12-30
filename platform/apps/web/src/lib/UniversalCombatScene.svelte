@@ -306,7 +306,8 @@
   {#snippet panel()}
   <div class="combat-console">
     {#if detailsOpen&&!ended}
-      <div id="combat-action-inspector" class="inspector-slot"><CombatInspector title={selectedTitle||'—'} {inspector}/></div>
+      <div id="combat-action-inspector" class="inspector-slot"><CombatInspector title={selectedTitle||'—'} {inspector} costs={selectedTip?.expense??[]}
+          available={selectedEnabled} reason={selectedReason} effect={ability?.effect??(inspector?.damage?null:selectedTip?.effect??null)}/></div>
     {/if}
     <CombatRoundChronicle events={chronicle}
       emptyText={`${view.enemy.name} stands ready. The first turn has not been committed.`}/>
