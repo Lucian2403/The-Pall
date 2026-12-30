@@ -1,7 +1,7 @@
 /** The one Clinic treatment. Defeat recovery and the ordinary Clinic "Seek Treatment" both call it, so the price,
  * the benefits and the transaction cannot drift apart. Callers hold the character row lock in an open transaction. */
 import type pg from 'pg';
-import {clinicTreatmentCost} from '@the-pall/game-core';
+import {clinicTreatmentQuote} from '@the-pall/game-core';
 import {ConditionSession} from './character-condition-service.js';
 import {readHealth,readWounds} from './character-health.js';
 import {readCharacterCondition} from './character-condition-store.js';
@@ -28,10 +28,9 @@ export async function clinicCondition(db:Db,id:string){
 
 /** The shared price and whether there is anything to treat, from one saved condition. */
 export function clinicOffer(condition:ClinicCondition){
-  const missingHealth=Math.max(0,condition.health.maximum-condition.health.current);
-  const {injuries,bleeding}=condition;
-  return {cost:clinicTreatmentCost(missingHealth,injuries),missingHealth,injuryCount:injuries,bleeding,
-    needed:missingHealth>0||injuries>0||bleeding>0};
+  const {health,injuries,bleeding}=condition;
+  const quote=clinicTreatmentQuote(health,injuries);
+  return {...quote,bleeding,needed:quote.missingHealth>0||injuries>0||bleeding>0};
 }
 
 /** Health, Stamina and Composure to maximum, Fatigue to zero, injuries and bleeding treated. Stress is untouched.
