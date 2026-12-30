@@ -1,7 +1,7 @@
 /** Shared, server-authoritative Health reads for recovery rules and activity eligibility.
  * Callers hold the character row lock in an open transaction. */
 import type pg from 'pg';
-import {healthEligibility,clinicTreatmentCost} from '@the-pall/game-core';
+import {healthEligibility} from '@the-pall/game-core';
 import type {HealthEligibility,HealthRestrictedActivity,WoundSample} from '@the-pall/game-core';
 
 type Db=pg.PoolClient|pg.Pool;
@@ -48,12 +48,4 @@ export async function assertMinimumHealth(db:Db,id:string,activity:HealthRestric
   const eligibility=await healthEligibilityOf(db,id);
   if(!eligibility.ok)throw new HealthTooLow(eligibility,activity);
   return eligibility;
-}
-
-/** Clinic price from the saved Health and injuries (not from anything the browser sends). */
-export async function clinicQuote(db:Db,id:string){
-  const health=await readHealth(db,id);
-  const {injuries}=await woundCounts(db,id);
-  const missingHealth=Math.max(0,health.maximum-health.current);
-  return {cost:clinicTreatmentCost(missingHealth,injuries),missingHealth,injuryCount:injuries};
 }

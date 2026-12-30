@@ -375,12 +375,13 @@ export function registerFreePlayRoutes(app:FastifyInstance,options:{
    if(!unlocked(found.rows[0]))return reply.code(409).send({error:'free_play_not_unlocked'});
    const activity=await settleActivity(db,req.params.id,options.testClock?.());
    const blocked=await clinicBlocked(db,req.params.id,activity,new Date(activity.serverNow));
-   const offer=await clinicOffer(db,req.params.id);
+   const condition=await clinicCondition(db,req.params.id);
+   const offer=clinicOffer(condition);
    const coins=Number((await db.query<{coins:string|number}>('SELECT coins FROM player_characters WHERE id=$1',[req.params.id])).rows[0].coins);
    await db.query('COMMIT');open=false;
    return {available:blocked===null,reason:blocked?clinicRefusal[blocked]:offer.needed?null:'You have no wounds or missing Health to treat.',
     needed:offer.needed,cost:offer.cost,missingHealth:offer.missingHealth,injuryCount:offer.injuryCount,bleeding:offer.bleeding,coins,
-    affordable:coins>=offer.cost,condition:await clinicCondition(db,req.params.id)};
+    affordable:coins>=offer.cost,condition};
   }catch(error){
    if(error instanceof CharacterConditionMissing)return reply.code(503).send({error:error.message,setup:'npm run condition:migrate'});
    if(schemaMissing(error))return reply.code(503).send({error:'clinic_schema_missing'});

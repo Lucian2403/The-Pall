@@ -15,7 +15,9 @@ import {insertProgression,loadActiveProgression} from '../apps/api/src/character
 import {registerUniversalCombatRoutes} from '../apps/api/src/universal-combat-routes.ts';
 import {registerInventoryRoutes} from '../apps/api/src/inventory-routes.ts';
 import {registerTutorialHomeRoutes} from '../apps/api/src/tutorial-home-routes.ts';
-import {combatBlocks} from '../apps/api/src/universal-combat-store.ts';
+import {combatBlocks,startEncounter} from '../apps/api/src/universal-combat-store.ts';
+import {treatAtClinic} from '../apps/api/src/clinic-treatment.ts';
+import {settleActivity} from '../apps/api/src/activity-engine.ts';
 import {ConditionActivityRuntime} from '../apps/api/src/condition-activity-runtime.ts';
 import {clinicTreatmentCost,minimumHealthToAct,statusDeadline} from '@the-pall/game-core';
 import {registerFreePlayRoutes} from '../apps/api/src/free-play-routes.ts';
@@ -712,13 +714,16 @@ test('the Health threshold does not apply to Rest, travel, trading, dialogue or 
   // Inventory management works at 1 Health.
   const inventory=await call('GET',`/api/characters/${id}/inventory`);
   assert.equal(inventory.status,200);
-  // The shared gate is used by employment and combat only.
+  // The shared gate (the healthEligibility rule, read from the database or applied to Health already read in the
+  // same transaction) is used by employment and combat only.
   const read=(f:string)=>readFileSync(resolve(import.meta.dirname,'../apps/api/src/'+f),'utf8');
+  const gate=/\bhealthEligibility(Of)?\(/;
   const users=['employment-service.ts','universal-combat-store.ts'];
-  for(const f of users)assert.match(read(f),/healthEligibilityOf/,f);
+  for(const f of users)assert.match(read(f),gate,f);
   for(const f of ['city-travel.ts','inventory-routes.ts','tutorial-home-routes.ts','condition-activity-runtime.ts','character-routes.ts'])
-    assert.doesNotMatch(read(f),/healthEligibilityOf|assertMinimumHealth/,f);
+    assert.doesNotMatch(read(f),new RegExp(gate.source+'|assertMinimumHealth'),f);
   assert.match(read('employment-service.ts'),/employment_health_too_low/);
+  assert.match(read('universal-combat-store.ts'),/'health_too_low'/);
   assert.match(read('free-play-routes.ts'),/\^\(employment_/);       // surfaced as a 409 with its code
 });
 
@@ -908,4 +913,68 @@ test('bleeding stops the regeneration schedule; Health never exceeds the maximum
   const full=await newCharacter();
   const none=await statusAt(full,new Date());
   assert.deepEqual([none.health!.current,none.health!.maximum,none.health!.nextAt],[50,50,null]);
+});
+
+/* ---------- One read of Health and wounds per step ---------- */
+/** Runs `work` in one locked transaction and counts the Health, wound and condition reads it issues. */
+async function countReads<T>(id:string,work:(db:pg.PoolClient)=>Promise<T>){
+  const db=await pool.connect();
+  const counts={health:0,wounds:0,condition:0};
+  const query=db.query.bind(db) as (...args:unknown[])=>Promise<unknown>;
+  const counted=(text:unknown,...rest:unknown[])=>{
+    const sql=typeof text==='string'?text:String((text as {text?:string}|null)?.text??'');
+    if(/^\s*SELECT[\s\S]*\bcurrent_health\b[\s\S]*\bFROM player_characters\b/i.test(sql))counts.health++;
+    if(/^\s*SELECT[\s\S]*\bFROM player_character_combat_wounds\b/i.test(sql))counts.wounds++;
+    if(/^\s*SELECT[\s\S]*\bFROM player_character_condition\b/i.test(sql))counts.condition++;
+    return query(text,...rest);
+  };
+  Object.assign(db,{query:counted});
+  try{
+    await query('BEGIN');
+    await query('SELECT id FROM player_characters WHERE id=$1 FOR UPDATE',[id]);
+    const result=await work(db);
+    await query('COMMIT');
+    return {result,counts};
+  }catch(error){await query('ROLLBACK');throw error;}
+  finally{delete (db as {query?:unknown}).query;db.release();}
+}
+
+test('a status read reads Health and the wounds once each, also while Home Rest regenerates Health',async()=>{
+  const id=await newCharacter();
+  await fullCondition(id);
+  await pool.query('UPDATE player_characters SET current_health=30 WHERE id=$1',[id]);
+  await setWounds(id,[{zone:'arms',severity:'minor',source:'blunt',round:1}],[]);
+  const t0=new Date();
+  await runtimeAt(id,t0,async rt=>{await startRest(rt);});
+  const db=await pool.connect();
+  let snapshot;
+  try{
+    await db.query('BEGIN');
+    snapshot=await (await ConditionActivityRuntime.open(db as never,id,new Date(t0.getTime()+90_000))).flush();
+    await db.query('COMMIT');
+  }finally{db.release();}
+  const {result,counts}=await countReads(id,tx=>activityStatus(tx,id,snapshot));
+  assert.ok(result.health?.nextAt,'the Rest regeneration path ran');
+  assert.equal(result.wounds?.injuries.length,1);
+  assert.deepEqual([counts.health,counts.wounds],[1,1]);
+});
+
+test('Clinic treatment reads Health and the wounds once before and once after, and still charges once',async()=>{
+  const id=await newCharacter();
+  await hurt(id,100,30);
+  const {result,counts}=await countReads(id,tx=>treatAtClinic(tx,id,{expectedCost:8}));
+  assert.deepEqual([result.fee,result.coins,result.before.health.current,result.after.health.current],[8,92,30,50]);
+  assert.deepEqual([counts.health,counts.wounds],[2,2]);
+});
+
+test('starting a fight reads the combatant once and reuses the condition the activity settlement reconciled',async()=>{
+  const id=await newCharacter();
+  await loadout(id);
+  // The activity settlement that starting a fight performs, on its own, as the reference.
+  const settled=(await countReads(id,tx=>settleActivity(tx,id))).counts;
+  const {result,counts}=await countReads(id,tx=>startEncounter(tx,id,{
+    encounterId:'count-'+id.slice(0,8),template:'practice-dagger',seed:7,practice:true}));
+  assert.equal(result.state.status,'active');
+  assert.equal(counts.condition,settled.condition,'the condition is reconciled once, by the activity settlement');
+  assert.equal(counts.health,settled.health+1,'one more Health read: the combatant row, which also decides eligibility');
 });

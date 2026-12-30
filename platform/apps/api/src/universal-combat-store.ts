@@ -7,7 +7,7 @@
  * character-first lock hierarchy used by inventory and the onboarding combat).
  */
 import type pg from 'pg';
-import {CONDITION_UNITS_PER_POINT,accumulateXp,clinicTreatmentCost,rawMajorLevel} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT,accumulateXp,clinicTreatmentCost,healthEligibility,rawMajorLevel} from '@the-pall/game-core';
 import {
   HUMAN_ANATOMY_FOUNDATION,FIXTURE_ITEMS,FoundationCombatError,NPC_TEMPLATES,
   combatView,instantiateNpc,newEncounter,settlementOf,step,
@@ -20,7 +20,6 @@ import {ConditionSession} from './character-condition-service.js';
 import {narrateFoundationHistory} from './universal-combat-narration.js';
 import {settleActivity} from './activity-engine.js';
 import {activityRunning} from '@the-pall/game-core';
-import {healthEligibilityOf} from './character-health.js';
 import {treatAtClinic,ClinicTreatmentError} from './clinic-treatment.js';
 import {HOME_ID} from './shared-home-state.js';
 import {loadActiveProgression,progressionActive,writeProgression} from './character-progression-store.js';
@@ -72,16 +71,28 @@ export const combatBlocks=async(db:Pick<pg.PoolClient,'query'>,id:string)=>{
     AND (status='active' OR recovery_state='pending')`,[id])).rowCount===1;
 };
 
-/** The persistent character as a combatant. Nothing is refilled or repaired. */
-export async function loadPlayerSetup(db:Db,id:string):Promise<{setup:ActorSetup;itemRows:ItemRow[]}>{
+type ConditionPoints={stamina:number;composure:number;fatigue:number};
+
+/** Bring the saved condition up to now and return it in points (the combat scale). */
+async function reconciledCondition(db:Db,id:string):Promise<ConditionPoints>{
+  const session=await ConditionSession.open(db,id);
+  session.reconcileToNow('passive');
+  await session.flush();
+  const c=session.condition,U=CONDITION_UNITS_PER_POINT;
+  return {stamina:c.stamina/U,composure:c.composure/U,fatigue:(c.fatigue+c.fatigueRemainder/4)/U};
+}
+
+/** The persistent character as a combatant. Nothing is refilled or repaired.
+ * A caller that has just settled the character's activity passes the condition it reconciled,
+ * so it is not reconciled a second time in the same transaction. */
+export async function loadPlayerSetup(db:Db,id:string,options:{condition?:ConditionPoints}={}):Promise<{
+  setup:ActorSetup;itemRows:ItemRow[];health:{current:number;maximum:number};
+}>{
   const character=(await db.query<{name:string;str:number;dex:number;intel:number;res:number;
     max_health:number;current_health:number}>(
     'SELECT name,str,dex,intel,res,max_health,current_health FROM player_characters WHERE id=$1',[id])).rows[0];
   if(!character)throw new FoundationCombatError('Character not found','not_found');
-  const session=await ConditionSession.open(db,id);
-  session.reconcileToNow('passive');
-  await session.flush();
-  const condition=session.condition;
+  const condition=options.condition??await reconciledCondition(db,id);
   const progression=await progressionActive(db)?(await loadActiveProgression(db,id)).state.rank:null;
   const rank=(name:'Melee'|'Pistols'|'Rifles'|'Defense')=>progression?progression[name]:0;
   const itemRows=(await db.query<ItemRow>(itemSelect,[id])).rows;
@@ -106,15 +117,13 @@ export async function loadPlayerSetup(db:Db,id:string):Promise<{setup:ActorSetup
   const bandages=(await db.query<{n:string}>(
     `SELECT COALESCE(SUM(quantity),0)::text AS n FROM player_character_item_instances
      WHERE character_id=$1 AND item_code=$2 AND location='pack'`,[id,BANDAGE_ITEM_CODE])).rows[0].n;
-  const U=CONDITION_UNITS_PER_POINT;
-  return {itemRows,setup:{
+  return {itemRows,health:{current:character.current_health,maximum:character.max_health},setup:{
     definition:{id,name:character.name,kind:'player',
       attributes:{STR:character.str,DEX:character.dex,INT:character.intel,RES:character.res},
       skills:{Melee:rank('Melee'),Pistols:rank('Pistols'),Rifles:rank('Rifles'),Defense:rank('Defense')},
       maxHealth:character.max_health,maxStamina:100,maxComposure:100,anatomy:HUMAN_ANATOMY_FOUNDATION},
     current:{hp:character.current_health,ceiling:character.max_health,
-      stamina:condition.stamina/U,composure:condition.composure/U,
-      fatigue:(condition.fatigue+condition.fatigueRemainder/4)/U,
+      stamina:condition.stamina,composure:condition.composure,fatigue:condition.fatigue,
       injuries:wounds?.injuries??[],bleeds:wounds?.bleeds??[],bandages:Number(bandages)},
     weapons,activeWeapon:slotOf('primary_weapon')??slotOf('secondary_weapon')??null,armour,ammunition}};
 }
@@ -180,9 +189,9 @@ export async function startEncounter(db:Db,id:string,options:{
       AND destination_id IS NOT NULL AND arrives_at>clock_timestamp()`,[id]);
     if(journey.rowCount)throw new FoundationCombatError('You are travelling','travelling');
   }
-  const {setup}=await loadPlayerSetup(db,id);
+  const {setup,health}=await loadPlayerSetup(db,id,{condition:activity.conditionSample?.values});
   // Shared eligibility with employment and crafting: at least 15% of maximum Health.
-  const eligibility=await healthEligibilityOf(db,id);
+  const eligibility=healthEligibility(health.current,health.maximum);
   if(!eligibility.ok)throw new FoundationCombatError(eligibility.reason!,'health_too_low');
   const enemy=instantiateNpc(options.template,options.seed);
   const state=newEncounter({id:options.encounterId,seed:options.seed,distance:options.distance??'near',
