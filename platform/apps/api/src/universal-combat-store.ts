@@ -7,7 +7,7 @@
  * character-first lock hierarchy used by inventory and the onboarding combat).
  */
 import type pg from 'pg';
-import {CONDITION_UNITS_PER_POINT,accumulateXp,clinicTreatmentCost,healthEligibility,rawMajorLevel} from '@the-pall/game-core';
+import {CONDITION_UNITS_PER_POINT,accumulateXp,clinicTreatmentQuote,healthEligibility,rawMajorLevel} from '@the-pall/game-core';
 import {
   HUMAN_ANATOMY_FOUNDATION,FIXTURE_ITEMS,FoundationCombatError,NPC_TEMPLATES,
   combatView,instantiateNpc,newEncounter,settlementOf,step,
@@ -370,9 +370,7 @@ export async function recoverFromDefeat(db:Db,id:string,destination:RecoveryDest
 function clinicTreatment(record:CombatRecord):ClinicQuote|null{
   const settled=record.settlement;
   if(!settled)return null;
-  const missingHealth=Math.max(0,record.state.player.definition.maxHealth-settled.state.hp);
-  const injuryCount=settled.state.injuries.length;
-  return {cost:clinicTreatmentCost(missingHealth,injuryCount),missingHealth,injuryCount};
+  return clinicTreatmentQuote({current:settled.state.hp,maximum:record.state.player.definition.maxHealth},settled.state.injuries.length);
 }
 
 export function snapshot(record:CombatRecord):CombatSnapshot{
