@@ -56,6 +56,8 @@ export async function runCoalBrowser(characterId,advance,audit){
   };
   const workplace=audit?.workplace??'depot',workplaceName=audit?.workplaceName??'Depot',expectedConfigurations=audit?.configurations??3;
   const records=audit?.family==='checking-delivery-records',salvage=audit?.family==='strip-condemned-pump',dressings=audit?.family==='morning-dressings';
+ // Claudia's conversation button is "Ask for work"; every depot and yard employer uses "Request Work".
+ const requestWork=dressings?'Ask for work':'Request Work';
    // Character-sheet physical ID differs from the employer-facing Clinic label.
    const physicalLocation=workplace==='clinic'?'Clinic':workplaceName;
   const depotReady=async()=>{await until(()=>evalJS(`!!document.querySelector('.employment-location')&&document.querySelector('.chapter-location')?.textContent.trim()===${JSON.stringify(workplaceName)}`),workplaceName+' scene');if(workplace==='mechanical-yard'&&!salvage)await until(()=>evalJS("(()=>{const s=document.querySelector('.employment-location'),e=s?.querySelector('img.environment'),p=s?.querySelector('img.portrait');return e?.complete&&e.naturalWidth===1671&&e.naturalHeight===941&&p?.complete&&p.naturalWidth===1024&&p.naturalHeight===1536&&e.getBoundingClientRect().width>0&&p.getBoundingClientRect().height>0&&new URL(e.src).pathname==='/locations/employment/pump/steam-pump-maintenance-yard.webp'&&new URL(p.src).pathname==='/characters/maintenance-foreman/maintenance-foreman.webp'})()"),workplaceName+' owner images loaded');
@@ -92,7 +94,7 @@ export async function runCoalBrowser(characterId,advance,audit){
   // Both employment destinations own the same one-loop Depot recording, never
   // a second Pump-only soundscape. The real browser builds the audio element.
   await until(()=>evalJS(dressings?"(window.clinicTracks??[]).length===1&&window.clinicTracks[0].loop===true":"window.depotTracks.length===1&&window.depotTracks[0].loop===true"),workplaceName+' approved ambience owner');
-  await text('Request Work');
+  await text(requestWork);
   if(workplace==='depot')await clerkReady();
   if(audit){
    let checked=0,networkGap=null,ordinaryChecked=0;const configurations=new Set();
@@ -140,7 +142,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     }else{
      if(records)await chooseEmployer('Ruth Porter');
      if(salvage){await button('Strip a Condemned Pump');await salvageReady();}
-     await button('Request Work');await text('Accept Job');
+     await button(requestWork);await text('Accept Job');
      offered=(await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`)).direct;
      if(records)assert.equal(offered.employer,'delivery-clerk');if(salvage)assert.equal(offered.employer,'salvage-foreman');if(dressings)assert.equal(offered.employer,'claudia-cyka');
     }
@@ -172,7 +174,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.deepEqual(persisted.preparation,{equipment:selected,approach:'rushed'});
     const selection=persisted.active.selection;
     assert.equal(await decision(),null);
-    if(selection.kind==='none'){advance(duration);await reload();await text('Request Work');continue;}
+    if(selection.kind==='none'){advance(duration);await reload();await text(requestWork);continue;}
     assert.equal(Number(persisted.work.checkpoint_ms),10000);
     advance(9999);
     const pre=await evalJS(`fetch(${JSON.stringify(endpoint)}).then(r=>r.json())`);
@@ -212,7 +214,7 @@ export async function runCoalBrowser(characterId,advance,audit){
     assert.ok(feedback);assert.doesNotMatch(feedback,/Additional time|spent:|usable work|Irreversible loss|Correction required/);
     await navigateLink('Character');await characterReady(physicalLocation);await currentScene();await depotReady();
     assert.equal(await evalJS("document.querySelector('[aria-label=\"Incident outcome\"]')?.innerText"),feedback);
-    advance(duration-10000);await reload();await text('Request Work');checked++;
+    advance(duration-10000);await reload();await text(requestWork);checked++;
     console.log('INCIDENT_BROWSER_SELECTED '+JSON.stringify({selection,preparation:persisted.preparation,checkpointMs:10000,refresh:true,navigation:true}));
    }
    assert.ok(checked>=2&&ordinaryChecked>0,'Need two naturally selected incidents including ordinary narration for browser coverage');assert.equal(configurations.size,expectedConfigurations,'All generated equipment configurations completed in Chromium');

@@ -31,7 +31,10 @@ assert.ok(hud.includes("staminaShown=$derived(isMeasured(combatStamina)") &&
   hud.includes("?character.stamina:{current:100,maximum:100}") &&
   hud.includes("combatStamina?:{current:number;maximum:number}") &&
   hud.includes("data:staminaShown") &&
-  hud.includes("data:character.health") &&
+  hud.includes("data:healthShown") &&
+  // Health is the saved value from the shared status snapshot (live during Home Rest), falling back to the saved
+  // character value; it is still never fabricated or clipped.
+  hud.includes("healthShown=$derived(currentStatus?.health?{current:currentStatus.health.current,maximum:currentStatus.health.maximum}:character.health)") &&
   hud.includes("style={'width:'+percentage(resource.data)+'%'}") &&
   hud.includes("class={'meter-fill '+resource.id}") &&
   hud.includes("aria-valuenow={Math.min(resource.data.current,resource.data.maximum)}") &&
