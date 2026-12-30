@@ -42,12 +42,12 @@
     }
   }
 
-  async function reloadEncounter(){
+  async function reloadEncounter(onlyNewer=false){
     const current=await fetch(api,{cache:'no-store'});
     if(!current.ok)return;
     const state=await current.json() as CombatStatusResponse;
     health=state.health;
-    if('round' in state&&state.revision>=(battle?.revision??0))battle=state;
+    if('round' in state&&(!onlyNewer||state.revision>=(battle?.revision??0)))battle=state;
   }
 
   async function refresh(){
@@ -73,7 +73,7 @@
   // An inventory Equip during a fight is the Switch action: reload the saved encounter silently.
   async function syncAfterInventory(){
     if(!battle||battle.status!=='active'||pending)return;
-    await reloadEncounter();
+    await reloadEncounter(true);
   }
   onMount(()=>{
     const releaseCombatSfx=claimCombatSfx();
