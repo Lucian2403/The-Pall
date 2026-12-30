@@ -38,7 +38,7 @@ export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSna
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
-export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,restMinutes,nextHealthTickMs,restHealthGain,healthRestMs} from './character/recovery.js';
+export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,CLINIC_CONDITION_TARGETS,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,clinicTreatmentQuote,restMinutes,nextHealthTickMs,restHealthGain,healthRestMs} from './character/recovery.js';
 export type {HealthEligibility,HealthRestrictedActivity} from './character/recovery.js';
 export {woundsView,injuryPenalty} from './character/wounds-view.js';
 export type {WoundsView,WoundLine,BleedLine} from './character/wounds-view.js';
