@@ -2,15 +2,9 @@
  * Callers hold the character row lock in an open transaction. */
 import type pg from 'pg';
 import {healthEligibility} from '@the-pall/game-core';
-import type {HealthEligibility,HealthRestrictedActivity,WoundSample} from '@the-pall/game-core';
+import type {HealthEligibility,WoundSample} from '@the-pall/game-core';
 
 type Db=pg.PoolClient|pg.Pool;
-
-export class HealthTooLow extends Error{
-  constructor(readonly eligibility:HealthEligibility,readonly activity:HealthRestrictedActivity){
-    super('health_too_low');
-  }
-}
 
 export async function readHealth(db:Db,id:string){
   const row=(await db.query<{current_health:number;max_health:number}>(
@@ -42,10 +36,3 @@ export async function healthEligibilityOf(db:Db,id:string):Promise<HealthEligibi
   return healthEligibility(health.current,health.maximum);
 }
 
-/** The one shared gate for employment, crafting and combat. Travel, trading, dialogue,
- * inventory and Rest never call it. */
-export async function assertMinimumHealth(db:Db,id:string,activity:HealthRestrictedActivity){
-  const eligibility=await healthEligibilityOf(db,id);
-  if(!eligibility.ok)throw new HealthTooLow(eligibility,activity);
-  return eligibility;
-}
