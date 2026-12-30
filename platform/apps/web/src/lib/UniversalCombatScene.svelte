@@ -73,7 +73,7 @@
     if(tile.id==='special'){
       const any=view.abilities.find(a=>a.enabled);
       return {title:tile.title,effect:'Learned special attacks that fit the weapon in your hands.',expense:['Momentum and Stamina'],
-        requirements:['Learned ability','Compatible weapon'],
+        requirements:[],
         availability:{available:!!any,reason:any?null:(view.abilities[0]?.reason??'Not available.')}};
     }
     if(entries.length===1)return entries[0].tooltip;
@@ -126,10 +126,7 @@
   const outcomeText=$derived(view.outcome==='victory'
     ?(view.endReason==='surrendered'?`${view.enemy.name} yields.`:view.endReason==='withdrew'?`${view.enemy.name} leaves the fight.`:`${view.enemy.name} can no longer continue.`)
     :view.outcome==='escaped'?'You leave the fight.':'You are defeated.');
-  // Opponents reuse the established portraits; the practice opponents have none of their own.
-  const portrait=$derived(/dagger/i.test(view.enemy.name)
-    ?{up:'/locations/stitcher/owler.webp',down:'/locations/stitcher/owler-defeated.webp'}
-    :{up:'/characters/flint/flint-standing.webp',down:'/characters/flint/flint-defeated.webp'});
+  const portrait=$derived(view.enemy.portrait);
   const opponentDown=$derived(ended&&view.outcome==='victory');
   const chronicle=$derived(chronicleEvents(view.events));
   const hasReserve=(a:CombatActorView)=>a.weapon.loaded!==null;
@@ -189,7 +186,7 @@
   <div class="alley">
     <div class="stage-scenery">
       <div class="opponent-figure" role="img" aria-label={opponentDown?`${view.enemy.name} defeated`:view.enemy.name}>
-        <img src={opponentDown?portrait.down:portrait.up} alt=""/>
+        {#if portrait}<img src={opponentDown?portrait.down:portrait.up} alt=""/>{/if}
         <span class="scene-label figure-label">{view.enemy.name.toUpperCase()}</span>
         {#each feedback.filter(cue=>cue.target==='enemy') as cue (cue.id)}
           <span class="combat-float" class:missed={cue.kind==='miss'} aria-hidden="true">{cue.label}</span>
