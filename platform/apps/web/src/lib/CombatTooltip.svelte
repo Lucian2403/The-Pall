@@ -3,13 +3,37 @@
   import type {Tooltip} from '@the-pall/game-core/combat-foundation';
 
   let {tip,children,align='start'}:{tip:Tooltip;children:Snippet;align?:'start'|'end'}=$props();
-  const id=`combat-tip-${Math.random().toString(36).slice(2,9)}`;
+  const id=$props.id();
+  let visible=$state(false);
+
+  // Capture activation before the selected action can replace its control.
+  function interactions(node:HTMLElement){
+    const enter=(event:PointerEvent)=>{if(event.pointerType==='mouse')visible=true;};
+    const dismiss=()=>{visible=false;};
+    const focus=(event:FocusEvent)=>{
+      visible=event.target instanceof HTMLElement&&event.target.matches(':focus-visible');
+    };
+    node.addEventListener('pointerenter',enter);
+    node.addEventListener('pointerleave',dismiss);
+    node.addEventListener('pointerdown',dismiss,true);
+    node.addEventListener('click',dismiss,true);
+    node.addEventListener('focusin',focus);
+    node.addEventListener('focusout',dismiss);
+    return {destroy(){
+      node.removeEventListener('pointerenter',enter);
+      node.removeEventListener('pointerleave',dismiss);
+      node.removeEventListener('pointerdown',dismiss,true);
+      node.removeEventListener('click',dismiss,true);
+      node.removeEventListener('focusin',focus);
+      node.removeEventListener('focusout',dismiss);
+    }};
+  }
 </script>
 
 <!-- The tooltip text comes from the same server projection that resolves the action. -->
-<span class="tip-host" aria-describedby={id}>
+<span class="tip-host" use:interactions aria-describedby={id}>
   {@render children()}
-  <span class="tip" class:end={align==='end'} role="tooltip" {id}>
+  <span class="tip" class:end={align==='end'} class:visible role="tooltip" {id}>
     <strong class="tip-title">{tip.title}</strong>
     <span class="tip-effect">{tip.effect}</span>
     {#if tip.expense.length}
@@ -32,7 +56,7 @@
     background:#211a15;color:#f0dcb8;border:1px solid #a98152;border-radius:4px;
     box-shadow:0 8px 24px #000c;font:500 12px/1.4 Georgia,serif;pointer-events:none}
   .tip.end{left:auto;right:0}
-  .tip-host:hover>.tip,.tip-host:focus-within>.tip{display:flex}
+  .tip.visible{display:flex}
   .tip-title{font:700 13px/1.3 Georgia,serif;color:#ffe7bd}
   .tip-row{color:#d9c299}
   .tip-row b{color:#f2d9a8}
