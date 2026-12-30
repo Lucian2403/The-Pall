@@ -82,3 +82,11 @@
     animation:combat-feedback-float 1100ms ease-out both}
 :where(.battle) .combat-float.missed{color:#f1e4ca;font-size:clamp(18px,2vw,33px);-webkit-text-stroke:1px #422e1c;text-shadow:0 2px 5px #120d07}
 :where(.battle) .player-status .combat-float{top:-28px;left:50%}
+
+@keyframes combat-feedback-float{
+  0%{opacity:0;transform:translate(-50%,18px) scale(.75)}
+  18%{opacity:1;transform:translate(-50%,0) scale(1.14)}
+  67%{opacity:1;transform:translate(-50%,-20px) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-49px) scale(.98)}
+}
+@keyframes combat-feedback-reduced{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}}
