@@ -34,8 +34,12 @@
   let practice=$state(true);
   let health=$state<HealthEligibility|null>(null);
 
-  function updateHealth(){
-    if(character)health=healthEligibility(character.health.current,character.health.maximum);
+  async function refreshCharacter(){
+    const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
+    if(person.ok){
+      character=(await person.json() as {character:Character}).character;
+      health=healthEligibility(character.health.current,character.health.maximum);
+    }
   }
 
   async function reloadEncounter(){
@@ -102,9 +106,7 @@
       const result=await response.json() as CombatRecoveryResponse&Failure;
       if(response.ok){
         battle=result;
-        const person=await fetch('/api/characters/'+encodeURIComponent(id),{cache:'no-store'});
-        if(person.ok)character=(await person.json() as {character:Character}).character;
-        updateHealth();
+        await refreshCharacter();
       }else{
         errorMessage=result.message??'Recovery failed: '+(result.error??response.status);
         // A changed price or purse: show the current authoritative numbers.
