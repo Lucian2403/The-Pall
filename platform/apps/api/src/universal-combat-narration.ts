@@ -57,7 +57,7 @@ export function narrateFoundationHistory(history:readonly FoundationEvent[],cont
   // rather than guessing from whatever is held now.
   const unarmed={label:'',unarmed:true};
   const state:NarrationState={
-    id:context.encounterId,
+    id:context.encounterId,foundation:true,
     player:{hp:context.outcome==='defeat'?0:1,weapon:unarmed},
     enemy:{name:context.enemyName,hp:context.outcome==='victory'&&context.endReason==='incapacitated'?0:1,weapon:unarmed},
     outcome:context.outcome==='victory'?'player_victory':context.outcome==='defeat'?'player_defeat'
