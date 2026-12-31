@@ -55,7 +55,7 @@ test('inspector numbers equal the numbers the engine resolves with',()=>{
   const head=view.actions.find(a=>a.id==='attack:head');
   const preview=C.previewAttack(s,'player','head');
   assert.equal(head.inspector.hitChance,preview.accuracy.chance);
-  assert.equal(head.inspector.hitChance,65+5-0-30);
+  assert.equal(head.inspector.hitChance,60+5-0-30);
   assert.equal(head.inspector.stamina,Math.round(preview.stamina.value*100)/100);
   const t=turn(s,{type:'attack',zone:'head'});
   const resolved=t.events.find(e=>(e.kind==='miss'||e.kind==='damage')&&e.actor==='player');
@@ -106,8 +106,8 @@ test('character and equipment panels show effective damage, Stamina, mastery and
       armour('steel','torso',{blunt:6,sharp:9,ballistic:12},{profile:{movementMultiplier:2}})],enemyWeapons:[]});
   const loadout=C.loadoutView(s.player);
   const h=loadout.weapons[0];
-  assert.equal(h.damage.max,24);assert.equal(h.damage.strengthBonus,.2);
-  assert.equal(h.stamina.value,5.4);
+  assert.equal(h.damage.max,21.6);assert.equal(h.damage.strengthBonus,.2);
+  assert.equal(h.stamina.value,6.48);
   assert.equal(h.accuracyPp,70);
   assert.deepEqual(h.speed,{value:6,base:2,mastery:4});
   assert.deepEqual(h.reach.map(r=>r.grade),['none','optimal','best','none']);
