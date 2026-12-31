@@ -132,6 +132,9 @@ export type EncounterState={
   distance:Distance;terrain:{cover:boolean};
   player:ActorState;enemy:ActorState;
   intent:CommittedIntent|null;
+  /** Bounded resolved action history and public observations; optional for existing saves. */
+  recentActions?:Record<Side,ActionType[]>;
+  recentObservations?:string[];
   events:CombatEvent[];receipts:string[];
   settled:boolean;
   /** Practice encounters award no persistent experience. */
