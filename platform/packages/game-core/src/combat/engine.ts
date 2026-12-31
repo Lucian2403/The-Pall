@@ -14,7 +14,7 @@ import {
 import {employmentLearningPercent} from '../jobs/employment-rules.js';
 import {exactXp} from '../character/progression.js';
 import type {ExactXp} from '../character/progression.js';
-import {decideNpcAction} from './npc.js';
+import {decideNpcAction,decisionDraw} from './npc.js';
 import {
   actionSpeedFor,armourCovering,attackStaminaFor,focusTurns,fatigueClass,legality,
   movementCostFor,nextRandom,previewAttack,previewMitigation,skillRank,spendStamina,
@@ -115,25 +115,46 @@ function wearWeapon(w:WeaponState,rate:number){
 
 /* ---------- intent ---------- */
 function describeIntent(s:EncounterState,side:Side,action:Action):{signal:string;tell:string}{
-  const a=s[side],name=a.definition.name,weapon=weaponOf(a);
+  const actor=s[side],name=actor.definition.name,weapon=weaponOf(actor).profile;
+  // Several cues deliberately overlap: a tightened grip need not mean an attack.
+  const watchful=[`${name} watches your feet before shifting their own.`,
+    `${name} changes footing to keep you within reach.`,
+    `${name} holds the weapon low, judging the gap.`];
+  const fighting=weapon.ranged?[`${name} steadies the weapon and watches your hands.`,
+    `${name} adjusts their grip, eyes fixed on the space between you.`]:
+    weapon.family==='axe_hammer'?[`${name} sets both hands on the haft and shifts their weight.`,
+    `${name} plants a boot, shoulders tense beneath the weapon.`]:
+    weapon.family==='dagger'?[`${name} turns the blade in their hand, watching your feet.`,
+    `${name} edges forward a fraction, keeping the blade low.`]:
+    [`${name} adjusts their grip on the club and leans forward.`,
+    `${name} lowers the club a little. Their shoulders stay tight.`];
+  let lines=watchful;
   switch(action.type){
-    case 'attack':return {signal:'threatening',tell:`${name} is committed to an attack with ${weapon.name}.`};
-    case 'ability':return {signal:'heavy threat',
-      tell:`${name} is committed to a prepared technique with ${weapon.name}.`};
-    case 'guard':return {signal:'watchful',tell:`${name} is committed to guarding.`};
-    case 'reposition':return {signal:'repositioning',tell:action.to==='closer'
-      ?`${name} is committed to closing the distance.`:action.to==='farther'
-      ?`${name} is committed to moving away.`:`${name} is committed to moving into cover.`};
-    case 'recover':return {signal:'recovering',tell:`${name} is committed to recovering.`};
-    case 'focus':return {signal:'focused',tell:`${name} is committed to a focused stance.`};
-    case 'use':return {signal:'tending',tell:`${name} is committed to binding a wound.`};
-    case 'switch':return {signal:'weapon',tell:`${name} is committed to changing weapon.`};
-    case 'reload':return {signal:'weapon',tell:`${name} is committed to reloading ${weapon.name}.`};
-    case 'clear_malfunction':return {signal:'weapon',
-      tell:`${name} is committed to clearing a malfunction in ${weapon.name}.`};
-    case 'withdraw':return {signal:'uncertain',tell:`${name} is committed to leaving the fight.`};
-    case 'yield':return {signal:'uncertain',tell:`${name} is committed to yielding.`};
+    case 'attack':lines=[...watchful,...fighting];break;
+    case 'guard':lines=[...watchful,`${name} squares their shoulders, holding the weapon across their body.`];break;
+    case 'ability':lines=[...fighting,`${name} braces their stance. Their grip tightens.`];break;
+    case 'reposition':lines=action.to==='cover'?
+      [`${name} glances towards the shelter nearby.`,`${name} shifts closer to the obstruction.`]:
+      action.to==='leave_cover'?
+      [`${name} leans out beyond the obstruction, watching the open ground.`,`${name} shifts their footing towards the exposed ground.`]:
+      action.to==='farther'?[...watchful,`${name} edges back, keeping the weapon between you.`]:
+      [...watchful,`${name} tests the distance, unwilling to let you slip away.`];break;
+    case 'recover':lines=[`${name} draws a slow breath. Their shoulders rise and fall.`,
+      `${name} breathes hard and struggles to steady their stance.`,watchful[2]];break;
+    case 'focus':lines=[...watchful,`${name} fixes their gaze on your movements and stills their breathing.`];break;
+    case 'use':lines=[`${name} presses a hand against the wound.`,`${name} glances down at the blood on their clothes.`];break;
+    case 'switch':case 'reload':case 'clear_malfunction':lines=[
+      `${name} looks down at their weapon, fingers working at it.`,
+      `${name} shifts their grip and reaches towards their equipment.`];break;
+    case 'withdraw':case 'yield':lines=[`${name} draws a slow breath and glances towards the open passage. Their grip loosens.`,
+      `${name} steps away a fraction. Their weapon hangs lower.`];break;
   }
+  const recent=s.recentObservations??[];
+  const fresh=lines.filter(line=>!recent.includes(line));
+  const pool=fresh.length?fresh:lines;
+  const tell=pool[Math.floor(decisionDraw(s,side,'observation')*pool.length)];
+  s.recentObservations=[...recent,tell].slice(-4);
+  return {signal:'watchful',tell};
 }
 /** The NPC chooses from the actual state only. The player's unsubmitted action does not exist yet. */
 function commitIntent(s:EncounterState):CommittedIntent|null{
@@ -463,6 +484,8 @@ export function step(input:EncounterState,chosen:Action,options:{requestId:strin
     checkDefeat(s);
   }
   s.player.guard=false;s.enemy.guard=false;
+  s.recentActions={player:[...(s.recentActions?.player??[]),chosen.type].slice(-4),
+    enemy:[...(s.recentActions?.enemy??[]),npc.type].slice(-4)};
   s.receipts.push(options.requestId);s.revision++;s.round++;
   if(s.status==='active')s.intent=commitIntent(s);
   return s;
