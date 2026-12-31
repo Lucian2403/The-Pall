@@ -119,25 +119,25 @@ export const BLEEDING_DAMAGE_TYPES: readonly DamageType[] = Object.freeze(['shar
 /* ---------- Anatomy (data, not special-case engines) ---------- */
 export type ImpairmentKind='accuracy'|'stamina'|'speed';
 export type AnatomyZone = Readonly<{
-  label:string;aimPenaltyPp:number;parts:readonly string[];impairment?:ImpairmentKind}>;
+  label:string;aimPenaltyPp:number;damageMultiplier:number;parts:readonly string[];impairment?:ImpairmentKind}>;
 export type AnatomyProfile = Readonly<{
   id:string;kind:string;zones:Readonly<Record<string,AnatomyZone>>}>;
 /** Exactly three ordinary human aim zones; no leg targeting. */
 export const HUMAN_ANATOMY_FOUNDATION: AnatomyProfile = Object.freeze({
   id:'human',kind:'human',zones:Object.freeze({
-    torso:{label:'Torso',aimPenaltyPp:0,impairment:'stamina',
+    torso:{label:'Torso',aimPenaltyPp:0,damageMultiplier:1,impairment:'stamina',
       parts:['chest','ribs','side','shoulder','upper back','lower back','stomach','lower abdomen']},
-    arms:{label:'Arms',aimPenaltyPp:15,impairment:'accuracy',
+    arms:{label:'Arms',aimPenaltyPp:15,damageMultiplier:.75,impairment:'accuracy',
       parts:['upper arm','elbow','forearm','hand']},
-    head:{label:'Head',aimPenaltyPp:30,impairment:'speed',
+    head:{label:'Head',aimPenaltyPp:30,damageMultiplier:1.5,impairment:'speed',
       parts:['forehead','temple','cheek','jaw','side of the head']},
   } as Record<string,AnatomyZone>)});
 /** Four-legged animal data; aim penalties reuse the existing prototype zone values. */
 export const QUADRUPED_ANATOMY: AnatomyProfile = Object.freeze({
   id:'quadruped',kind:'quadruped',zones:Object.freeze({
-    torso:{label:'Torso',aimPenaltyPp:0,parts:['flank','shoulder','back','belly']},
-    legs:{label:'Legs',aimPenaltyPp:15,parts:['front leg','hind leg']},
-    head:{label:'Head',aimPenaltyPp:30,parts:['snout','ear','forehead']},
+    torso:{label:'Torso',aimPenaltyPp:0,damageMultiplier:1,parts:['flank','shoulder','back','belly']},
+    legs:{label:'Legs',aimPenaltyPp:15,damageMultiplier:1,parts:['front leg','hind leg']},
+    head:{label:'Head',aimPenaltyPp:30,damageMultiplier:1,parts:['snout','ear','forehead']},
   } as Record<string,AnatomyZone>)});
 export const ANATOMY_PROFILES: Readonly<Record<string,AnatomyProfile>> = Object.freeze({
   human:HUMAN_ANATOMY_FOUNDATION,quadruped:QUADRUPED_ANATOMY});
