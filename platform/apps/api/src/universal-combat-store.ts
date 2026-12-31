@@ -138,7 +138,7 @@ export async function ensureFixtureItems(db:Db){
          damage_rating,combat_profile)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,'Common',$9,1,1,$10,'FIXTURE',$11,$12,$13::jsonb)
        ON CONFLICT(code) DO UPDATE SET combat_profile=EXCLUDED.combat_profile,
-        name=EXCLUDED.name,description=EXCLUDED.description,design_status='FIXTURE'`,
+        name=EXCLUDED.name,description=EXCLUDED.description,damage_rating=EXCLUDED.damage_rating,design_status='FIXTURE'`,
       [item.code,item.name,item.category,item.description,item.stackable,item.maxStack,item.weightKg,
        item.volumeL,item.armourRating??0,item.durability,item.equipSlot,item.damageRating??0,
        item.combatProfile?JSON.stringify(item.combatProfile):null]);
