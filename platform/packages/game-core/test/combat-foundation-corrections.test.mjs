@@ -14,11 +14,11 @@ test('withdrawal: unavailable at Contact and Close, offered at Near and Far',()=
     const s=base({distance:d});
     const v=C.legality(s,'player',{type:'withdraw'});
     assert.equal(v.ok,false);assert.equal(v.code,'withdraw_blocked');
-    assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.action.type==='withdraw'));
+    assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.type==='withdraw'));
   }
   for(const d of ['near','far']){
     assert.equal(C.legality(base({distance:d}),'player',{type:'withdraw'}).ok,true);
-    assert.ok(C.enumerateCandidates(base({distance:d}),'enemy').some(c=>c.action.type==='withdraw'));
+    assert.ok(C.enumerateCandidates(base({distance:d}),'enemy').some(c=>c.type==='withdraw'));
   }
 });
 
@@ -209,7 +209,7 @@ test('malfunction: no firing, reloading or ammunition change; switching and clea
   assert.equal(C.legality(s,'player',{type:'clear_malfunction'}).ok,true);
   const cleared=turn(guard(s),{type:'clear_malfunction'});
   assert.equal(C.legality(cleared,'player',{type:'reload'}).ok,true);
-  assert.ok(!C.enumerateCandidates(s,'player').some(c=>c.action.type==='reload'));
+  assert.ok(!C.enumerateCandidates(s,'player').some(c=>c.type==='reload'));
 });
 
 /* ---------- Experience ---------- */
@@ -315,9 +315,9 @@ test('defeat recovery options are defined by the encounter and reported at settl
 /* ---------- NPC parity ---------- */
 test('NPC uses the new rules: leave cover is a candidate only when in cover; no reload while malfunctioned',()=>{
   const s=make({distance:'near',terrain:{cover:true},playerWeapons:[weapon('d',dagger)],enemyWeapons:[gun('r',2,{malfunction:true})],enemyAmmo:ammo(6)});
-  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.action.type==='reload'));
-  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.action.type==='reposition'&&c.action.to==='leave_cover'));
+  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.type==='reload'));
+  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.type==='reposition'&&c.to==='leave_cover'));
   s.enemy.cover=true;
-  assert.ok(C.enumerateCandidates(s,'enemy').some(c=>c.action.type==='reposition'&&c.action.to==='leave_cover'));
+  assert.ok(C.enumerateCandidates(s,'enemy').some(c=>c.type==='reposition'&&c.to==='leave_cover'));
   assert.equal(C.legality(s,'enemy',C.decideNpcAction(s,'enemy')).ok,true);
 });
