@@ -48,6 +48,9 @@ export async function runUniversalCombatBrowser(characterId,owner,prepare){
   const select=(id,value)=>until(()=>evalJS(`(()=>{const e=document.querySelector(${JSON.stringify(selector(id))});if(!e)return false;e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`),'select '+id);
   const read=async()=>await evalJS(`fetch('/api/characters/${characterId}/combat',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error(await r.text());return r.json()})`);
   const turn=async()=>{const before=await read();await click('confirm');return until(async()=>{const after=await read();return after.revision>before.revision?after:false},'saved turn');};
+  const reload=async()=>{await evalJS('window.__qaOldPage=true');await cmd('Page.reload');
+    await until(()=>evalJS("!window.__qaOldPage&&document.readyState==='complete'"),'reloaded document');await ready('intent');};
+  await cmd('Page.enable');
   await cmd('Network.enable');
   await cmd('Network.setExtraHTTPHeaders',{headers:{'x-test-principal':owner}});
   await cmd('Page.navigate',{url:rootHref});
@@ -61,7 +64,7 @@ export async function runUniversalCombatBrowser(characterId,owner,prepare){
   assert.doesNotMatch(first.enemyIntent.tell,/committed to/);
   // Bring the opponent to the brink in the disposable test state; resolve the actual attack in Chromium.
   await prepare('victory');
-  await cmd('Page.reload');await ready('intent');
+  await reload();
   await click('choice-attack:head');await click('details-toggle');
   const preview=(await read()).actions.find(a=>a.id==='attack:head').inspector;
   assert.deepEqual(preview.damage,{min:15,max:21});
@@ -81,7 +84,7 @@ export async function runUniversalCombatBrowser(characterId,owner,prepare){
   assert.notEqual(second.id,first.id);assert.equal(second.revision,0);
   assert.equal(await evalJS("document.querySelectorAll('.combat-float').length"),0);
   await prepare('defeat');
-  await cmd('Page.reload');await ready('intent');
+  await reload();
   await click('group-recover');
   const lost=await turn();
   assert.equal(lost.outcome,'defeat');
