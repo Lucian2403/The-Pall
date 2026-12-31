@@ -1,119 +1,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {C,make,turn,weapon,armour,dagger,baton,hammer,revolver,sword} from './combat-foundation-fixtures.mjs';
+import {C,make,turn,weapon,armour,dagger,baton,hammer,revolver} from './combat-foundation-fixtures.mjs';
 
 const ammo=n=>({revolver_cartridge:{count:n,penetration:0}});
 const gun=(id='r',n=6,extra={})=>weapon(id,revolver,{loaded:n,loadedAmmoType:'revolver_cartridge',...extra});
-const top=(s,n=1)=>C.evaluateNpcOptions(s,'enemy').slice(0,n);
-const find=(s,pred)=>C.evaluateNpcOptions(s,'enemy').find(o=>pred(o.action));
-const rank=(s,pred)=>C.evaluateNpcOptions(s,'enemy').findIndex(o=>pred(o.action));
 const BEHAVIOUR={thief:{experience:'novice',riskTolerance:.3,surrenderTendency:.9,guardPreference:.2,objective:'self_preservation'},
   intruder:{experience:'trained',riskTolerance:.7,surrenderTendency:.1,guardPreference:.3,objective:'duty'}};
+const pick=s=>C.decideNpcAction(s,'enemy');
+const strike=a=>a.type==='attack'||a.type==='ability';
+const sample=(build,n=250)=>Array.from({length:n},(_,i)=>pick(build(i+1)));
+const count=(actions,type)=>actions.filter(a=>a.type===type).length;
 
-test('the initial scope is exactly 30 reusable rules in the eight approved categories',()=>{
-  assert.equal(C.NPC_RULES.length,30);
-  assert.equal(C.NPC_RULE_COUNT,30);
-  assert.deepEqual({...C.RULE_CATEGORY_COUNTS},{survival:5,resource:4,position:5,weapon:4,offence:4,defence:3,momentum:3,objective:2});
-  const counted={};
-  for(const rule of C.NPC_RULES)counted[rule.category]=(counted[rule.category]??0)+1;
-  assert.deepEqual(counted,{...C.RULE_CATEGORY_COUNTS});
-  assert.equal(new Set(C.NPC_RULES.map(r=>r.id)).size,30);
-  for(const rule of C.NPC_RULES)assert.ok(rule.label&&rule.description);
+test('recent aggression and fighting styles affect defence, but repeated recovery invites pressure',()=>{
+  const build=(seed,style,history,playerMomentum=0)=> {
+    const s=make({seed,id:'style-'+seed,distance:'contact',playerWeapons:[weapon('pb',baton)],
+      playerDef:{skills:{Melee:1}},enemyWeapons:[weapon('d',dagger)],enemyDef:{behaviour:style}});
+    s.round=4;s.recentActions={player:history,enemy:[]};s.player.momentum=playerMomentum;
+    return s;
+  };
+  const cautious={...BEHAVIOUR.thief,guardPreference:.75};
+  const offensive={...BEHAVIOUR.intruder,guardPreference:.1};
+  const repeated=sample(seed=>build(seed,cautious,['attack','attack']));
+  const recovery=sample(seed=>build(seed,cautious,['recover','recover'],100));
+  const pressing=sample(seed=>build(seed,offensive,['attack','attack']));
+  assert.ok(count(repeated,'guard')>count(pressing,'guard')+50);
+  assert.ok(count(repeated,'guard')>count(recovery,'guard')+50);
+  assert.ok(recovery.filter(strike).length>200);
+  assert.ok(count(repeated,'guard')>0&&repeated.some(strike));
+  assert.ok(new Set(recovery.filter(strike).map(a=>a.zone)).size>1);
 });
 
-test('every rule contributes in some real circumstance and none is an unconditional priority',()=>{
-  const seen=new Set();
-  const note=s=>{for(const o of C.evaluateNpcOptions(s,'enemy'))for(const id of Object.keys(o.contributions))seen.add(id);};
-  const states=[];
-  for(const hp of [4,12,25,50])for(const stamina of [10,60,100])for(const distance of ['contact','close','near','far']){
-    const s=make({distance,seed:hp*7+stamina,terrain:{cover:true},
-      playerWeapons:[gun('pr',6),weapon('pd',dagger)],playerAmmo:ammo(6),playerDef:{skills:{Pistols:1,Melee:1},attributes:{}},
-      enemyWeapons:[gun('r',2,{malfunction:hp===12}),weapon('b',baton),weapon('d',dagger)],enemyActive:'r',enemyAmmo:ammo(6),
-      enemyDef:{skills:{Pistols:2,Melee:1,Defense:2},behaviour:BEHAVIOUR.thief},
-      enemyCurrent:{hp,stamina,composure:stamina,fatigue:stamina===10?45:0,bandages:1,
-        bleeds:hp===12?[{zone:'torso',perRound:2,round:1}]:[],injuries:hp<=12?[{zone:'arms',severity:'minor',source:'sharp',round:1}]:[]}});
-    s.enemy.momentum=stamina===100?40:0;s.player.momentum=hp===25?40:0;
-    states.push(s);note(s);
-    const empty=structuredClone(s);empty.enemy.weapons[0].loaded=0;empty.enemy.weapons[0].malfunction=false;note(empty);
-    const other=structuredClone(s);other.enemy.activeWeapon='b';other.enemy.definition.behaviour=undefined;note(other);
-    const safe=structuredClone(other);safe.player.weapons=[weapon('pd2',dagger)];safe.player.activeWeapon='pd2';safe.player.ammunition={};note(safe);
+test('injured fighters can surrender, but a credible finishing attack prevents premature surrender',()=>{
+  const build=(seed,playerHp)=>make({seed,distance:'contact',playerWeapons:[weapon('pb',baton)],
+    enemyWeapons:[weapon('d',dagger)],enemyDef:{behaviour:BEHAVIOUR.thief},
+    enemyCurrent:{hp:9,stamina:60,injuries:[{zone:'arms',severity:'moderate',source:'blunt',round:1}]},
+    playerCurrent:{hp:playerHp}});
+  const near=sample(i=>build(i,7)),healthy=sample(i=>build(i,50));
+  assert.equal(count(near,'yield')+count(near,'withdraw'),0);
+  assert.ok(near.filter(strike).length>125);
+  assert.ok(count(healthy,'yield')+count(healthy,'withdraw')>100);
+});
+
+test('equipment problems are resolved with legal actions rather than a permanent Guard',()=>{
+  const build=(distance,alternative=true)=>make({distance,seed:5,playerWeapons:[weapon('pd',dagger)],
+    enemyWeapons:[gun('r',6,{malfunction:true}),...(alternative?[weapon('b',baton)]:[])],
+    enemyActive:'r',enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1}}});
+  assert.deepEqual(pick(build('far')),{type:'clear_malfunction'});
+  assert.deepEqual(pick(build('contact')),{type:'switch',weapon:'b'});
+  assert.deepEqual(pick(build('contact',false)),{type:'clear_malfunction'});
+  const empty=make({distance:'far',playerWeapons:[weapon('pd',dagger)],enemyWeapons:[gun('r',0)],enemyAmmo:ammo(6)});
+  assert.deepEqual(pick(empty),{type:'reload'});
+  // No ammunition, no alternative: move away or withdraw instead of guarding a recovery loop.
+  for(const distance of ['contact','close','near','far']){
+    const s=make({distance,playerWeapons:[gun('pr')],playerAmmo:ammo(0),
+      enemyWeapons:[gun('r',0)],enemyAmmo:ammo(0)});
+    s.recentActions={player:['recover','recover'],enemy:['guard','guard']};
+    assert.ok(['reposition','withdraw','yield'].includes(pick(s).type));
   }
-  const missing=C.NPC_RULES.map(r=>r.id).filter(id=>!seen.has(id));
-  assert.deepEqual(missing,[]);
-  // No action is selected by every state: nothing is an unconditional priority.
-  const picks=new Set(states.map(s=>JSON.stringify(C.decideNpcAction(s,'enemy').type)));
-  assert.ok(picks.size>=3,[...picks].join());
 });
 
-test('scenario 1: an injured, low-Health NPC facing a player also near defeat attempts a last attack instead of surrendering',()=>{
-  const build=playerHp=>{
-    const s=make({distance:'contact',seed:21,playerWeapons:[weapon('pb',baton)],enemyWeapons:[weapon('d',dagger)],
-      enemyDef:{behaviour:{...BEHAVIOUR.thief,surrenderTendency:.9}},
-      enemyCurrent:{hp:9,stamina:60,injuries:[{zone:'arms',severity:'moderate',source:'blunt',round:1}]},
-      playerCurrent:{hp:playerHp}});
-    return s;
-  };
-  const near=build(7),healthy=build(50);
-  const best=top(near)[0];
-  assert.ok(best.action.type==='attack'||best.action.type==='ability',JSON.stringify(best));
-  const yieldNear=find(near,a=>a.type==='yield').score;
-  const yieldHealthy=find(healthy,a=>a.type==='yield').score;
-  assert.ok(yieldNear<yieldHealthy,`${yieldNear} !< ${yieldHealthy}`);
-  // It is a preference, not a guarantee: against a healthy player this fighter's yield ranks far higher.
-  assert.ok(rank(healthy,a=>a.type==='yield')<rank(near,a=>a.type==='yield'));
+test('weapon switching evaluates legal zones of custom anatomy without assuming a torso',()=>{
+  const anatomy={id:'custom',kind:'custom',zones:{shell:{label:'Shell',aimPenaltyPp:0,damageMultiplier:1,parts:['shell']}}};
+  const s=make({distance:'near',playerDef:{anatomy},playerWeapons:[gun('pr')],
+    enemyWeapons:[weapon('d',dagger),gun('weak',6),weapon('strong',{...revolver,damageMin:40,damageMax:40},
+      {loaded:6,loadedAmmoType:'revolver_cartridge'})],enemyActive:'d',enemyAmmo:ammo(6)});
+  assert.deepEqual(pick(s),{type:'switch',weapon:'strong'});
 });
 
-test('scenario 2: malfunctioned firearm — clear it when the player is Far with a melee weapon; at Contact prefer switch or Guard',()=>{
-  const build=distance=>make({distance,seed:5,playerWeapons:[weapon('pd',dagger)],
-    enemyWeapons:[gun('r',6,{malfunction:true}),weapon('b',baton)],enemyActive:'r',enemyAmmo:ammo(6),
-    enemyDef:{skills:{Pistols:1}}});
-  const far=build('far');
-  const farTop=top(far)[0];
-  assert.deepEqual(farTop.action,{type:'clear_malfunction'});
-  const f=a=>find(far,x=>JSON.stringify(x)===JSON.stringify(a)).score;
-  assert.ok(f({type:'clear_malfunction'})>f({type:'switch',weapon:'b'}));
-  assert.ok(f({type:'clear_malfunction'})>f({type:'guard'}));
-  const contact=build('contact');
-  const t=top(contact)[0].action;
-  assert.ok(t.type==='switch'||t.type==='guard',JSON.stringify(t));
-  const c=a=>find(contact,x=>JSON.stringify(x)===JSON.stringify(a)).score;
-  assert.ok(c({type:'switch',weapon:'b'})>c({type:'clear_malfunction'}));
-  assert.ok(c({type:'guard'})>c({type:'clear_malfunction'}));
-  // Reloading is a separate action: after clearing, a half-empty gun is reloaded only when it is useful and safe.
-  const cleared=structuredClone(far);cleared.enemy.weapons[0].malfunction=false;cleared.enemy.weapons[0].loaded=1;
-  assert.ok(['reload','reposition','attack','ability','recover','focus'].includes(top(cleared)[0].action.type));
-  // No alternative weapon: Guard or repositioning outrank clearing at Contact.
-  const noAlt=build('contact');noAlt.enemy.weapons=[noAlt.enemy.weapons[0]];
-  assert.notDeepEqual(top(noAlt)[0].action,{type:'clear_malfunction'});
+test('approach across unavailable melee bands, conserve Momentum and do not Guard without a threat',()=>{
+  for(const distance of ['near','far']){
+    const s=make({distance,seed:9,playerWeapons:[weapon('pb',baton)],
+      enemyWeapons:[weapon('d',dagger)],enemyDef:{skills:{Melee:2}}});
+    s.enemy.momentum=100;s.recentActions={player:['recover','recover'],enemy:[]};
+    assert.ok(C.enumerateCandidates(s,'enemy').every(a=>!strike(a)));
+    assert.deepEqual(pick(s),{type:'reposition',to:'closer'});
+    s.intent.action=pick(s);
+    const after=turn(s,{type:'recover',mode:'breath'});
+    assert.equal(after.enemy.momentum,100);
+    assert.ok(!after.events.some(e=>e.kind==='technique'&&e.actor==='enemy'));
+  }
 });
 
-test('scenario 3: Momentum is not spent on an illegal target; the NPC repositions and conserves it',()=>{
-  const s=make({distance:'near',seed:9,playerWeapons:[gun('pr')],playerAmmo:ammo(6),
-    enemyWeapons:[weapon('d',dagger)],enemyDef:{skills:{Melee:2}}});
-  s.enemy.momentum=100;
-  const options=C.evaluateNpcOptions(s,'enemy');
-  assert.ok(options.every(o=>o.action.type!=='ability'&&o.action.type!=='attack'));
-  assert.deepEqual(options[0].action,{type:'reposition',to:'closer'});
-  const after=turn(s,{type:'guard'});
-  assert.ok(after.enemy.momentum>=95);                   // conserved (only a possible move award is added)
-  assert.equal(after.events.some(e=>e.kind==='technique'&&e.actor==='enemy'),false);
-});
-
-test('scenario 4: a player with Momentum for an eligible dangerous ability raises Guard and reposition preference without seeing the pending choice',()=>{
-  const build=momentum=>{
-    const s=make({distance:'near',seed:31,playerWeapons:[gun('pr')],playerAmmo:ammo(6),playerDef:{skills:{Pistols:1}},
-      enemyWeapons:[gun('r')],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1}}});
-    s.player.momentum=momentum;
-    return s;
-  };
-  const calm=build(0),threat=build(30);
-  const g=s=>find(s,a=>a.type==='guard');
-  const away=s=>find(s,a=>a.type==='reposition'&&a.to==='farther');
-  assert.ok(g(threat).score>g(calm).score);
-  assert.ok(away(threat).score>away(calm).score);
-  assert.ok(g(threat).contributions.F3>0&&!('F3' in g(calm).contributions));
-  // The pending player choice does not exist in the state the NPC reads.
-  assert.ok(!JSON.stringify(threat).includes('pendingAction'));
+test('safe recovery, firearm distance and learned technique remain viable choices',()=>{
+  const tired=sample(seed=>make({seed,distance:'near',playerWeapons:[weapon('pb',baton)],
+    enemyWeapons:[weapon('d',dagger)],enemyCurrent:{stamina:6}}));
+  assert.ok(count(tired,'recover')>200);
+  const ranged=sample(seed=>make({seed,distance:'close',playerWeapons:[weapon('pb',baton)],
+    enemyWeapons:[gun()],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1}}}));
+  assert.ok(ranged.some(a=>a.type==='reposition'&&a.to==='farther'));
+  const techniques=sample(seed=>{
+    const s=make({seed,distance:'near',playerWeapons:[weapon('pb',baton)],
+      enemyWeapons:[gun()],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1}}});
+    s.enemy.momentum=30;return s;
+  });
+  assert.ok(techniques.filter(a=>a.type==='ability'&&a.ability==='steady_shot').length>150);
 });
 
 test('the NPC commits before the player selects and the committed action is independent of that selection',()=>{
@@ -144,70 +124,60 @@ test('decisions are deterministic, never mutate state and never choose an unavai
   assert.equal(checked,250);
 });
 
-test('experience matters without cheating: novices misjudge threats more than veterans; neither sees hidden information',()=>{
-  const spread=experience=>{
-    const scores=[];
-    for(let i=0;i<60;i++){
-      const s=make({id:'enc-'+i,seed:7,distance:'contact',playerWeapons:[weapon('pb',baton)],
-        enemyWeapons:[weapon('d',dagger)],enemyDef:{behaviour:{...BEHAVIOUR.intruder,experience}}});
-      scores.push(find(s,a=>a.type==='guard').contributions.S3??0);
-    }
-    const mean=scores.reduce((a,b)=>a+b,0)/scores.length;
-    return scores.reduce((a,b)=>a+(b-mean)**2,0)/scores.length;
-  };
-  assert.ok(spread('novice')>spread('veteran')*3,`${spread('novice')} vs ${spread('veteran')}`);
-});
 
-test('profiles: a Petty-Thief-style novice approaches and uses ordinary attacks; a trained intruder seeks Near, reloads and uses Steady Shot',()=>{
-  const thief=make({distance:'near',seed:2,playerWeapons:[weapon('pb',baton)],
-    enemyWeapons:[weapon('d',dagger)],enemyDef:{behaviour:BEHAVIOUR.thief}});
-  assert.deepEqual(top(thief)[0].action,{type:'reposition',to:'closer'});
-  const engaged=make({distance:'contact',seed:2,playerWeapons:[weapon('pb',baton)],
-    enemyWeapons:[weapon('d',dagger)],enemyDef:{behaviour:BEHAVIOUR.thief}});
-  engaged.enemy.momentum=100;
-  assert.equal(top(engaged)[0].action.type,'attack');
-  const intruder=make({distance:'contact',seed:2,playerWeapons:[weapon('pb',baton)],
-    enemyWeapons:[gun('r',6)],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1},behaviour:BEHAVIOUR.intruder}});
-  const away=find(intruder,a=>a.type==='reposition'&&a.to==='farther');
-  assert.ok(away.contributions.D1>0);               // Near is the revolver's Best distance
-  const closeIntruder=make({distance:'close',seed:2,playerWeapons:[weapon('pb',baton)],enemyWeapons:[gun('r',6)],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1},behaviour:BEHAVIOUR.intruder}});
-  assert.ok(find(closeIntruder,a=>a.type==='reposition'&&a.to==='farther').contributions.D3>0);   // Near is out of baton reach
-  const empty=make({distance:'far',seed:2,playerWeapons:[weapon('pb',baton)],
-    enemyWeapons:[gun('r',0)],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1},behaviour:BEHAVIOUR.intruder}});
-  assert.deepEqual(top(empty)[0].action,{type:'reload'});
-  const shooter=make({distance:'near',seed:2,playerWeapons:[weapon('pb',baton)],
-    enemyWeapons:[gun('r',6)],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1},behaviour:BEHAVIOUR.intruder}});
-  shooter.enemy.momentum=30;
-  const best=top(shooter)[0].action;
-  assert.deepEqual([best.type,best.ability],['ability','steady_shot']);
-});
-
-test('situational preferences: empty player revolver raises pressure; low Stamina favours recovery; ballistic armour favours a better weapon',()=>{
-  const pressure=playerLoaded=>make({distance:'near',seed:3,playerWeapons:[gun('pr',playerLoaded)],playerAmmo:ammo(0),
-    enemyWeapons:[gun('r')],enemyAmmo:ammo(6),enemyDef:{skills:{Pistols:1}}});
-  const loadedFoe=pressure(6),emptyFoe=pressure(0);
-  const aggression=s=>find(s,a=>a.type==='attack'&&a.zone==='torso').score-find(s,a=>a.type==='guard').score;
-  assert.ok(aggression(emptyFoe)>aggression(loadedFoe));
-  const tired=make({distance:'contact',seed:3,playerWeapons:[weapon('pb',baton)],enemyWeapons:[weapon('d',dagger)],
-    enemyCurrent:{stamina:6}});
-  assert.ok(['recover','guard','reposition','withdraw'].includes(top(tired)[0].action.type),JSON.stringify(top(tired)[0]));
-  const plated=make({distance:'near',seed:3,playerWeapons:[weapon('pb',baton)],
-    playerArmour:[armour('plate','torso',{blunt:6,sharp:9,ballistic:2}),armour('helm','head',{blunt:6,sharp:9,ballistic:2}),armour('gl','hands',{blunt:6,sharp:9,ballistic:2})],
-    enemyWeapons:[weapon('b',baton),weapon('h',{...hammer,damageMin:30,damageMax:34})],enemyActive:'b'});
-  const sw=find(plated,a=>a.type==='switch');
-  assert.ok(sw);
-});
-
-test('the scoring system never creates a weapon, ammunition or ability for an NPC',()=>{
-  const s=make({distance:'near',seed:3,playerWeapons:[weapon('pb',baton)],enemyWeapons:[],enemyDef:{skills:{Pistols:5,Melee:5}}});
+test('the NPC never creates equipment, ammunition or unlearned abilities',()=>{
+  const s=make({distance:'near',seed:3,playerWeapons:[weapon('pb',baton)],enemyWeapons:[],
+    enemyDef:{skills:{Pistols:5,Melee:5}}});
   s.enemy.momentum=100;
-  for(const o of C.evaluateNpcOptions(s,'enemy')){
-    assert.ok(!['switch','reload','clear_malfunction','ability'].includes(o.action.type),JSON.stringify(o.action));
-  }
+  for(const a of C.enumerateCandidates(s,'enemy'))
+    assert.ok(!['switch','reload','clear_malfunction','ability'].includes(a.type));
 });
 
 test('an exhausted NPC follows the same fatigue lock as a player',()=>{
   const s=make({distance:'contact',seed:3,playerWeapons:[weapon('pb',baton)],enemyWeapons:[weapon('d',dagger)]});
   s.enemy.fatigue=100;
   assert.equal(C.decideNpcAction(s,'enemy').type,'recover');
+});
+
+test('observations survive serialization and vary across successive committed attacks',()=>{
+  let s=make({distance:'contact',seed:9,playerWeapons:[weapon('pb',baton)],
+    playerDef:{maxHealth:10000},enemyWeapons:[weapon('d',{...dagger,damageMin:1,damageMax:1})],
+    enemyDef:{behaviour:{...BEHAVIOUR.intruder,guardPreference:0},maxStamina:1000}});
+  const seen=new Set();
+  for(let i=0;i<8;i++){
+    assert.equal(s.intent.action.type,'attack');
+    assert.doesNotMatch(s.intent.tell,/committed to/);
+    if(i>0)assert.notEqual(s.intent.tell,s.recentObservations.at(-2));
+    seen.add(s.intent.tell);
+    const restored=JSON.parse(JSON.stringify(s));
+    assert.deepEqual(C.combatView(restored).enemyIntent,C.combatView(s).enemyIntent);
+    const action={type:'recover',mode:'breath'},opts={requestId:'observation-'+i,expectedRevision:s.revision};
+    const next=C.step(s,action,opts);
+    assert.deepEqual(C.step(restored,action,opts),next);
+    assert.equal(next.events.find(e=>e.kind==='intent').text,s.intent.tell);
+    s=next;
+  }
+  assert.ok(seen.size>=4);
+  assert.deepEqual(s.recentActions.player,['recover','recover','recover','recover']);
+  assert.equal(s.recentObservations.length,4);
+});
+
+test('cover entry and exit have different observations and public cues never expose actions',()=>{
+  let entry;
+  for(let seed=1;seed<=250&&!entry;seed++){
+    const s=make({seed,distance:'near',terrain:{cover:true},playerWeapons:[gun('pr')],playerAmmo:ammo(6),
+      enemyWeapons:[gun('r')],enemyAmmo:ammo(6),enemyDef:{behaviour:{...BEHAVIOUR.thief,guardPreference:0}}});
+    if(s.intent.action.type==='reposition'&&s.intent.action.to==='cover')entry=s;
+  }
+  assert.ok(entry);
+  assert.match(entry.intent.tell,/shelter|obstruction/);
+  const saved=JSON.parse(JSON.stringify(entry));
+  assert.deepEqual(C.combatView(saved).enemyIntent,C.combatView(entry).enemyIntent);
+  entry.player.weapons[0].loaded=0;
+  const after=turn(entry,{type:'recover',mode:'breath'});
+  assert.equal(after.enemy.cover,true);
+  assert.deepEqual(after.intent.action,{type:'reposition',to:'leave_cover'});
+  assert.match(after.intent.tell,/leans out|exposed ground/);
+  assert.notEqual(after.intent.tell,entry.intent.tell);
+  assert.deepEqual(Object.keys(C.combatView(after).enemyIntent).sort(),['signal','tell']);
 });
