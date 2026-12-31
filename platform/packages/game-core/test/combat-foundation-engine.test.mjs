@@ -86,7 +86,7 @@ test('beginner case 1: dagger at Near cannot Quick Cut; approach is legal; shot 
   const r2=turn(slow,{type:'attack',zone:'torso'});
   const shot2=r2.events.find(e=>(e.kind==='miss'||e.kind==='damage')&&e.actor==='player');
   assert.equal(shot2.chance,C.previewAttack({...slow,distance:'close'},'player','torso').accuracy.chance);
-  assert.equal(shot2.chance,55);   // 65 - 10 (Close, Optimal) = 55; no mastery
+  assert.equal(shot2.chance,50);   // 60 - 10 (Close, Optimal) = 50; no mastery
 });
 
 test('Guard establishes protection first regardless of speed and mitigates by Defense rank',()=>{
@@ -227,18 +227,18 @@ test('mastery and attributes flow into the attack calculation without being appl
   const s=make({distance:'near',playerWeapons:[loaded('r')],playerAmmo:ammo(6),
     playerDef:{skills:{Pistols:3},attributes:{DEX:15}},enemyWeapons:[]});
   const p=C.previewAttack(s,'player','arms',null);
-  assert.equal(p.accuracy.chance,55);                     // 65 + 5 mastery − 0 Near − 15 Arms
+  assert.equal(p.accuracy.chance,50);                     // 60 + 5 mastery − 0 Near − 15 Arms
   assert.equal(p.accuracy.breakdown.filter(x=>x.label==='Weapon mastery').length,1);
   near(p.stamina.value,5*(1-0)*(1-.10));
   const firearmDamage=C.previewAttack(make({distance:'near',playerWeapons:[loaded('r')],playerAmmo:ammo(6),
     playerDef:{attributes:{STR:15}},enemyWeapons:[]}),'player','torso',null).damage;
-  assert.equal(firearmDamage.max,24);                       // no STR damage on a firearm
+  assert.equal(firearmDamage.max,16);                       // no STR damage on a firearm
   const heavy=C.previewAttack(make({distance:'close',playerWeapons:[weapon('h',hammer)],
     playerDef:{attributes:{STR:15}},enemyWeapons:[]}),'player','torso',null).damage;
-  near(heavy.max,24);
+  near(heavy.max,21.6);
   const rankV=C.previewAttack(make({distance:'close',playerWeapons:[weapon('h',hammer)],
     playerDef:{attributes:{STR:15},skills:{Melee:5}},enemyWeapons:[]}),'player','torso',null);
-  near(rankV.stamina.value,5.4);
+  near(rankV.stamina.value,6.48);
 });
 
 test('Stamina: movement cost uses clothing, boots and DEX; armour does not slow initiative',()=>{
