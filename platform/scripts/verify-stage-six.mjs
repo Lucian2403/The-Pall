@@ -381,7 +381,7 @@ assert.ok(scene.includes("id:'focus',label:'Focused Stance'") &&
   scene.includes("{#if detailsOpen}") &&
   scene.includes('class="focus-timer"') &&
   scene.includes('grid-template-columns:repeat(6,minmax(0,54px))') &&
-  scene.includes('height:57px') &&
+  sceneStyles.includes('height:57px') &&
   sceneStyles.includes('width:min(74%,790px)') &&
   scene.includes('<svelte:window onkeydown={handleHotbarKey} />') &&
   scene.includes("if(!/^[1-6]$/.test(event.key))return") &&
