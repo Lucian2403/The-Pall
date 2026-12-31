@@ -4,7 +4,7 @@
   import type {FinaleOrigin} from '$lib/shared-finale-origins';
   import {page} from '$app/state';
   import {onMount} from 'svelte';
-  import {activityRunning,activityDeadline,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
+  import {activityRunning,statusDeadline,activityBlocks,requiresActivityConfirmation,type ActivityRun,type ActivityOffer,type ActivityStatusSnapshot} from '@the-pall/game-core';
   import ActivityConfirmation from '$lib/ActivityConfirmation.svelte';
   import {createActivitySync} from '$lib/activity-sync';
   import ActivityProgress from '$lib/ActivityProgress.svelte';
@@ -24,7 +24,7 @@
     rentPaid:boolean;rentPaidAt:string|null;rentDue:number;
     activity?:ActivityRun|null;serverNow?:string;restOffer?:ActivityOffer|null;
     notifications?:ActivityStatusSnapshot['notifications'];
-    conditionSample?:ActivityStatusSnapshot['conditionSample'];activityRevision?:number;
+    conditionSample?:ActivityStatusSnapshot['conditionSample'];activityRevision?:number;health?:ActivityStatusSnapshot['health'];
     noticeTitle:string;noticeText:string;closingSpeech:string;completed:boolean;
     condition:{stamina:number;composure:number;fatigue:number;stress:number}};
   type Character={id:string;name:string;origin:string;sex:string;avatarId?:string|null;
@@ -39,14 +39,14 @@
   let restAnimating=$state(false),offerLoading=$state(false);
   const activityBusy=$derived(activityRunning(home?.activity));
   let homeClock=$state<ActivityClockSample|null>(null);
-  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer}:null);
+  const statusSnapshot=$derived<TimedActivityStatus|null>(home?.completed&&homeClock?{activity:home.activity??null,serverNow:homeClock.serverNow,clock:homeClock,notifications:home.notifications,stamina:home.condition.stamina,conditionSample:home.conditionSample,activityRevision:home.activityRevision,restOffer:home.restOffer,health:home.health}:null);
   let restConfirmation=$state<ActivityOffer|null>(null);
   let activitySync:ReturnType<typeof createActivitySync>|undefined;
   const REST_RESULT='Stamina and Composure restored. Fatigue and Stress cleared.';
   function syncClock(saved:Home){
     const serverNow=saved.serverNow??saved.activity?.startedAt??new Date().toISOString();
     if(homeClock?.serverNow!==serverNow)homeClock=sampleActivityClock(serverNow);
-    activitySync?.update(homeClock.serverNow,activityDeadline(saved.activity),homeClock.receivedAt,saved.activity);
+    activitySync?.update(homeClock.serverNow,statusDeadline(saved),homeClock.receivedAt,saved.activity);
   }
   const shellCharacter=$derived(character&&home?{...character,stamina:{current:home.condition.stamina,maximum:100}}:null);
   const projectedCondition=$derived(projectCondition(home?.conditionSample,homeClock,$activityClock,home?.activity));
@@ -151,6 +151,7 @@
       if(result.revision===home.revision&&result.coins===home.coins&&
          result.activity?.id===previous?.id&&result.activity?.completedAt===previous?.completedAt&&result.activity?.stoppedAt===previous?.stoppedAt&&
          JSON.stringify(result.notifications)===JSON.stringify(home.notifications)&&
+         JSON.stringify(result.health)===JSON.stringify(home.health)&&
          JSON.stringify(result.conditionSample)===JSON.stringify(home.conditionSample)&&JSON.stringify(result.restOffer)===JSON.stringify(home.restOffer))return true;
       home=result;
       if(character&&character.coins!==result.coins)character={...character,coins:result.coins};
@@ -168,7 +169,7 @@
   onMount(()=>{
     const sync=createActivitySync(reconcileHome);
     activitySync=sync;
-    if(home&&homeClock)sync.update(homeClock.serverNow,activityDeadline(home.activity),homeClock.receivedAt,home.activity);
+    if(home&&homeClock)sync.update(homeClock.serverNow,statusDeadline(home),homeClock.receivedAt,home.activity);
     return ()=>{sync.dispose();activitySync=undefined;};
   });
   async function perform(action:Action,offer?:ActivityOffer,confirmed=false):Promise<boolean>{
@@ -234,7 +235,7 @@
         if(!ok){errorMessage='Current rest duration could not be loaded. Try again.';return;}
       }
       if(!home.restOffer){errorMessage='Rest is unavailable. Reload the room.';return;}
-      if(home.restOffer.durationMs===0){restMessage='All four conditions are fully recovered. No rest is needed.';return;}
+      if(home.restOffer.durationMs===0){restMessage=noRestMessage(home.restOffer);return;}
       if(home.restOffer.confirmationRequired??requiresActivityConfirmation(home.restOffer.durationSeconds)){restConfirmation=home.restOffer;return;}
       await startRest(false);return;
     }
@@ -248,6 +249,12 @@
     restAnimating=false;
     if(saved)restMessage=REST_RESULT;
   }
+  /** Health regenerates in Rest unless a wound bleeds; the server's offer says which applies. */
+  function noRestMessage(offer:{health?:{current:number;maximum:number;bleeding:boolean}}):string{
+    return offer.health?.bleeding&&offer.health.current<offer.health.maximum
+      ?'Bleeding prevents Health from recovering. Have the wound treated first.'
+      :'All four conditions are fully recovered. No rest is needed.';
+  }
   async function startRest(confirmed=true){
     const offer=restConfirmation??home?.restOffer??undefined;
     restConfirmation=null;
@@ -255,7 +262,7 @@
     restMessage='';kitchenOpen=false;noticeExpanded=false;
     const previousRun=home.activity?.id;
     if(await perform('rest',offer,confirmed)){
-      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&home.activity?.id===previousRun)restMessage='All four conditions are fully recovered. No rest is needed.';
+      if(home?.restOffer?.durationMs===0&&!activityRunning(home.activity)&&home.activity?.id===previousRun)restMessage=noRestMessage(home.restOffer);
       else if(home?.activity?.key==='home.rest'&&home.activity.completedAt)restMessage=REST_RESULT;
     }
   }
@@ -273,7 +280,7 @@
 <svelte:head><title>The Pall — Return Home</title></svelte:head>
 {#if restConfirmation}
   <ActivityConfirmation title="Rest in bed?" durationSeconds={restConfirmation.durationSeconds}
-    description={restConfirmation.durationMs!==undefined?"Rest gradually restores Stamina and Composure and reduces Fatigue and Stress. You can stop at any time and keep the recovery earned. You cannot travel while resting.":"Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."}
+    description={restConfirmation.durationMs!==undefined?"Rest gradually restores Stamina and Composure and reduces Fatigue and Stress. At home it also restores Health, 1 per minute, unless a wound is bleeding. You can stop at any time and keep the recovery earned. You cannot travel while resting.":"Rest restores Stamina and Composure and clears Fatigue and Stress. You cannot travel while resting."}
     onCancel={()=>restConfirmation=null} onConfirm={()=>{void startRest();}}/>
 {/if}
 {#if status==='ready'&&character?.id===id&&home&&shellCharacter}

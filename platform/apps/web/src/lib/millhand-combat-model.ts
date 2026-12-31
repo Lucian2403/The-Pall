@@ -1,4 +1,6 @@
 /** Browser-only shape of the authoritative Stage 6 response. */
+import type {CombatRoundStory} from '@the-pall/game-core/combat-foundation';
+
 export type CombatActorView={
   name:string;hp:number;hpMax:number;ceiling:number;stamina:number;
   composure:number;fatigue:number;stress:number;momentum:number;bleed:number;
@@ -6,12 +8,8 @@ export type CombatActorView={
   wounds:Array<{type:string;zone?:string;severity:string}>;
   armHits?:number;armImpaired?:boolean;reloadSlowdownPercent?:number;
 };
-/** Saved round-level projection. Original events are preserved beside it. */
-export type CombatRoundStoryView={
-  version:3;round:number;encounterId:string;line:string;detail?:string;
-  eventRefs:number[];tactical:string[];
-  actions:Array<{actorId:string;targetId?:string;kind:string;eventRef:number;actionId?:string}>;
-};
+/** Saved round-level projection, written by the shared server narrator. Original events are preserved beside it. */
+export type CombatRoundStoryView=CombatRoundStory;
 export type CombatEventView={
   round:number;
   text:string;

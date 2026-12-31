@@ -81,7 +81,9 @@ export function activityProgress(run: ActivityRun, now: number): number {
 }
 
 /** Server-owned preview of an available activity, not permission to start it. */
-export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number;durationMs?:number;confirmationRequired?:boolean}>;
+export type ActivityOffer = Readonly<{key:string;label:string;durationSeconds:number;durationMs?:number;confirmationRequired?:boolean;
+  /** Rest also restores Health (1 per minute) unless a wound bleeds. */
+  health?:Readonly<{current:number;maximum:number;bleeding:boolean}>}>;
 export const ACTIVITY_CONFIRMATION_SECONDS = 15;
 export function requiresActivityConfirmation(seconds:number):boolean {
   return seconds >= ACTIVITY_CONFIRMATION_SECONDS;
@@ -101,7 +103,21 @@ export type GameNotification = Readonly<{
   id:string; kind:string; title:string; message:string; createdAt:string; readAt:string|null; href?:string; resolvedAt?:string|null;
 }>;
 export type NotificationInbox = Readonly<{items:readonly GameNotification[]; unread:number}>;
+/** Saved Health at the snapshot instant. `nextAt` is the next Home Rest regeneration tick, if one is pending. */
+export type HealthSample=Readonly<{current:number;maximum:number;nextAt:string|null}>;
+/** Persistent combat wounds exactly as saved (zone ids, not labels); presentation is derived from them. */
+export type WoundSample=Readonly<{
+  injuries:readonly Readonly<{zone:string;severity:'minor'|'moderate'|'severe'}>[];
+  bleeds:readonly Readonly<{zone:string;perRound:number}>[];
+}>;
+/** The one scheduler target for status refreshes: the activity deadline or the next Health tick, whichever is first. */
+export function statusDeadline(status:Readonly<{activity?:ActivityRun|null;health?:HealthSample|null}>|null|undefined):string|null{
+  const a=activityDeadline(status?.activity),h=status?.health?.nextAt??null;
+  return a&&h?(Date.parse(h)<Date.parse(a)?h:a):a??h;
+}
 export type ActivityStatusSnapshot = ActivitySnapshot & Readonly<{
+  health?:HealthSample;
+  wounds?:WoundSample;
   notifications?:NotificationInbox|null;
   stamina?:number;
   employmentTask?:Readonly<{title:string;entries:readonly string[]}>|null;

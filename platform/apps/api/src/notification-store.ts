@@ -1,6 +1,8 @@
 import type pg from 'pg';
 import {readCharacterCondition} from './character-condition-store.js';
-import type {NotificationInbox,ActivitySnapshot,ActivityStatusSnapshot} from '@the-pall/game-core';
+import {readWounds} from './character-health.js';
+import {activityRunning,nextHealthTickMs} from '@the-pall/game-core';
+import type {NotificationInbox,ActivitySnapshot,ActivityStatusSnapshot,HealthSample,WoundSample} from '@the-pall/game-core';
 
 type Notice = {id:string;kind:string;title:string;message:string;workplace?:string};
 type Row = {event_id:string;kind:string;title:string;message:string;created_at:Date;read_at:Date|null;resolved_at:string|null;employment_workplace:string|null};
@@ -31,9 +33,26 @@ export async function readNotifications(db:pg.PoolClient,id:string){
   return notificationInbox(db,id);
 }
 
+/** Saved Health plus the next Home Rest regeneration instant, so clients refresh through the shared status channel.
+ * Pass the wounds when the caller has already read them in this transaction. */
+export async function healthSample(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot,wounds?:WoundSample):Promise<HealthSample|undefined>{
+  const row=(await db.query<{current_health:number;max_health:number}>('SELECT current_health,max_health FROM player_characters WHERE id=$1',[id])).rows[0];
+  if(!row)return undefined;
+  const run=snapshot.activity;
+  let nextAt:string|null=null;
+  if(run&&run.accountingPolicy!=='productive_work'&&run.accountingPolicy!=='legacy'&&run.key==='home.rest'&&activityRunning(run)&&
+    row.current_health<row.max_health&&(wounds??await readWounds(db,id)).bleeds.length===0){
+    const tick=nextHealthTickMs(Date.parse(run.startedAt),Date.parse(snapshot.serverNow));
+    if(tick<=Date.parse(run.endsAt))nextAt=new Date(tick).toISOString();
+  }
+  return {current:row.current_health,maximum:row.max_health,nextAt};
+}
+
 /** All adapters use the same snapshot shape; no second timer or notification poll. */
 export async function activityStatus(db:pg.PoolClient,id:string,snapshot:ActivitySnapshot):Promise<ActivityStatusSnapshot>{
   const notifications=await notificationInbox(db,id);
+  const wounds=await readWounds(db,id);
+  const health=await healthSample(db,id,snapshot,wounds);
   const {stamina}=snapshot.conditionSample?.values??await readCharacterCondition(db,id);
   let employmentTask:ActivityStatusSnapshot['employmentTask'];
   if((await db.query("SELECT to_regclass('player_character_employment') AS name")).rows[0]?.name){
@@ -47,5 +66,5 @@ export async function activityStatus(db:pg.PoolClient,id:string,snapshot:Activit
        snapshot.activity?.accountingPolicy==='productive_work'&&snapshot.activity.work.state.phase==='resolving_incident'?'I am dealing with the incident.':'I am working.'):
       a.phase==='reported'?'I need to inspect the task.':a.phase==='prepared'?'I have reviewed the work. I need to start.':'I need to prepare before I start work.']}:null;
   }
-  return {...snapshot,notifications,stamina,...(employmentTask!==undefined?{employmentTask}:{})};
+  return {...snapshot,notifications,stamina,wounds,...(health?{health}:{}),...(employmentTask!==undefined?{employmentTask}:{})};
 }

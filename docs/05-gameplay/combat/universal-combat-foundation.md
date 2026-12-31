@@ -1,6 +1,8 @@
 # The Pall — Universal Combat Foundation
 
-**Decision record — 2026-12-24. Design scope closed; implementation not yet performed.**
+**Decision record — 2026-12-24, with approved corrections (Addenda A, B and C, 2026-12-28 and 2026-12-29). Design scope closed. Implementation: see [implementation notes](universal-combat-foundation-implementation.md).**
+
+> **Addendum A (section 13A) supersedes any earlier text in this record that it contradicts**: withdrawal, evasive repositioning/cancellation, bleeding cap, cover, malfunction restrictions, bandages, combat experience and defeat recovery. **Addendum B (section 13B) supersedes Addendum A where it differs**: the experience amounts and the learning-difficulty scaling, specialisation progression, and the malfunction check on automatic misses. **Addendum C (section 13C) supersedes the Clinic details of A3** and adds Home Rest Health regeneration and the minimum Health to begin work, crafting or combat.
 
 This consolidates the December universal-combat discussions and the final four approved subjects (injuries, initiative, contextual NPC behaviour, settlement). It is the controlling combat design wherever it expressly supersedes the October proposals or browser v0.5.1 behaviour. Existing approved mechanics, onboarding outcomes, character/equipment/economy contracts and UI are retained where not changed here. Existing implementation is not proof that a newly approved rule is implemented.
 
@@ -322,9 +324,129 @@ The previously agreed proposal standard is 2–3 beginner and 2–3 explicitly h
 - Persistence and reset table, no refill/repair by entering or leaving combat, combat/XP settlement once, no XP from immediate unengaged withdrawal, employment outcome independent of victory; existing onboarding remains valid and no forced tutorial wound.
 - Numeric UI/inspector/Codex use shared data; actual combat narration respects human Arms and valid anatomical descriptions. No UI redesign.
 
+## 13A. Addendum A — approved corrections (2026-12-28)
+
+Approved after the first implementation review. Where a value is marked **provisional** it is a balancing candidate. Nothing here reopens another approved decision.
+
+### A1. Combat mechanics
+
+- **Withdrawal.** Unavailable at Contact and Close. At Near it is probability-based (success chance **provisional**: 50%). At Far it succeeds with certainty if the combatant is still at Far when the action executes; if an earlier action this round changed the distance, the rule for the actual distance applies. A failed attempt still spends the action and its movement Stamina. Withdrawal ends the encounter as a withdrawal.
+- **Evasive repositioning (replaces the earlier "cancelled before any roll" wording).** A committed attack executes even if the target has moved outside valid reach; the result is an automatic miss. It consumes the applicable Stamina, Momentum, ammunition and durability exactly as a normal attack would. No hit or injury roll is made. **Addendum B1: a ranged weapon still takes the ordinary firearm malfunction check; on a malfunction no shot is fired, so ammunition and durability are not consumed, while the committed Stamina and Momentum and the evader's rewards stand.** A successful evasion (the move that took the target out of reach) awards the mover +5 Momentum. If the attacker is incapacitated before its action executes, the action is cancelled and consumes nothing.
+- **Bleeding.** Each wound's bleeding is stored individually and persists. The total taken per round is the cumulative sum capped at **12 HP**.
+- **Cover.** Incoming ranged attacks lose **50** percentage points of accuracy; a combatant attacking with a ranged weapon from cover loses **15** percentage points. Melee is unaffected both ways. Entering or leaving available cover costs one Reposition action. Attacking does not remove cover. A distance Reposition leaves cover as part of that action. Cover requires an actual available object.
+- **Firearm malfunction.** While a malfunction is present the weapon cannot fire, reload or change ammunition type. Switching weapons stays available. Clear Malfunction is unchanged (section 5).
+- **Bandages.** One bandage treats one bleeding wound, the most severe first. It restores no Health and removes no injury penalty.
+- **Equipment quality.** The existing quality system is preserved. No combat-specific quality modifiers are added now (deferred, A5).
+
+### A2. Combat experience (provisional values; amounts and specialisation wording superseded by Addendum B2 and B3)
+
+| Outcome | Arms experience (**provisional**, superseded by B2) |
+| --- | ---: |
+| Victory | 25 |
+| Defeat | 10 |
+| Withdrawal | 5 |
+| Insufficient participation | 0 |
+
+- Participation requires at least **two meaningful combat actions**. An action is meaningful if it dealt actual Health damage, its Guard actually mitigated a hit, or its repositioning successfully evaded a committed attack. Each selected action counts at most once.
+- Specialisation credit follows the successful relevant actions taken during the encounter (Melee, Pistols or Rifles for damage dealt with a weapon of that specialisation; Defense for mitigating Guard and evasion), never the weapon held at settlement. The existing progression model stores experience per major skill only, so the Arms award is the single stored reward and specialisation credit is recorded with the settlement; no additional experience system is introduced.
+- Experience is awarded once per encounter at settlement. Repeated actions do not multiply it. Practice encounters award no persistent experience.
+- Comparison with employment: employment grants about 100 experience per minute of work (`employmentWorkloadXp`), so a 3–5 minute fight at 25 experience is roughly one tenth of a comparable employment minute. The rates are recorded in the implementation notes for balancing review; they are not adjusted here because the table above is the approved provisional set.
+
+### A3. Defeat recovery
+
+- For city encounters, a defeated player chooses between waking up at **Home** and at the **Clinic**. The set of offered destinations is defined by the encounter, not by the engine.
+- **Home:** basic stabilisation: active bleeding stops and Health becomes 1, then ordinary Rest and recovery apply.
+- **Clinic.** Paid, immediate treatment (the existing fee and the "Health restored" wording of A3 are superseded by C2): `ceil(missingHealth / 5) + 2 × injuryCount` coins, covering Health, Stamina and Composure to maximum, Fatigue to zero, all injuries and all bleeding. Home recovery stays free.
+- Injuries (except as treated), remaining Stamina/Composure/Fatigue, equipment durability, ammunition and firearm malfunctions are preserved. Until the choice is made the character cannot start other activities.
+
+### A4. Coexistence
+
+An active combat, or a defeat awaiting recovery, blocks employment commands, travel, rest, rent payment, inventory changes other than the combat Switch, and starting another fight. A fight cannot start while employment, travel or rest is in progress.
+
+### A5. Deferred, not implemented
+
+First Aid Pack; additional combat-specific equipment quality modifiers; Danger Zone rescue and debt mechanics.
+
+## 13B. Addendum B — approved corrections (2026-12-28)
+
+### B1. Implementation defects
+
+- Entering and leaving cover (`reposition` to `cover` and `leave_cover`) are accepted by the API action validator and the frontend action model, like every other action in section 13A.
+- The ordinary firearm malfunction check applies to a committed ranged attack that misses automatically after evasive repositioning (A1).
+
+### B2. Combat experience calibration (provisional, pending gameplay calibration)
+
+| Outcome | Base Arms experience (**provisional**) |
+| --- | ---: |
+| Victory | 250 |
+| Defeat | 100 |
+| Withdrawal | 50 |
+| Insufficient participation | 0 |
+
+- The base is multiplied by the existing learning-difficulty curve (`skills-progression.md`, "Learning difficulty") using the character's Arms level against the **encounter's recommended Arms level**: 150% at five or more levels below, 100% when equal, 75% five above, 50% ten above, and the **permanent 25% floor** from twenty levels above. This is the same function employment uses; no other reduction is added.
+- Each encounter template carries its recommended Arms level (**provisional**; default 5 as for novice employment, veteran opponents 10).
+- The minimum of two meaningful actions, award exactly once at settlement, and the exclusion of practice encounters are unchanged (A2).
+
+### B3. Specialisation progression (existing architecture retained)
+
+- One Arms experience pool. There are no specialisation experience pools and no new progression system.
+- The encounter records participation credit for Melee, Pistols, Rifles and Defense from the successful actions actually taken (A2), only when overall participation is meaningful and the encounter is not practice. The credit is evidence of relevant practice, not experience and not a rank.
+- Specialisation ranks advance sequentially through their existing qualification requirements (`skills-progression.md`, "Ordinary specialization rank qualification"). Reaching a Major Skill level establishes eligibility only; combat never advances a rank automatically.
+
+## 13C. Addendum C — approved character recovery rules (2026-12-29)
+
+Supersedes the Clinic details of A3 (the fee and what treatment restores). Home stabilisation is unchanged. Nothing here changes onboarding, which keeps its fixed 10-coin clinic.
+
+### C1. Home recovery
+
+- After a combat defeat, Home stabilisation is **free**: active bleeding stops and Health becomes 1. Existing injuries remain.
+- **Home Rest** also restores Health at **1 Health per minute**, inside the existing Rest activity. Whole minutes only, counted from the start of the Rest run, exactly however often the run is read. Health never exceeds maximum Health.
+- **Active bleeding prevents Health regeneration** (Rest still restores Stamina, Composure and Fatigue as before).
+- Rest lasts until Stamina, Composure and Fatigue are restored **and** Health is full (no Health time is added while a wound bleeds). Stopping Rest keeps the Health earned so far.
+- Stamina, Composure and Fatigue recovery are unchanged. Health regenerates only in Home Rest, never in other contexts.
+
+### C2. Clinic treatment
+
+- Paid, **immediate** treatment through the Clinic option of the defeat recovery. It restores Health to maximum, Stamina to maximum, Composure to maximum, Fatigue to zero, treats all injuries and stops all bleeding. Stress is not part of it.
+- **Price: `ceil(missingHealth / 5) + 2 × injuryCount`** coins. Every benefit above is included in that price; nothing else is charged.
+- The server computes and displays the price before confirmation (from saved Health and injuries). The confirmation carries the price that was shown; a different price is refused and never charged.
+- Payment and treatment are one transaction. A repeated or concurrent request cannot charge twice or treat twice.
+- A character who cannot afford treatment keeps free Home recovery.
+
+### C3. Minimum Health
+
+- Employment, crafting and combat require at least **15% of maximum Health**, rounded up (50 maximum requires 8).
+- Enforced by one shared server-side check (`healthEligibility`); the interface shows the restriction and its reason. Employment is checked when work starts, combat when an encounter starts; crafting will use the same check when it exists.
+- It does **not** apply to travelling, trading, dialogue, inventory management or resting.
+
+### C4. Seek Treatment at the Clinic (approved 2026-12-29)
+
+- Ordinary medical treatment is also available **independently of combat defeat**: a **Seek Treatment** interaction in the Clinic scene, beside the existing employment interaction ("Ask for work", unchanged).
+- It is the same treatment, the same price rule and the same transaction as C2. The confirmation lists the benefits (Health, Stamina and Composure to maximum; Fatigue cleared; injuries treated; bleeding stopped; **Stress is not affected**) and the server-calculated price before payment.
+- Available only at the Clinic (not travelling), with no running Rest or job and no active combat. If there is nothing to treat (full Health, no injuries, no bleeding) it is refused and charges nothing.
+- Insufficient funds (402) and a changed price (409) change no character state; Home Rest stays free. A repeated request (same request id) returns the saved answer; a new request after treatment finds nothing to treat. Concurrent requests charge once.
+
+### C5. Live Health
+
+- Health changed by Home Rest appears in the HUD, Character Sheet and activity interfaces **without a page refresh**. The server stays authoritative (1 Health per minute, maximum cap, none while bleeding); the shared status snapshot carries the saved Health and the next regeneration instant, and the existing deadline-based refresh reads it at that instant. No second timer and no polling while nothing is resting.
+
+### C6. Clinic presentation (approved 2026-12-29)
+
+- Three states in the Clinic scene. **Initial:** *Seek Treatment* and *Ask for Work*. **Assessment:** a dedicated *Medical Treatment* panel; the employment interaction is hidden while treatment is considered. **Completion:** a compact receipt. *Return to Conversation* (and cancelling) returns to the initial interaction; nothing is charged or changed by cancelling.
+- The assessment is a Condition / After Treatment table of Health, Stamina, Composure, Fatigue, injuries and bleeding, built from the saved condition the server returns (never illustrative values), a separate *Treatment Fee* with *Available Funds* beneath it, and a note that Stress is unaffected. Conditions that need nothing read *No change*.
+- The receipt lists only what actually changed (from the saved condition before and after the single transaction) and the coins paid. It contains no NPC dialogue.
+- Colour: muted brown for secondary information, desaturated green for improvements, restrained red for injuries, bleeding and insufficient funds. Existing icons are used where they exist (Health, Stamina, Fatigue, coins); Composure, injuries and bleeding have none and show an empty slot.
+- **Coins sound.** A successful **paid** treatment plays the existing coin sound (`playCoinTransactionSfx`, the same one used for other confirmed payments) once, only after the server confirms it. It does not play on click, cancellation, a failed or refused request, insufficient funds, a zero-cost treatment, a refresh or reconnect (a page load never plays it), or a repeated request id. Global mute and volume apply because it uses the shared audio path; no new asset.
+
+### C7. Injuries & Wounds on the Character Sheet (approved 2026-12-29)
+
+- The Free Play Character Sheet shows an **Injuries & Wounds** section to the right of the condition statistics on wide screens, beneath them on narrow ones.
+- It lists each persistent injury (body part, severity, and the existing functional penalty that applies in combat) and each bleeding wound with its Health loss per round, plus the capped total (A1: never more than 12 per round) and the reminder that Health does not regenerate while bleeding. Healthy characters see "No active injuries or bleeding."
+- Injuries stay until successfully treated; Home Rest never removes them. The data is the saved wound state, carried on the shared status snapshot, so treatment or a new wound changes the section on the next synchronisation (on focus, at an activity deadline, or when the page loads); no new mechanic, state or migration. Penalty values are the existing provisional balancing candidates.
+
 ## 14. Boundary register: unresolved / provisional / future / superseded
 
-**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, exact cancellation resource timing if not already established, bleeding cap and outside-combat ticking/treatment details, discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts/meaningful participation boundary, Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
+**Provisional or unresolved, not silently finalized:** base weapon/action speeds, fixed Reposition speed 8, Thrust timing increment, Defensive Stance exact effect/cost, weapon catalogue damage/accuracy/STA/ammo stats and wear rates, baton/scattergun range rows, below-25% melee damage curve, decimal precision, outside-combat bleeding ticking and treatment details (the 12 HP per-round cap is approved, A1), discussed functional injury penalties, precise Health ceiling/recovery mapping, contextual NPC rule weights/thresholds, XP amounts (values in A2 are provisional, recalibrated in B2), Warehouse job settlement numbers/choices/gear/enemy balance. Use existing resource/recovery, Focus, cover, medical, and component rules wherever unchanged; do not copy old candidate formulas into new locks. Existing stamina/fatigue model and exhaustion gating remain the baseline unless explicitly reconciled: current v0.5.1 test values (attack 10 STA default, Guard 15, Move 5, Use 2, Recover 20/10 exhausted, mental recover 12, low reserve 20, fatigue growth/recovery and Focused Stance values) are prototype reference, not universal new locked item values. No duplicate component wear/reliability roll.
 
 **Future only:** Rapid Reload mastery (highest rank matching Pistols/Rifles; proposed 35 Momentum, reload then one normal shot in the same action, slower than normal shot, actual ammo, ordinary hit/damage, NPC parity). Shared ability/effect representation can support combined actions but this is not a novice ability or current catalogue requirement. Speculative Dune-like aura shielding using Pall-zone resources is a future mid/endgame technology concept, not a conventional shield or approved current mechanic. Mechanical anatomy is hypothetical capability, not a new enemy catalogue.
 

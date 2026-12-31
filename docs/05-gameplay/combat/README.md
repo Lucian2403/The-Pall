@@ -1,6 +1,6 @@
 # Combat — Active Specification Index
 
-**Current controlling design (2026-12-24): [Universal Combat Foundation](universal-combat-foundation.md).** The December design scope is closed; implementation is pending. The October index below remains a historical/reference index: follow the consolidated document's explicit approved, provisional and superseded distinctions first.
+**Current controlling design (2026-12-24): [Universal Combat Foundation](universal-combat-foundation.md).** The December design scope is closed. Implementation status and open points: [implementation notes](universal-combat-foundation-implementation.md) (branch `feature/universal-combat-foundation`, pending manual acceptance). The October index below remains a historical/reference index: follow the consolidated document's explicit approved, provisional and superseded distinctions first.
 
 
 **Approved design is not the same as finalized numeric balance.** Parts 2–9 are approved at their explicitly stated principle, mechanic, or architecture levels; candidate percentages, damage amounts, costs and formulas remain subject to tuning unless separately locked.

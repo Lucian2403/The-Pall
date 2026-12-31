@@ -211,6 +211,8 @@
    const next=await response.json() as InventorySnapshot;
    if(id!==characterId)return;
    snapshot=next;
+   // Pages that mirror inventory-dependent state (an active combat) reload their own view.
+   window.dispatchEvent(new CustomEvent('pall-inventory-changed'));
    // Do not carry the previous move amount across containers. Shift-click
    // always moves the complete remaining stack; manual quantities are fresh.
    const updatedAmounts={...amounts};
@@ -286,7 +288,7 @@
    {:else if snapshot}
     {#if blockTransfer||blockEquip}<p class="inventory-loading" role="status">Inspection only. Item changes are unavailable during the current activity.</p>{/if}
     {#if record.kind==='inventory'}
-     <InventoryWindow {snapshot} {selected} {selectedId} pending={pending||blockTransfer||blockEquip} {quantity}
+     <InventoryWindow {characterId} {snapshot} {selected} {selectedId} pending={pending||blockTransfer||blockEquip} {quantity}
        onQuantity={(id,n)=>amounts={...amounts,[id]:n}} onSelect={select}
        onEquip={(item,slot)=>{void submit(item,{kind:'equip',slot});}}
        onTransfer={(item,to)=>{void submit(item,{kind:'transfer',to});}}

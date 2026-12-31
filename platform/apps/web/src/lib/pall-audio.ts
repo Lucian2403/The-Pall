@@ -163,10 +163,13 @@ const combatGrunts=['combat/male-grunt-01.mp3','combat/male-grunt-02.mp3',
   'combat/male-grunt-03.mp3','combat/male-grunt-04.mp3'] as const;
 const combatSfxFiles=[...combatHits,...combatGrunts,
   'combat/male-low-stamina.mp3','combat/reposition.mp3',
-  'combat/fight-finished.mp3','combat/guard.mp3'] as const;
+  'combat/fight-finished.mp3','combat/guard.mp3',
+  'combat/revolver-reload.mp3','combat/bandage-apply.mp3','combat/empty-revolver.mp3',
+  'combat/gun-shot.mp3','combat/revolver-clear-malfunction.mp3'] as const;
 const combatSfxOwners=new Set<symbol>();
 export type CombatSfxCue='hit'|'maleGrunt'|'maleLowStamina'|
-  'reposition'|'guard'|'fightFinished';
+  'reposition'|'guard'|'fightFinished'|
+  'reload'|'bandage'|'emptyFirearm'|'gunshot'|'clearMalfunction';
 let sfxContext:AudioContext|null=null;
 const sfxBuffers=new Map<string,AudioBuffer>();
 const sfxLoading=new Map<string,Promise<void>>();
@@ -927,6 +930,16 @@ export function playCombatSfx(cue:CombatSfxCue):void {
       playFile('combat/guard.mp3',0.70);break;
     case 'fightFinished':
       playFile('combat/fight-finished.mp3',0.84);break;
+    case 'reload':
+      playFile('combat/revolver-reload.mp3',0.72);break;
+    case 'bandage':
+      playFile('combat/bandage-apply.mp3',0.68);break;
+    case 'emptyFirearm':
+      playFile('combat/empty-revolver.mp3',0.62);break;
+    case 'gunshot':
+      playFile('combat/gun-shot.mp3',0.8);break;
+    case 'clearMalfunction':
+      playFile('combat/revolver-clear-malfunction.mp3',0.72);break;
   }
 }
 export function setPallAudioSettings(next:Partial<PallAudioSettings>){

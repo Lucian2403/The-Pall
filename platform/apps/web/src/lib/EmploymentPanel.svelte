@@ -13,6 +13,7 @@
  import ActivityFacts from './ActivityFacts.svelte';
  import {activityFrameArt,activitySecondaryFrameArt} from './ui-assets';
  import ActivityPreparation from './ActivityPreparation.svelte';
+ import ClinicTreatment from './ClinicTreatment.svelte';
  import {contractFacts,preparationFields,workPreview,employmentWarnings,rewardFacts,type Offer} from './employment-presentation';
  import {displayNumber,displayChance,titleCase} from './activity-presentation';
  import './pall-activity-reading.css';
@@ -23,11 +24,13 @@
  type Snapshot=ActivityStatusSnapshot&{revision:string;location:{id:string;travelling:boolean};board:Slot[];direct:Offer|null;directRequested:boolean;directEmployerId:string|null;employers:{employerId:string;name:string;professionName:string}[];requestWork:{employerId:string}|null;
   accepted:{contract:Offer;phase:'accepted'|'reported'|'inspected'|'prepared'|'started';preparation:{equipment:EquipmentId;approach:EmploymentApproach}|null;runId:string|null}|null;
   quote:WorkPlan|null;incident:{description:string|null;choices:Choice[]}|null;lastResult:Result|null;showSettlement:boolean;
-  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number};
+  playerLine:string|null;employerLine:string|null;actionOutcome:string|null;incidentFeedback?:IncidentFeedback|null;contextDialogue?:{player:string;claudia:string}|null;coins:number;
+  health?:{ok:boolean;current:number;maximum:number;required:number;reason:string|null;nextAt?:string|null}};
  let {characterId,mode,city,onStatus}:{characterId:string;mode:'board'|EmploymentLocationId;city:CityOverviewSnapshot;onStatus:(s:TimedActivityStatus,coins:number)=>void}=$props();
  let snapshot=$state<Snapshot|null>(null),clock=$state(sampleActivityClock(new Date(0).toISOString())),error=$state(''),busy=$state(false);
  let equipment=$state<EquipmentId|''>(''),approach=$state<EmploymentApproach|''>('');
  let selectedNpc=$state<string|null>(null);
+ let clinicView=$state<'initial'|'assess'|'receipt'>('initial');
  let uncertain=$state<Record<string,unknown>|null>(null),reviewRequired=$state(false),disposed=false;
  const base=$derived('/api/characters/'+encodeURIComponent(characterId)+'/free-play/employment');
  const mapHref=$derived('/characters/'+encodeURIComponent(characterId)+'/overview');
@@ -74,8 +77,9 @@
    }
   }else{equipment='';approach='';}
   // Employment revision is a separate concurrency token, never a city revision.
-  const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask}=next;
-  onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock},next.coins);
+  const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,health}=next;
+  onStatus({activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,
+   ...(health?{health:{current:health.current,maximum:health.maximum,nextAt:health.nextAt??null}}:{}),clock},next.coins);
  }
  export async function refresh():Promise<boolean>{
   if(busy||disposed)return false;
@@ -136,6 +140,7 @@
   employment_wrong_location:'You need to be at the workplace.',
   employment_request_required:'Ask the employer for work first.',
   employment_already_accepted:'You already have a job.',
+  employment_health_too_low:'You are too hurt to start work. Rest at Home or seek treatment first.',
   activity_in_progress:'Finish your current activity first.',
   employment_schema_missing:'Employment is unavailable. The local database needs updating.'
  };
@@ -164,9 +169,7 @@
  {#if uncertain}<div class="activity-reading"><button class="activity-action activity-secondary" disabled={busy} onclick={()=>{if(uncertain)void send(uncertain);}}>Retry</button></div>{/if}
 {/snippet}
 
-{#snippet workplacePanel()}
- <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
-  {@render statusMessages()}
+{#snippet employmentBody()}
   {#if snapshot&&showRolePicker&&!accepted}
    <nav aria-label="Employment professions" class="employment-roles">
     {#each snapshot.employers as employer (employer.employerId)}
@@ -214,8 +217,9 @@
  'complex-notes':'Read the ward notes carefully.',
  'behind-schedule':'The dressing round is behind schedule.'
 } as Record<string,string>)[offer.condition]??'': 'Condition: '+offer.condition.replaceAll('-',' ')+'.'}</p>{/if}
+      {#if snapshot.health&&!snapshot.health.ok}<p class="activity-condition health-restriction" role="status" data-testid="health-restriction">{snapshot.health.reason}</p>{/if}
       <ActivityPreparation fields={preparationFields(offer,equipment,approach)} {preview} busy={busy||!!uncertain}
-       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote?startWork:undefined}/>
+       onChange={changePreparation} onReview={()=>command('prepare',offer.identity.contractId,{equipment,approach})} onStart={quote&&snapshot.health?.ok!==false?startWork:undefined}/>
      {:else if active&&run}
       <ActivityProgress activity={run} {clock}/>
       {#if snapshot.incidentFeedback}<ActivityIncidentOutcome description={snapshot.incidentFeedback.description}/>
@@ -261,6 +265,20 @@
    {:else if npcHasWork}
     <button class="activity-action activity-primary" disabled={busy||!!uncertain} onclick={()=>employerCommand('request-work')}>{activeEmployer==='claudia-cyka'?'Ask for work':'Request Work'}</button>
    {/if}
+  {/if}
+{/snippet}
+
+{#snippet workplacePanel()}
+ <aside class="work-dialogue depot-dialogue activity-reading" aria-label="Employment interaction">
+  {@render statusMessages()}
+  {#if mode==='clinic'}
+   <!-- Initial: Seek Treatment + the employment interaction. Assessment and receipt replace it, so work is hidden while treatment is considered. -->
+   <ClinicTreatment {characterId} bind:view={clinicView} enabled={!active} first={!accepted&&!snapshot?.directRequested}
+    onTreated={async(status,coins)=>{onStatus(status,coins);await refresh();}}>
+    {#snippet employment()}{@render employmentBody()}{/snippet}
+   </ClinicTreatment>
+  {:else}
+   {@render employmentBody()}
   {/if}
  </aside>
 {/snippet}

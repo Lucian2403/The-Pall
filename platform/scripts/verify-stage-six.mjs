@@ -23,6 +23,9 @@ const characterRoutes=read('apps/api/src/character-routes.ts');
 const pgTest=read('scripts/verify-stage6-postgres.integration.test.ts');
 const view=read('apps/api/src/millhand-combat-view.ts');
 const scene=read('apps/web/src/lib/MillhandCombatScene.svelte');
+const sharedCombatCss=read('apps/web/src/lib/combat-shared.css');
+assert.ok(scene.includes("import './combat-shared.css'"));
+const sceneStyles=scene+sharedCombatCss;
 const sharedChronicle=read('apps/web/src/lib/CombatRoundChronicle.svelte');
 const page=read('apps/web/src/routes/characters/[id]/millhand/combat/+page.svelte');
 const five=read('apps/web/src/routes/characters/[id]/millhand/wage-claim/+page.svelte');
@@ -110,7 +113,7 @@ assert.ok(scene.includes("iconBase+'confirm-action.webp'")&&
   scene.includes('aria-pressed={visibleSelection===choice.id}')&&
   scene.includes('aria-label={`Select ${choice.label} action`}')&&
   scene.includes('class="action-name"')&&
-  scene.includes('.action-tile.chosen{border-color:#f0c77f')&&
+  sceneStyles.includes('.action-tile.chosen{border-color:#f0c77f')&&
   sharedChronicle.includes('rounds.slice(-3)')&&
   scene.includes('class="enemy-status"') && scene.includes('class="player-status"'),
   'The UI must keep icon-first action choices, accessible labels and a compact Chronicle');
@@ -127,7 +130,7 @@ assert.ok(scene.includes('class="action-zone"') &&
   sharedChronicle.includes('class="chronicle"') &&
   scene.includes('class="secondary-stats"') &&
   scene.includes('class="resources"') &&
-  scene.includes('grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)') &&
+  sceneStyles.includes('grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)') &&
   scene.includes('@media(max-width:640px)') &&
   !scene.includes('class="decision-row"'),
   'Combat layout must present one battlefield action bar, compact fighter comparison and adjacent Chronicle');
@@ -343,7 +346,7 @@ assert.ok(rewind.includes("import {developerToolsEnabled} from './developer-timi
 assert.ok(scene.includes("dialogue-frame-trim.png") &&
   scene.includes('class="cart-marker scene-label"') &&
   scene.includes('class="scene-label flint-label"') &&
-  scene.includes('border-image-slice:145 190 125 190 fill') &&
+  sceneStyles.includes('border-image-slice:145 190 125 190 fill') &&
   scene.includes('grid-template-columns:repeat(6,minmax(0,54px))') &&
   !scene.includes('        <p class="kicker">THE PASSAGE · STAGE 6</p>'),
   'The combat parchment, compact action tiles and NPC labels must use the trimmed frame');
@@ -378,8 +381,8 @@ assert.ok(scene.includes("id:'focus',label:'Focused Stance'") &&
   scene.includes("{#if detailsOpen}") &&
   scene.includes('class="focus-timer"') &&
   scene.includes('grid-template-columns:repeat(6,minmax(0,54px))') &&
-  scene.includes('height:57px') &&
-  scene.includes('width:min(74%,790px)') &&
+  sceneStyles.includes('height:57px') &&
+  sceneStyles.includes('width:min(74%,790px)') &&
   scene.includes('<svelte:window onkeydown={handleHotbarKey} />') &&
   scene.includes("if(!/^[1-6]$/.test(event.key))return") &&
   scene.includes('fatigueInfoDialog?.open') &&
@@ -405,7 +408,7 @@ assert.ok(enemyPosition>0 && enemyPosition<actionPosition &&
   scene.includes("/locations/stitcher/owler.webp") &&
   scene.includes("/locations/stitcher/owler-defeated.webp") &&
   scene.includes("class:owler-scene={isOwler}") &&
-  scene.includes('.combat-console{display:grid') &&
+  sceneStyles.includes('.combat-console{display:grid') &&
   scene.includes('@media(max-width:920px)') &&
   scene.includes('.enemy-status{position:relative'),
   'Flint condition near him, Chronicle left of player; narrow screens remain usable');
@@ -468,8 +471,8 @@ assert.ok(scene.includes("displayedResources=[") &&
   scene.includes("{key:'composure',label:'Composure'}") &&
   scene.includes("{key:'fatigue',label:'Fatigue'}") &&
   scene.includes("{key:'momentum',label:'Momentum'}") &&
-  scene.includes('grid-template-columns:repeat(4,minmax(0,1fr))') &&
-  scene.includes(".mini-fill.composure{background:") &&
+  sceneStyles.includes('grid-template-columns:repeat(4,minmax(0,1fr))') &&
+  sceneStyles.includes(".mini-fill.composure{background:") &&
   !scene.includes('<div><dt>Composure</dt><dd>{actor.composure}</dd></div>') &&
   scene.includes('style:width={resourceWidth(actor[resource.key])}') &&
   scene.includes('<dd>{actor[resource.key]}</dd>') &&
@@ -568,7 +571,7 @@ assert.ok(page.includes('feedback=previous?floatingFeedbackForSavedTurn(previous
   sharedChronicle.includes("class:impact={round.events.some(e=>e.kind==='damage')}") &&
   !sharedChronicle.includes('Details · {round.events.length} events') &&
   !sharedChronicle.includes('class="round-expanded"') &&
-  scene.includes('animation:combat-feedback-float 1100ms') &&
+  sceneStyles.includes('animation:combat-feedback-float 1100ms') &&
   scene.includes('@media(prefers-reduced-motion:reduce)'),
   'The short-lived floating feedback must restart every turn without replaying old events');
 
@@ -579,8 +582,8 @@ assert.ok(page.includes('feedback=previous?floatingFeedbackForSavedTurn(previous
 const framedStyles=read('apps/web/src/lib/pall-owner-ui.css');
 const wageScene=read('apps/web/src/lib/MillhandWageClaimScene.svelte');
 assert.ok(
-  scene.includes('.stage-scenery{position:absolute;inset:0;pointer-events:none}') &&
-  scene.includes('pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)') &&
+  sceneStyles.includes('.stage-scenery{position:absolute;inset:0;pointer-events:none}') &&
+  sceneStyles.includes('pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)') &&
   scene.includes('<CombatClinicContinuation {characterId} {origin}/>') &&
   read('apps/web/src/lib/CombatClinicContinuation.svelte').includes(
     'href={clinicHref(characterId,origin)}') &&

@@ -130,10 +130,11 @@ test('Morning Dressings settlement, qualification and approved Claudia dialogue 
  const careful=snapshotContract(identity,{...base,demand:'careful',condition:'complex-notes',knownFacts:{complexWardNotes:true},notice:'dressings-careful'});
  assert.equal(evaluateEmploymentSettlement(careful,duration,duration,duration,0,false,0).performance,'excellent');
  assert.equal(evaluateEmploymentSettlement(careful,duration,duration,duration,0,false,1).performance,'satisfactory');
+ // The approved wording, as adopted by the owner in "Use approved Claudia dialogue" (eb1fd9bd); the v0.1 draft lines it replaced are not approved.
  assert.deepEqual(EMPLOYER_DIALOGUE['claudia-cyka'],{
-  Report:"I've put the beds you're to see on the sheet. Look at the wounds before you start. I don't want to find out later that you've dressed something I ought to have seen.",
-  'Inspect / prepare':"Take what linen you need. If you spoil any, write it down. I'm not answering for it.",Start:"Go on, then. They're waiting.",Excellent:"No mistakes, and you've finished already. Here. I've put a little extra in.",Satisfactory:"Have you checked them all? Good. Here's your money.",Poor:"I've had to do some of your work again. I'm not paying you the full amount for that.",Failed:"Leave it. I'll see to the patients myself. You haven't done enough for the full wage.",Abandoned:"You're leaving? Fine. Put the linen back before you go."
+  Report:"Look at each wound before you change the dressing. If you find anything unusual, come and get me. Don't guess.",
+  'Inspect / prepare':"If you spoil any linen, write down how much.",Start:"Well? Go and change the dressings.",Excellent:"You've done well. I've included a little extra.",Satisfactory:"Have you checked every dressing? Good. Here's your money.",Poor:"You made a mistake. I'm paying you less.",Failed:"Leave it. I'll finish the dressings myself.",Abandoned:"You're leaving? Put the unused linen back."
  });
- assert.equal(EMPLOYER_CONTEXT_VARIANTS.late['claudia-cyka'],"I needed those beds seen to earlier. You're getting less than we agreed.");
+ assert.equal(EMPLOYER_CONTEXT_VARIANTS.late['claudia-cyka'],"You took too long. I'm paying you less than we agreed.");
  assert.equal(contract.specialization,'First Aid');
 });

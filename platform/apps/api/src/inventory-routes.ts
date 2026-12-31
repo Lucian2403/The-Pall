@@ -14,6 +14,8 @@ import {CharacterConditionMissing} from './character-condition-store.js';
 import {physicallyAtHome} from './character-location.js';
 import {inventoryView,planTransfer,planEquip,InventoryInvalidAction,EQUIPMENT_SLOTS} from './inventory-model.js';
 import type {InventoryRow,StorageLocation,EquipmentSlot} from './inventory-model.js';
+import {FoundationCombatError} from '@the-pall/game-core/combat-foundation';
+import {hasActiveCombat,loadRecord,submitAction} from './universal-combat-store.js';
 
 type Session={user:{id:string;emailVerified:boolean}}|null;
 type ResolveSession=(headers:IncomingHttpHeaders)=>Promise<Session>;
@@ -50,7 +52,8 @@ const selectRows=String.raw`SELECT i.id,i.item_code,i.location,i.equipment_slot,
  d.name,d.category,d.description,d.stackable,d.max_stack,d.weight_kg,
  d.volume_l,d.carry_volume_bonus_l,d.carry_slots_bonus,d.equip_slot,
  d.rarity_label,d.armour_rating,d.design_status,
- d.damage_rating,d.pall_protection,d.ash_protection,d.carry_weight_bonus_kg
+ d.damage_rating,d.pall_protection,d.ash_protection,d.carry_weight_bonus_kg,
+ d.combat_profile,i.loaded_ammo,i.loaded_ammo_type,i.malfunction
  FROM player_character_item_instances i
  JOIN pall_item_definitions d ON d.code=i.item_code
  WHERE i.character_id=$1 ORDER BY i.created_at,i.id`;
@@ -159,8 +162,8 @@ export function registerInventoryRoutes(app:FastifyInstance,options:{
    const rows=await db.query<InventoryRow>(selectRows,[req.params.id]);
    const storageEnabled=await chestAccess(db,char.rows[0],req.headers['x-pall-storage-context']);
    await db.query('COMMIT');open=false;
-   return inventoryView(keepPrivate(rows.rows,storageEnabled),
-     Number(state.rows[0].revision),storageEnabled);
+   return {...inventoryView(keepPrivate(rows.rows,storageEnabled),
+     Number(state.rows[0].revision),storageEnabled),combatActive:await hasActiveCombat(db,req.params.id)};
   }catch(error){
    if(open){try{await db.query('ROLLBACK');}catch{/* preserve original */}}
    if(schemaMissing(error))return reply.code(503).send({
@@ -225,6 +228,36 @@ export function registerInventoryRoutes(app:FastifyInstance,options:{
    if(usesChest&&!storageEnabled){
     await db.query('ROLLBACK');open=false;
     return reply.code(409).send({error:'storage_context_required'});
+   }
+   // An active universal combat owns equipment: inventory cannot bypass turns. Equipping
+   // a weapon submits the same authoritative Switch action as the combat Use menu; clothing,
+   // armour, accessories, transfers and repairs are unavailable until the fight settles.
+   if(await hasActiveCombat(db,req.params.id)){
+    const kind=(await db.query<{kind:string|null}>(
+     `SELECT d.combat_profile->>'kind' AS kind FROM player_character_item_instances i
+      JOIN pall_item_definitions d ON d.code=i.item_code WHERE i.character_id=$1 AND i.id=$2`,
+     [req.params.id,cmd.itemInstanceId])).rows[0]?.kind;
+    if(!(cmd.kind==='equip'&&cmd.slot==='primary_weapon'&&kind==='weapon')){
+     await db.query('ROLLBACK');open=false;
+     return reply.code(409).send({error:'combat_action_required'});
+    }
+    try{
+     const record=await loadRecord(db,req.params.id,true);
+     await submitAction(db,req.params.id,{type:'switch',weapon:cmd.itemInstanceId},
+      {requestId:cmd.requestId,expectedRevision:record!.state.revision});
+    }catch(error){
+     if(!(error instanceof FoundationCombatError))throw error;
+     await db.query('ROLLBACK');open=false;
+     return reply.code(409).send({error:'combat_'+error.code,message:error.message});
+    }
+    const after=await db.query<InventoryRow>(selectRows,[req.params.id]);
+    const switched={...inventoryView(keepPrivate(after.rows,storageEnabled),revision+1,storageEnabled),
+     combatActive:await hasActiveCombat(db,req.params.id)};
+    await db.query(
+     'INSERT INTO player_character_inventory_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
+     [req.params.id,cmd.requestId,hash,JSON.stringify(switched)]);
+    await db.query('COMMIT');open=false;
+    return switched;
    }
    let planned:ReturnType<typeof planTransfer>;
    try{planned=cmd.kind==='equip'

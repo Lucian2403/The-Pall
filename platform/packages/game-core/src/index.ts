@@ -27,17 +27,21 @@ export type {WageClaimState,WageClaimPhase,WageClaimAction,WageClaimApproach,Wag
 export {cityWalkingSeconds,settleCityJourney,startCityJourney} from './city-overview.js';
 export type {CityPointOfInterest,CityOverviewSnapshot,CityCoordinates,CityTravelConfig,CityCatalogue,CityJourney,CityTravelState} from './city-overview.js';
 
-export {activityRunning,activityCanFinish,activityRemainingSeconds,activityProgress,activityDeadline,permittedWorkActions} from './activity.js';
+export {activityRunning,activityCanFinish,activityRemainingSeconds,activityProgress,activityDeadline,statusDeadline,permittedWorkActions} from './activity.js';
 export type {ActivityRun,RestActivityRun,WorkActivityRun,WorkControl,ActivitySnapshot} from './activity.js';
 
 export {ACTIVITY_CONFIRMATION_SECONDS,requiresActivityConfirmation} from './activity.js';
 export type {ActivityOffer} from './activity.js';
 
 export {PHYSICAL_ACTIONS,activityBlocks,ACTIVITY_NOTIFICATION_SECONDS,requiresActivityNotification} from './activity.js';
-export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot} from './activity.js';
+export type {ActivityAction,GameNotification,NotificationInbox,ActivityStatusSnapshot,HealthSample,WoundSample} from './activity.js';
 
 export {CONDITION_UNITS_PER_POINT,MAX_CONDITION_UNITS,clampCondition,elapsedConditionMs,recoverCondition,remainingBedRestMs,continuousOverexertion,applyImmediateCost,conditionMultiplier} from './character/condition.js';
 export type {Condition,Reserve,RecoveryContext,ReserveBandSegment} from './character/condition.js';
+export {HEALTH_REGEN_MS_PER_POINT,MIN_HEALTH_PERCENT,CLINIC_HEALTH_PER_COIN,CLINIC_COINS_PER_INJURY,CLINIC_CONDITION_TARGETS,HEALTH_RESTRICTED_ACTIVITIES,minimumHealthToAct,healthEligibility,clinicTreatmentCost,clinicTreatmentQuote,restMinutes,nextHealthTickMs,restHealthGain,healthRestMs} from './character/recovery.js';
+export type {HealthEligibility,HealthRestrictedActivity} from './character/recovery.js';
+export {woundsView,injuryPenalty} from './character/wounds-view.js';
+export type {WoundsView,WoundLine,BleedLine} from './character/wounds-view.js';
 
 export {commitWorkPlan,validateWorkPlan,cumulativeWorkDebit,applyProductiveWork} from './character/productive-work.js';
 export type {WorkContext,WorkCosts,WorkPlan} from './character/productive-work.js';

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './combat-shared.css';
   import {getContext} from 'svelte';
 
   import {combatJournal,combatOpening} from '$lib/combat-journal-copy';
@@ -484,44 +485,16 @@
 {/if}
 
 <style>
-  /* Full-bleed battlefield: the workspace layout adds no padding or gutter. */
-  .battle{min-width:0;background:#1b1815;color:#eed8b5;font-family:var(--pall-font-reading,Georgia,serif);
-    --activity-padding:0;--activity-gap:0}
   .alley{position:relative;min-height:clamp(505px,36vw,625px);isolation:isolate;overflow:hidden;
     background:#1b222b url('/locations/bellrunner/industrial-alley.webp') center/cover no-repeat}
-  .alley::after{content:'';position:absolute;inset:auto 0 0;height:235px;
-    background:linear-gradient(transparent,#161410aa 65%,#181512f0);pointer-events:none;z-index:1}
-  /* Scenery remains non-interactive; its framed outcome card must receive
-     real pointer hits, including all descendants and the clinic link. */
-  .stage-scenery{position:absolute;inset:0;pointer-events:none}
   .dogman{position:absolute;left:20%;bottom:7%;width:31%;height:84%;display:flex;flex-direction:column;
     align-items:center;justify-content:flex-end;z-index:1}
   .dogman img{max-height:calc(100% - 28px);max-width:100%;object-fit:contain;object-position:center bottom;
     filter:drop-shadow(0 7px 11px #000b)}
-  .scene-label{box-sizing:border-box;display:flex;align-items:center;justify-content:center;
-    min-height:31px;padding:2px 8px;background:transparent;color:#2e1d11;text-align:center;
-    border:solid transparent;border-width:8px 12px 7px;
-    border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
-    border-image-slice:145 190 125 190 fill;
-    border-image-width:8px 12px 7px;border-image-repeat:stretch;
-    font:700 11px/1.15 var(--pall-font-reading,Georgia,serif)}
   .dogman-label{width:min(100%,250px)}
   .cart-marker{position:absolute;top:62%;left:6%;z-index:1}
-  .parchment{position:absolute;top:25px;right:2%;width:min(37%,525px);box-sizing:border-box;z-index:3;
-    padding:12px 15px 13px;color:#2b1c11;background:transparent;border:solid transparent;
-    border-width:21px 25px 20px;border-image-source:url('/ui-kit/frames/dialogue-frame-trim.png');
-    border-image-slice:145 190 125 190 fill;
-    border-image-width:21px 25px 20px;border-image-repeat:stretch;
-    pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)}
-  .parchment h2{font:700 clamp(19px,1.5vw,25px)/1.2 Georgia,serif;margin:0;text-transform:uppercase}
-  .parchment p{margin:0 0 7px;line-height:1.4}
-  .encounter-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
-  .distance{font:700 11px/1.4 Arial,sans-serif;letter-spacing:.045em;color:#5c3d26;text-transform:uppercase;white-space:nowrap}
-  .telegraph-title{font:700 11px/1.3 Arial,sans-serif;letter-spacing:.065em;color:#563b26}
-  .parchment .intent{font:16px/1.4 Georgia,serif}
   .parchment .stance{font-style:italic;font-size:14px}
   .parchment .position{font-size:12px;color:#604531}
-  .parchment .outcome{font-weight:700}
   /* Defeat is a full narrated scene. Give it the width, ink contrast and
      readable type that the shorter victory outcome does not need. */
   .alley.defeat{min-height:clamp(665px,55vw,790px)}
@@ -533,8 +506,6 @@
   .parchment .defeat-worker{font:600 clamp(16px,1.26vw,18px)/1.45
     var(--pall-font-reading,Georgia,serif);color:#211309;margin:0 0 12px}
   .parchment .defeat-worker strong{font-weight:800}
-  .parchment .after{border-top:1px solid #baa17f;padding-top:8px;font-size:12px}
-  .heavy{color:#8b2a1f;font-weight:700}
 
   /* Enemy condition is physically linked to Dogman, not the player controls. */
   /* Occupy the empty wall above the cart, well LEFT of Dogman's face. */
@@ -577,49 +548,21 @@
     border-top:1px solid #aa8561}
   .fatigue-info-summary span{margin:0 5px;color:#805d3c}
   /* Compact six-slot MMO hotbar: no large framed cards unless details are requested. */
-  .action-zone{position:absolute;right:2.2%;bottom:16px;z-index:4;
-    display:grid;justify-items:end;gap:5px;min-width:0;width:min(74%,790px)}
-  .actions-row{display:flex;justify-content:flex-end;align-items:stretch;gap:7px;
-    box-sizing:border-box;width:max-content;max-width:100%;margin:0 0 0 auto;
-    padding:5px;background:#1d1815ed;border:1px solid #9c7649;
-    border-radius:5px;box-shadow:0 3px 16px #000b}
   .choices{display:grid;grid-template-columns:repeat(6,minmax(0,54px));gap:4px;min-width:0}
-  .action-tile{position:relative;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:0;box-sizing:border-box;
-    width:54px;height:57px;min-width:0;padding:6px 2px 2px;
-    background:linear-gradient(#403026,#201b18);color:#f2dbb2;
-    border:2px solid #7a5e40;border-radius:3px;
-    cursor:pointer;transition:border-color .12s ease,background .12s ease}
-  .action-tile img{width:30px;height:30px;object-fit:contain;
-    filter:sepia(.35) brightness(1.3);pointer-events:none}
-  .action-tile .action-name{font:700 9px/1.12 Georgia,serif;color:#f3dcad;
-    text-align:center;white-space:nowrap}
-  .action-tile .hotkey{position:absolute;top:1px;left:3px;color:#ccad7c;
-    font:700 9px/1 Arial,sans-serif}
   .action-tile .focus-symbol{display:grid;place-items:center;width:30px;height:30px;
     font:700 33px/1 Georgia,serif;color:#e9d9ad;text-shadow:0 0 7px #cba35f}
   .action-tile .focus-timer{position:absolute;top:1px;right:3px;min-width:13px;
     color:#fff2d1;background:#695123;border:1px solid #c4a064;border-radius:2px;
     font:700 10px/1.2 Arial,sans-serif}
-  .action-tile.chosen{border-color:#f0c77f;box-shadow:inset 0 0 0 1px #d2ac64,
-    0 0 7px #e7b45885;background:linear-gradient(#5b422a,#30251b)}
   .action-tile.unavailable:not(.chosen){opacity:.42;filter:saturate(.55)}
   .action-tile.unavailable.chosen{border-color:#b76b51}
   .action-tile:hover:not(:disabled),.commit:hover:not(:disabled){border-color:#e9c68d}
   .action-tile:disabled,.commit:disabled{opacity:.4;cursor:not-allowed}
-  .confirm-holder{display:flex;flex-direction:column;gap:3px;flex:none;
-    width:74px;min-width:0;padding:0 0 0 6px;border-left:1px solid #856448}
   .commit{display:flex;align-items:center;justify-content:center;gap:3px;
     box-sizing:border-box;width:100%;height:36px;min-height:0;padding:2px 4px;
     color:#f5dfb4;background:linear-gradient(#5d472a,#3b2b1b);
     border:1px solid #b38d52;border-radius:3px;cursor:pointer;
     font:700 10px/1 Georgia,serif}
-  .commit img{width:21px;height:21px;object-fit:contain;
-    filter:brightness(1.5) sepia(.25)}
-  .details-toggle{width:100%;min-height:18px;padding:1px 3px;
-    color:#dec49d;background:#2d241e;border:1px solid #7c6349;
-    border-radius:2px;cursor:pointer;font:700 10px/1.1 Georgia,serif}
-  .details-toggle:hover{background:#4a3629}
   .focus-heading-symbol{font:700 27px/1 Georgia,serif;color:#6d4b20}
   .action-details{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;
     box-sizing:border-box;min-height:0;
@@ -630,18 +573,13 @@
     border-image-width:10px 14px 9px;border-image-repeat:stretch}
   .chosen-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;
     padding:0 0 5px;border-bottom:1px solid #b18f69;font:700 18px/1.2 Georgia,serif}
-  .heading-title{display:flex;align-items:center;gap:8px}
   .chosen-heading .weapon-icon{width:39px;height:39px;object-fit:contain;filter:none}
-  .target-list{display:grid;gap:1px}
   .target-line{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;width:100%;
     text-align:left;padding:4px 6px;border:1px solid transparent;background:transparent;
     color:#382318;cursor:pointer;font:600 12px/1.35 Georgia,serif}
-  .target-line span{white-space:nowrap}
-  .target-line span+span{padding-left:9px;border-left:1px solid #b69a77}
   .target-line b,.stat-line b{font-weight:700}
   .attack-cost .opening-stat{color:#70441e;font-weight:700}
   .target-line .potential-stat{color:#493013;font-weight:700}
-  .target-line.selected-target{background:#ecd4a5;border-color:#b68b55;border-radius:3px}
   .target-line:hover:not(:disabled){background:#f6e5c6}
   .target-line:focus-visible{outline:2px solid #855a31;outline-offset:2px}
   .stat-line{display:flex;align-items:center;gap:9px 14px;flex-wrap:wrap;
@@ -657,8 +595,6 @@
   .detail-options .detail-text+.detail-text{border-left:1px solid #927251;padding-left:10px}
   .detail-note{margin:0;font:600 12px/1.4 Georgia,serif;color:#624226}
   .action-unavailable{color:#842a21;font-weight:700}
-  .error{margin:0;padding:8px 12px;background:#29140fef;border:1px solid #b45d4a;
-    color:#ffc6ae;font:13px/1.45 Arial,sans-serif;text-align:center}
   .action-tile:focus-visible,.commit:focus-visible,.details-toggle:focus-visible,
   .chronicle button:focus-visible,
   .detail-field select:focus-visible,.secondary-stats summary:focus-visible{
@@ -667,21 +603,7 @@
   /* Each fighter has a single reusable status template; their positions differ. */
   .fighter,.chronicle{min-width:0;box-sizing:border-box;background:#29221eea;
     border:1px solid #8b6847;padding:15px 16px}
-  .fighter.opponent{border-color:#92674a}
-  .fighter-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .fighter h3,.chronicle h3,.aftermath h3{margin:0;font:700 clamp(17px,1.35vw,23px)/1.2 Georgia,serif;color:#f4dfb8}
-  .hp-value{white-space:nowrap;color:#e8bd7e;font:700 clamp(18px,1.6vw,25px)/1.2 Georgia,serif;
-    font-variant-numeric:tabular-nums}
-  .hp-value span{font:700 13px/1.2 Georgia,serif;color:#e4c69a}
-  .hp-track{height:12px;border:1px solid #967049;overflow:hidden;background:#0d0c0b;
-    border-radius:2px;margin:10px 0}
-  .hp-fill{display:block;height:100%;background:linear-gradient(90deg,#b89558,#f4d397);transition:width .2s ease}
-  .hp-fill.critical,.opponent .hp-fill{background:linear-gradient(90deg,#783326,#bd4a2e)}
-  .resources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;gap:6px}
-  .resource{min-width:0}
-  .resource+.resource{border-left:1px solid #866447;padding-left:8px}
-  .resource-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
-  .resource-top dt{color:#d3b182;font:11px/1.25 Georgia,serif}
   .resource-label{display:flex;align-items:center;gap:5px;min-width:0}
   .fatigue-info-trigger{display:inline-grid;place-items:center;flex:none;
     box-sizing:border-box;width:19px;height:19px;padding:0;border:1px solid #bfa478;
@@ -689,26 +611,10 @@
     font:italic 700 12px/1 Georgia,serif;cursor:pointer}
   .fatigue-info-trigger:hover:not(:disabled){background:#60412a;color:#fff0cf}
   .fatigue-info-trigger:disabled{opacity:.4;cursor:not-allowed}
-  .resource-top dd{margin:0;color:#eed2a5;font:700 14px/1.25 Georgia,serif;
-    font-variant-numeric:tabular-nums}
-  .mini-track{display:block;height:7px;margin-top:6px;background:#0d0c0b;
-    border:1px solid #967049;border-radius:3px;overflow:hidden}
-  .mini-fill{display:block;height:100%;transition:width .2s ease}
-  .mini-fill.stamina{background:linear-gradient(90deg,#326343,#71a67c)}
-  .mini-fill.composure{background:linear-gradient(90deg,#466580,#8aafc8)}
-  .mini-fill.fatigue{background:linear-gradient(90deg,#8e542b,#d59a52)}
-  .mini-fill.momentum{background:linear-gradient(90deg,#8b733d,#e6cb7c)}
   .secondary-stats{margin-top:11px;border-top:1px solid #4f3e31;padding-top:6px}
-  .secondary-stats summary{cursor:pointer;color:#b99b78;font:11px/1.4 Arial,sans-serif}
-  .secondary-stats dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 0}
-  .secondary-stats dl div{display:flex;justify-content:space-between;gap:6px;font:12px/1.3 Arial,sans-serif}
-  .secondary-stats dt{color:#c1a582}.secondary-stats dd{margin:0;color:#f0d7ac;font-variant-numeric:tabular-nums}
+.secondary-stats dd{margin:0;color:#f0d7ac;font-variant-numeric:tabular-nums}
 
   /* Battle Chronicle sits left of the player's status, below the alley. */
-  .combat-console{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
-    align-items:stretch;gap:14px;padding:14px 16px;min-width:0}
-  .player-status{min-width:0;position:relative}
-  .player-status .fighter{height:100%}
   /* Same condition as ActivityLayout's workspace two-column arrangement:
      only when the console sits BESIDE the battlefield does it become a
      single column with a two-column condition grid. Stacked layouts keep
@@ -722,25 +628,6 @@
   }
   /* Transient hit/miss overlays are anchored to the target, never to a guessed
      attack roll. Actual damage comes from the committed combat Chronicle. */
-  .combat-float{position:absolute;z-index:6;top:29%;left:52%;
-    pointer-events:none;user-select:none;white-space:nowrap;
-    color:#ff786a;font:900 clamp(22px,2.6vw,44px)/1.1 Georgia,serif;
-    font-variant-numeric:tabular-nums;letter-spacing:.03em;
-    -webkit-text-stroke:1px #47160c;
-    text-shadow:0 2px 3px #160705,0 0 12px #e72e2b8c;
-    animation:combat-feedback-float 1100ms ease-out both}
-  .combat-float.missed{color:#f1e4ca;font-size:clamp(18px,2vw,33px);
-    -webkit-text-stroke:1px #422e1c;text-shadow:0 2px 5px #120d07}
-  .player-status .combat-float{top:-28px;left:50%}
-  @keyframes combat-feedback-float{
-    0%{opacity:0;transform:translate(-50%,18px) scale(.75)}
-    18%{opacity:1;transform:translate(-50%,0) scale(1.14)}
-    67%{opacity:1;transform:translate(-50%,-20px) scale(1)}
-    100%{opacity:0;transform:translate(-50%,-49px) scale(.98)}
-  }
-  @keyframes combat-feedback-reduced{
-    0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}
-  }
   /* The personal journal uses a centred viewport dialog, not the skinny
      chronicle column. It remains readable at 1366px and on narrow screens. */
   @media(max-width:500px){

@@ -5,9 +5,10 @@
  import EquipmentSlots from './EquipmentSlots.svelte';
  import EquipmentStats from './EquipmentStats.svelte';
  import ItemInspection from './ItemInspection.svelte';
- let {snapshot,selected,selectedId,pending,quantity,onQuantity,onSelect,onEquip,onTransfer,
+ import CombatLoadoutPanel from './CombatLoadoutPanel.svelte';
+ let {characterId,snapshot,selected,selectedId,pending,quantity,onQuantity,onSelect,onEquip,onTransfer,
       onDragStart,onDrop}:{
-  snapshot:InventorySnapshot;selected:Item|null;selectedId:string|null;
+  characterId:string;snapshot:InventorySnapshot;selected:Item|null;selectedId:string|null;
   pending:boolean;quantity:number;onQuantity:(id:string,n:number)=>void;
   onSelect:(item:Item,shift:boolean)=>void;
   onEquip:(item:Item,slot:EquipSlot)=>void;
@@ -27,6 +28,7 @@
   <EquipmentSlots items={snapshot.equipment.items} {selectedId} selected={mySelected}
     {pending} {onSelect} {onEquip} {onDragStart} {onDrop}/>
   <EquipmentStats bonuses={snapshot.bonuses}/>
+  <CombatLoadoutPanel {characterId} revision={snapshot.revision}/>
  </section>
  <section class="inventory-section pack-card" aria-label="Inventory">
   <header class="grid-heading">
@@ -45,5 +47,5 @@
  </section>
  <ItemInspection selected={mySelected} place={selectedPlace} {pending}
    storageEnabled={snapshot.storageEnabled} {quantity}
-   equipped={snapshot.equipment.items} {onQuantity} {onTransfer} {onEquip}/>
+   equipped={snapshot.equipment.items} combatActive={snapshot.combatActive} {onQuantity} {onTransfer} {onEquip}/>
 </div>

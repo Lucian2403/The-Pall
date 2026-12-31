@@ -8,7 +8,16 @@ export type Item={
  quantity:number;stackable:boolean;maxStack:number;qualityTier:number;
  weightKg:number;volumeL:number;carryVolumeBonusL:number;
  currentDurability:number|null;maxDurability:number|null;designStatus:string;
+ combatProfile?:CombatProfile|null;loadedAmmo?:number|null;loadedAmmoType?:string|null;malfunction?:boolean;
 };
+/** Read-only copy of the item's combat definition, shown in inspection. */
+export type CombatProfile=
+ |{kind:'weapon';family:string;label:string;damageType:string;attackProfile:string;
+   damageMin:number;damageMax:number;accuracyPp:number;baseStamina:number;baseSpeed:number;
+   ranged?:{ammoType:string;capacity:number;baseMalfunctionPp:number}}
+ |{kind:'armour';slot:string;protection:{blunt:number;sharp:number;ballistic:number};
+   movementMultiplier?:number;movementDiscount?:number}
+ |{kind:'ammunition';ammoType:string;penetration?:number};
 export type Container={
  slotsUsed:number;maxSlots:number;weightKg:number;volumeL:number;
  maxWeightKg:number;maxVolumeL:number;overCapacity:boolean;items:Item[]
@@ -17,7 +26,7 @@ export type EquipmentBonuses={
  armour:number;weaponDamage:number|null;pallProtection:number;ashProtection:number;
  maxWeightKg:number;inventorySlots:number;maxVolumeL:number
 };
-export type InventorySnapshot={revision:number;storageEnabled:boolean;
+export type InventorySnapshot={revision:number;storageEnabled:boolean;combatActive?:boolean;
  pack:Container;chest:Container;equipment:{items:Item[]};bonuses:EquipmentBonuses};
 export type Place='pack'|'home_chest'|'equipped';
 export const equipmentSlots:{id:EquipSlot;label:string;x:number;y:number}[]=[
@@ -36,9 +45,19 @@ export const equipmentSlots:{id:EquipSlot;label:string;x:number;y:number}[]=[
 export const measure=(value:number)=>value.toFixed(1);
 export const titleCase=(value:string)=>value.replace(/_/g,' ')
  .replace(/\b\w/g,letter=>letter.toUpperCase());
-export const itemImage=(item:Item)=>item.code==='basic_clothes'
- ?'/items/daily-worker-clothes.webp'
- :item.code==='crude_small_bag'?'/items/simple-bag.webp':null;
+// Supplied equipment artwork, registered once for the inventory windows and the combat scene.
+export const ITEM_ART:Readonly<Record<string,string>>=Object.freeze({
+ basic_clothes:'/items/daily-worker-clothes.webp',
+ crude_small_bag:'/items/simple-bag.webp',
+ fixture_revolver:'/items/ItemEq_Revolver.webp',
+ fixture_cartridge:'/items/ItemEq_RevolverAmmo.webp',
+ fixture_coat:'/items/ItemEq_BasicCoat.webp',
+ fixture_boots:'/items/ItemEq_Boots.webp',
+ fixture_dagger:'/items/ItemEq_Dagger.webp',
+ fixture_baton:'/items/ItemEq_GuardBaton.webp',
+ fixture_bandage:'/items/ItemCons_Bandage.webp'
+});
+export const itemImage=(item:Item)=>Object.hasOwn(ITEM_ART,item.code)?ITEM_ART[item.code]:null;
 export const itemMark=(item:Item)=>item.code==='basic_clothes'?'WC'
  :item.code==='crude_small_bag'?'SB'
  :item.name.split(/\s+/).map(word=>word[0]).join('').slice(0,3).toUpperCase();

@@ -4,10 +4,11 @@ import type pg from 'pg';
 import {createHash,randomUUID} from 'node:crypto';
 import {activityRunning,activeEmploymentFamily,REFERENCE_JOBS,ACTIVE_EMPLOYMENT_FAMILIES,APPROACHES,employmentCorrection,issueEmploymentBoard,issueEmploymentDirect,acceptEmploymentOffer,inspectEmploymentOffer,prepareEmploymentOffer,markEmploymentStarted,cancelEmploymentOffer,
  quoteEmploymentPlan,employmentIncidentDistribution,selectEmploymentIncident,employmentActionChance,employmentActionCost,employmentCorrectionCost,employmentDarkIncident,employmentActionXp,resolveEmploymentOrdinary,recordIncidentFeedback,incidentOutcomeNarration,
- exactXp,INCIDENT_BASE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,MORNING_DRESSINGS_CONTEXT_DIALOGUE,CONDITION_UNITS_PER_POINT as U,
- type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract} from '@the-pall/game-core';
+ exactXp,INCIDENT_BASE,EMPLOYER_DIALOGUE,EMPLOYER_CONTEXT_VARIANTS,MORNING_DRESSINGS_CONTEXT_DIALOGUE,CONDITION_UNITS_PER_POINT as U,healthEligibility,
+ type EmploymentApproach,type EquipmentId,type EmploymentLocation,type JobAttribute,type WorkAction,type ImmutableContract,type ActivityStatusSnapshot} from '@the-pall/game-core';
 import {ConditionActivityRuntime,runtimeConditionActive} from './condition-activity-runtime.js';
 import {serverTime} from './activity-engine.js';
+import {healthEligibilityOf,readHealth} from './character-health.js';
 import {citySnapshot} from './city-travel.js';
 import {CITY_OVERVIEW} from './city-poi-catalogue.js';
 import {requireProgression} from './character-progression-store.js';
@@ -87,6 +88,11 @@ async function receipt(db:pg.PoolClient,id:string,c:EmploymentCommand){
  if(r&&r.request_hash!==hash)throw Error('idempotency_key_reuse');
  return {hash,replayed:Boolean(r),response:r?.response??null};
 }
+/** Work eligibility from the Health the status snapshot has already read, with the next Home Rest tick. */
+async function employmentHealth(db:pg.PoolClient,id:string,status:ActivityStatusSnapshot){
+ const health=status.health??{...await readHealth(db,id),nextAt:null};
+ return {...healthEligibility(health.current,health.maximum),nextAt:health.nextAt};
+}
 export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:EmploymentCommand,testNow?:Date,entropy=drawBelow){
  if(!await employmentReady(db))throw Error('employment_schema_missing');
  if(!await runtimeConditionActive(db,id))throw Error('condition_runtime_not_activated');
@@ -150,6 +156,8 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    const {equipment,approach}=accepted.preparation;
    const contract=accepted.contract,condition=runtime.employmentCondition;
    if(!activeEmploymentFamily(contract.family))throw Error('employment_family_gated');
+   // Shared eligibility: work needs at least 15% of maximum Health. Travel, talking and trading do not.
+   if(!(await healthEligibilityOf(db,id)).ok)throw Error('employment_health_too_low');
    const rank=progression.rank[contract.specialization],raw=progression.rawMajor[contract.major];
    const quote=quoteEmploymentPlan(contract,equipment,approach,raw,condition,false);
    if(c.durationMs<quote.durationMs||(contract.resource==='stamina'?
@@ -272,12 +280,13 @@ export async function employmentSnapshot(db:pg.PoolClient,id:string,command?:Emp
    ?{player:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimPlayer,claudia:MORNING_DRESSINGS_CONTEXT_DIALOGUE.trimClaudia}
    :null);
 
+ const status=await activityStatus(db,id,activity);
  const response={revision:saved.revision,location,board:state.offers.board.slots.map(s=>'offer' in s?{...s,offer:visible(s.offer)}:s),
   direct:direct?visible(direct):null,directRequested:requested,requestWork:sites.length&&!a&&!activityRunning(activity.activity)?{employerId:sites[0].employer}:null,
   employers:sites.map(site=>({employerId:site.employer,name:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].employerName,professionName:REFERENCE_JOBS[ACTIVE_EMPLOYMENT_FAMILIES.find(f=>REFERENCE_JOBS[f].employer===site.employer)!].name})),
   contextDialogue,directEmployerId:requested?interactionSite?.employer:null,accepted:a?{...a,contract:visible(a.contract),acceptanceEpisode:state.acceptanceEpisode??a.contract.identity.contractId}:null,
   quote,incident,lastResult:state.lastResult?{...state.lastResult,major:state.lastResult.major??'Industry',specialization:state.lastResult.specialization??'Hauling'}:null,showSettlement,incidentFeedback,playerLine:state.lastPlayerLine,employerLine,actionOutcome:runtime.currentProductiveState?.phase==='working'?state.active?.outcome?narrate(state.active.outcome):null:null,
-  coins,progression,...await activityStatus(db,id,activity)};
+  coins,progression,...status,health:await employmentHealth(db,id,status)};
  if(command&&!token!.replayed)await db.query('INSERT INTO player_character_employment_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',[id,command.requestId,token!.hash,JSON.stringify(response)]);
  return response;
 }

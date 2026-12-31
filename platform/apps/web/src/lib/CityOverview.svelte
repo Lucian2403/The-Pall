@@ -6,7 +6,7 @@
     import EmploymentPanel from "./EmploymentPanel.svelte";
     import {
         cityWalkingSeconds,
-        activityRunning,activityDeadline,activityBlocks,
+        activityRunning,statusDeadline,activityBlocks,
         type CityOverviewSnapshot,
         type CityPointOfInterest,
     } from "@the-pall/game-core";
@@ -40,12 +40,12 @@
     let employmentView:ReturnType<typeof EmploymentPanel>|undefined;
     function employmentStatus(snapshot:TimedActivityStatus,coins:number){
         if(!city||!acceptsActivitySnapshot({...city,activity:city.activity??null},snapshot))return;
-        const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,clock}=snapshot;
-        city={...city,activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask};
+        const {activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,health,clock}=snapshot;
+        city={...city,activity,serverNow,activityRevision,conditionSample,restOffer,notifications,stamina,employmentTask,health};
         activityTimeSample=clock;clockBase=Date.parse(serverNow);clockAt=clock.receivedAt;
         time=clockBase+Math.max(0,performance.now()-clockAt);
         onActivityStatus?.(snapshot);onCoins?.(coins);
-        activitySync?.update(snapshot.serverNow,activityDeadline(snapshot.activity),snapshot.clock.receivedAt,snapshot.activity);
+        activitySync?.update(snapshot.serverNow,statusDeadline(snapshot),snapshot.clock.receivedAt,snapshot.activity);
     }
     // The owning shell requests one fresh city snapshot after Stop Rest.
     export function refreshActivity(){return load();}
@@ -122,10 +122,10 @@
         const clock=unchanged?activityTimeSample!:sampleActivityClock(snapshot.serverNow,clockAt);
         activityTimeSample=clock;
         time = clockBase+Math.max(0,performance.now()-clockAt);
-        const deadline=snapshot.journey?.arrivesAt??activityDeadline(snapshot.activity);
+        const deadline=snapshot.journey?.arrivesAt??statusDeadline(snapshot);
         activitySync?.update(snapshot.serverNow,deadline,clock.receivedAt,snapshot.activity);
         city = snapshot;
-        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer,employmentTask:snapshot.employmentTask});
+        onActivityStatus?.({activity:snapshot.activity??null,serverNow:snapshot.serverNow,clock,notifications:snapshot.notifications,stamina:snapshot.stamina,conditionSample:snapshot.conditionSample,activityRevision:snapshot.activityRevision,restOffer:snapshot.restOffer,employmentTask:snapshot.employmentTask,health:snapshot.health});
         status = "ready";
         errorMessage = "";
         if (

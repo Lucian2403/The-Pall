@@ -8,6 +8,11 @@ on:
       - 'platform/apps/api/src/activity-*.ts'
       - 'platform/apps/api/src/developer-timing.ts'
       - 'platform/packages/game-core/src/activity.ts'
+      - 'platform/packages/game-core/src/combat/**'
+      - 'platform/packages/game-core/test/combat-foundation-*.mjs'
+      - 'platform/scripts/verify-combat-calibration.mjs'
+      - 'platform/scripts/verify-universal-combat*.ts'
+      - 'platform/scripts/verify-universal-combat-browser.mjs'
       - 'platform/packages/game-core/src/character/condition.ts'
       - 'platform/packages/game-core/test/character-condition.test.mjs'
       - 'platform/packages/game-core/src/character/productive-work.ts'
@@ -130,9 +135,34 @@ jobs:
           cache: npm
           cache-dependency-path: platform/package-lock.json
       - run: npm ci
-      - run: npm run build:packages
+      - id: combat_build
+        run: npm run build:packages
       - name: Contract and game-core unit tests (including J1.2, J2.1 and J3.1)
         run: npm run test:unit
+      - name: Seeded whole-encounter comparison against the pre-restoration commit
+        run: |
+          baseline="$RUNNER_TEMP/combat-baseline"
+          git fetch --depth=1 origin 6269f51c7f4f2656949839004aebd81cb8aa376c
+          git worktree add --detach "$baseline" FETCH_HEAD
+          npm ci --prefix "$baseline/platform"
+          npm run build:packages --prefix "$baseline/platform"
+          node scripts/verify-combat-calibration.mjs "$baseline/platform/packages/game-core/dist/combat/index.js"
+      - name: Universal combat presentation regression tests
+        run: npm run verify:combat-presentation
+      - name: Clinic regression tests
+        if: ${{ !cancelled() && steps.combat_build.outcome == 'success' }}
+        run: npm run verify:clinic-assessment
+      - name: Universal Combat real PostgreSQL and Chromium regression
+        if: ${{ !cancelled() && steps.combat_build.outcome == 'success' }}
+        env:
+          STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
+          BETTER_AUTH_SECRET: free-play-entry-ci-not-for-production-96a3a108271e8534ae0a
+          AUTH_BASE_URL: http://127.0.0.1:5173
+          NODE_ENV: development
+          API_HOST: 127.0.0.1
+          UCF_BROWSER: '1'
+        run: node --import tsx --test scripts/verify-universal-combat.integration.test.ts
       - name: Employment registry manifest and local startup safety
         run: node --import tsx --test scripts/verify-employment-registry.test.ts
       - name: J1.4 and J2.5 condition projection and snapshot ordering

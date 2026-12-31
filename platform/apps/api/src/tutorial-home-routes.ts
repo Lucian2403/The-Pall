@@ -15,8 +15,9 @@ import {RENT,advance,payStarterRent,HomeInvalidAction,initial,view} from './shar
 import type {Action,State,Branch,Outcome} from './shared-home-state.js';
 import type {ClinicState} from './millhand-clinic-state.js';
 import {activityRunning,activityBlocks} from '@the-pall/game-core';
-import {notificationInbox} from './notification-store.js';
+import {notificationInbox,healthSample} from './notification-store.js';
 import {settleActivity,startActivity,serverTime} from './activity-engine.js';
+import {combatBlocks} from './universal-combat-store.js';
 import {ConditionActivityRuntime,runtimeConditionActive,RestConflict,type RestConfirmation} from './condition-activity-runtime.js';
 import type {ActivitySnapshot} from '@the-pall/game-core';
 import {instantTimedActions} from './developer-timing.js';
@@ -37,7 +38,8 @@ function parse(input:unknown):Command{
  if(v.kind==='start'&&keys==='kind,requestId')return {kind:'start',requestId:v.requestId};
  const restConfirmation=v.action==='rest'&&keys==='action,confirmed,expectedRevision,kind,offeredDurationMs,requestId';
  if(v.kind!=='action'||(keys!=='action,expectedRevision,kind,requestId'&&!restConfirmation))throw Error('invalid_fields');
- if(restConfirmation&&(!Number.isSafeInteger(v.offeredDurationMs)||Number(v.offeredDurationMs)<0||Number(v.offeredDurationMs)>900000||typeof v.confirmed!=='boolean'))
+ // Rest can now also last for Health (1 per minute, at most 50 minutes), so the previous 15 minute cap is raised to one hour.
+ if(restConfirmation&&(!Number.isSafeInteger(v.offeredDurationMs)||Number(v.offeredDurationMs)<0||Number(v.offeredDurationMs)>3_600_000||typeof v.confirmed!=='boolean'))
   throw Error('invalid_rest_confirmation');
  if(!Number.isSafeInteger(v.expectedRevision)||(v.expectedRevision as number)<0)throw Error('invalid_revision');
  if(!['read_notice','put_down','finish','rest','pay_rent'].includes(String(v.action)))throw Error('invalid_action');
@@ -80,8 +82,9 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
     const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
     const homeView=view(state,c.name,Number(c.coins),c.rent_paid_at);
     if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
+    const health=state.phase==='COMPLETE'?await healthSample(db,c.id,activity):undefined;
     await db.query('COMMIT');open=false;
-    return {...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
+    return {...homeView,...activity,notifications,restOffer:restOffer(state,activity),...(health?{health}:{})};
    }
    if(c.tutorial_status!=='NOT_STARTED')return reply.code(409).send({error:'home_not_started'});
    const clinic=await db.query<{state:ClinicState}>('SELECT state FROM player_character_clinic WHERE character_id=$1',[c.id]);
@@ -129,6 +132,9 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    }
    if(c.tutorial_stage!==8){
     await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'home_not_ready'});
+   }
+   if(cmd.kind==='action'&&await combatBlocks(db,c.id)){
+    await db.query('ROLLBACK');open=false;return reply.code(409).send({error:'combat_active'});
    }
    const runtime=c.tutorial_status==='COMPLETED'&&await runtimeConditionActive(db,c.id)
     ?await ConditionActivityRuntime.open(db,c.id,await serverTime(db)):null;
@@ -260,7 +266,8 @@ export function registerTutorialHomeRoutes(app:FastifyInstance,options:{pool?:pg
    const notifications=state.phase==='COMPLETE'?await notificationInbox(db,c.id):null;
    const homeView=view(state,c.name,coins,paidAt);
    if(state.phase==='COMPLETE')homeView.condition=await readCharacterCondition(db,c.id);
-   const result={...homeView,...activity,notifications,restOffer:restOffer(state,activity)};
+   const health=state.phase==='COMPLETE'?await healthSample(db,c.id,activity):undefined;
+   const result={...homeView,...activity,notifications,restOffer:restOffer(state,activity),...(health?{health}:{})};
    await db.query('INSERT INTO player_character_tutorial_home_receipts(character_id,request_id,request_hash,response) VALUES($1,$2,$3,$4::jsonb)',
     [c.id,cmd.requestId,hash,JSON.stringify(result)]);
    await db.query('COMMIT');open=false;
