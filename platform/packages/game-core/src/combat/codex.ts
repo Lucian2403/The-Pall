@@ -10,7 +10,6 @@ import {
   HUMAN_ANATOMY_FOUNDATION,INJURY_BANDS,MASTERY_TABLE,MELEE_CONDITION_ANCHORS,MOMENTUM,
   REACH_PENALTY_PP,SLOT_COVERAGE,ARMOUR_WEAR_PER_ABSORBED_POINT,FIREARM_MALFUNCTION_CAP_PP,BLEED_CAP_PER_ROUND,COVER_ACCURACY_PP,MIN_MEANINGFUL_ACTIONS,
 } from './definitions.js';
-import {NPC_RULES,RULE_CATEGORIES,RULE_CATEGORY_COUNTS} from './npc.js';
 
 export type CodexTable={caption:string;columns:string[];rows:(string|number)[][]};
 export type CodexSection={id:string;title:string;paragraphs:string[];tables:CodexTable[]};
@@ -103,8 +102,7 @@ export function buildCodex():CodexSection[]{
         `Fatigue limits actions as before: at ${TEST_CONFIG.fatigueAttackLock} only Reposition and Recover, at ${TEST_CONFIG.fatigueCap} only Recover.`],
       tables:[]},
     {id:'opponent-decisions',title:'How Opponents Decide',
-      paragraphs:['Opponents score every action that is legal for them using thirty reusable rules in eight categories. They read the real state of both fighters, never your unsubmitted choice, and they cannot use an action the rules do not allow. Experience changes how reliably a threat is judged. There are no hidden bonuses.'],
-      tables:[{caption:'Decision rules',columns:['Category','Rules','What they weigh'],
-        rows:RULE_CATEGORIES.map(c=>[c,RULE_CATEGORY_COUNTS[c],NPC_RULES.filter(r=>r.category===c).map(r=>r.label).join(', ')])}]},
+      paragraphs:['Opponents choose among legal actions using their fighting style, current resources, range, equipment and recent resolved actions. Their choice is seeded and committed before you select yours. Visible observations offer clues, not a guarantee of the next action.'],
+      tables:[]},
   ];
 }
