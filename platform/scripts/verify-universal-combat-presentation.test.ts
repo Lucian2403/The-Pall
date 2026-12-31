@@ -90,7 +90,7 @@ test('narration is deterministic, never rewrites earlier rounds, and varies repe
   assert.deepEqual(early.filter(e=>e.roundStory).map(e=>e.roundStory!.line),full);
   // Variation: the same action repeated reads differently ("again", "another hit", ...).
   const lines=a.filter(e=>e.roundStory).map(e=>e.roundStory!.line);
-  assert.ok(new Set(lines).size===lines.length,'no two rounds are worded identically');
+  assert.ok(new Set(lines).size===lines.length,'no two rounds are worded identically: '+JSON.stringify(lines));
   assert.ok(lines.some(l=>/again|another|still/.test(l)),lines.join('\n'));
 });
 
