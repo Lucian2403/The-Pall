@@ -9,11 +9,7 @@ export {
 } from './rules.js';
 export {newEncounter,createActor,step,settlementOf} from './engine.js';
 export type {ActorSetup,EncounterSetup,SettlementResult} from './engine.js';
-export {
-  NPC_RULES,NPC_RULE_COUNT,RULE_CATEGORIES,RULE_CATEGORY_COUNTS,DEFAULT_BEHAVIOUR,
-  enumerateCandidates,evaluateNpcOptions,decideNpcAction,
-} from './npc.js';
-export type {RuleCategory,RankedOption,Candidate} from './npc.js';
+export {enumerateCandidates,decideNpcAction} from './npc.js';
 export {combatView,abilitySection,weaponStats,protectionStats,loadoutView} from './view.js';
 export type {
   Tooltip,Inspector,InspectorLine,ActionEntry,ActionGroup,AbilityEntry,AbilityZoneEntry,
