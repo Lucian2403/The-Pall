@@ -78,6 +78,8 @@ export async function runUniversalCombatBrowser(characterId,owner,prepare){
   await ready('new-practice');await click('new-practice');await ready('start-practice');
   assert.equal(await evalJS(`document.querySelector(${JSON.stringify(selector('start-practice'))}).disabled`),false);
   assert.equal(await exists('health-restriction'),false);
+  // Reload reconstructs the development form defaults; select the intended setup again.
+  await select('template','practice-club');await select('distance','contact');
   await click('practice'); // city encounter: defeat must require a recovery choice
   await click('start-practice');await ready('intent');
   const second=await read();
