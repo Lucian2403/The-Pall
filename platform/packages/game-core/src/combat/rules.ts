@@ -5,7 +5,7 @@
  */
 import {canActAtFatigue,fatigueAccuracyPenalty,TEST_CONFIG} from '../../vendor/combat-v0.5.1/combat.mjs';
 import {
-  ABILITIES,BALANCING_CANDIDATES,COVER_ACCURACY_PP,DISTANCES,RESOURCE_CAP,SLOT_COVERAGE,UNARMED_PROFILE,
+  ANATOMY_PROFILES,ABILITIES,BALANCING_CANDIDATES,COVER_ACCURACY_PP,DISTANCES,RESOURCE_CAP,SLOT_COVERAGE,UNARMED_PROFILE,
   WEAPON_SPECIALIZATIONS,
 } from './definitions.js';
 import type {AbilityDefinition,AbilityId,Distance,DamageType} from './definitions.js';
@@ -258,7 +258,8 @@ export function previewAttack(s:EncounterState,who:Side,zone:string,abilityId:Ab
   const fraction=weaponFraction(weapon);
   const conditionPenalty=profile.wear==='melee'?meleeConditionPenalty(fraction):0;
   const abilityMultiplier=ability?.damageMultiplier??1;
-  const multiplier=(1+strength)*abilityMultiplier*(1-conditionPenalty);
+  const zoneMultiplier=zoneData?.damageMultiplier??ANATOMY_PROFILES[foe.definition.anatomy.id]?.zones[zone]?.damageMultiplier??1;
+  const multiplier=(1+strength)*abilityMultiplier*(1-conditionPenalty)*zoneMultiplier;
   const stamina=attackStaminaFor(actor,weapon);
   const ammoPenetration=profile.ranged&&weapon.loadedAmmoType
     ?actor.ammunition[weapon.loadedAmmoType]?.penetration??0:0;
@@ -268,7 +269,7 @@ export function previewAttack(s:EncounterState,who:Side,zone:string,abilityId:Ab
   return {
     weapon,ability,zone,zoneData,grade,rank,accuracy,
     damage:{min:profile.damageMin*multiplier,max:profile.damageMax*multiplier,
-      strengthBonus:strength,abilityMultiplier,conditionPenalty,multiplier,
+      strengthBonus:strength,abilityMultiplier,conditionPenalty,zoneMultiplier,multiplier,
       baseMin:profile.damageMin,baseMax:profile.damageMax},
     stamina,penetration,malfunctionPp,
     speed:speedFor(profile.baseSpeed,rank,ability?.speedBonus??0,injury.speedPenalty),
