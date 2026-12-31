@@ -101,6 +101,7 @@ function attackInspector(s:EncounterState,who:Side,zone:string,ability:AbilityId
   out.damage={min:round2(d.min),max:round2(d.max)};
   lines.push({label:'Weapon damage',value:`${d.baseMin}–${d.baseMax}`});
   if(d.strengthBonus>0)lines.push({label:'Strength bonus',value:`+${round2(d.strengthBonus*100)}%`});
+  if(d.zoneMultiplier!==1)lines.push({label:'Target zone damage',value:`×${d.zoneMultiplier}`});
   if(d.abilityMultiplier!==1)lines.push({label:'Ability damage',value:`×${d.abilityMultiplier}`});
   if(d.conditionPenalty>0)lines.push({label:'Weapon condition',value:`−${round2(d.conditionPenalty*100)}% damage`});
   lines.push({label:'Damage before protection',value:`${fmt(d.min)}–${fmt(d.max)}`});
