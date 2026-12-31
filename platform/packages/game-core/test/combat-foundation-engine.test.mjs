@@ -498,3 +498,36 @@ test('narration refers to real anatomy: human targets never receive a leg hit or
   assert.ok(texts.length>0);
   for(const text of texts)assert.doesNotMatch(text,/\b(leg|thigh|knee|shin|calf|foot)\b/i);
 });
+
+test('approved weapons and anatomical multipliers feed both combatants and real resolved attacks',()=>{
+  const cases=[
+    [dagger,[8,12,70,10,8],[[6,9],[8,12],[12,18]]],
+    [baton,[10,14,70,10,5],[[7.5,10.5],[10,14],[15,21]]],
+    [hammer,[14,18,60,12,2],[[10.5,13.5],[14,18],[21,27]]],
+    [revolver,[12,16,60,5,9],[[9,12],[12,16],[18,24]]],
+  ];
+  for(const [profile,stats,ranges] of cases){
+    assert.deepEqual([profile.damageMin,profile.damageMax,profile.accuracyPp,profile.baseStamina,profile.baseSpeed],stats);
+    for(const [i,zone] of ['arms','torso','head'].entries()){
+      const build=seed=>make({seed,distance:'close',playerWeapons:[weapon('p',profile,{loaded:6,loadedAmmoType:'revolver_cartridge'})],
+        enemyWeapons:[weapon('e',profile,{loaded:6,loadedAmmoType:'revolver_cartridge'})],playerAmmo:ammo(6),enemyAmmo:ammo(6)});
+      for(const side of ['player','enemy']){
+        let hits=0;
+        for(let seed=1;seed<=100&&hits<5;seed++){
+          const s=build(seed);
+          const preview=C.previewAttack(s,side,zone);
+          assert.deepEqual([preview.damage.min,preview.damage.max],ranges[i]);
+          s.intent={action:side==='enemy'?{type:'attack',zone}:{type:'guard'},signal:'watchful',tell:'Observation',actionSpeed:0};
+          const action=side==='player'?{type:'attack',zone}:{type:'guard'};
+          const after=turn(s,action);
+          const hit=after.events.find(e=>e.kind==='damage'&&e.actor===side);
+          if(!hit)continue;
+          hits++;
+          assert.ok(hit.raw>=preview.damage.min&&hit.raw<=preview.damage.max);
+          assert.equal(hit.damage,Math.round(hit.raw-hit.armourAbsorbed-hit.guardReduced));
+        }
+        assert.ok(hits>=5,profile.label+' '+zone+' '+side);
+      }
+    }
+  }
+});
