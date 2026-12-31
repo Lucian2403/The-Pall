@@ -89,16 +89,15 @@ test('tooltips describe the actual effect, expense, requirements and availabilit
   assert.match(atContact.reason,/Contact/);
 });
 
-test('the public view exposes the honest committed intent but never the NPC scoring or private state',()=>{
+test('the public view exposes observations but not the committed action or private state',()=>{
   const s=make({distance:'close',playerWeapons:[weapon('b',baton)],enemyWeapons:[weapon('d',dagger)]});
   const view=C.combatView(s);
   assert.ok(view.enemyIntent.tell);
   const text=JSON.stringify(view);
   assert.doesNotMatch(text,/contributions|"rng"|behaviour|surrenderTendency|riskTolerance|locationSeed/);
-  // The tell never contradicts the committed action.
-  const verb={attack:/attack/,ability:/technique/,guard:/guard/,reposition:/closing|moving/,recover:/recovering/,withdraw:/leaving/,yield:/yielding/};
-  const type=s.intent.action.type;
-  if(verb[type])assert.match(view.enemyIntent.tell,verb[type]);
+  assert.equal(view.enemyIntent.tell,s.intent.tell);
+  assert.deepEqual(Object.keys(view.enemyIntent).sort(),['signal','tell']);
+  assert.doesNotMatch(view.enemyIntent.tell,/committed to|\b(guarding|recovering|yielding)\b/);
 });
 
 test('character and equipment panels show effective damage, Stamina, mastery and protection with breakdowns',()=>{
@@ -137,7 +136,7 @@ test('Codex is generated from the shared definitions and covers every required t
   assert.deepEqual(table('protection','Base Guard by Defense rank').rows[0],['Untrained','30%','15%','7.5%']);
   assert.equal(table('injuries','Injury bands').rows.length,4);
   assert.deepEqual(table('abilities','Novice techniques').rows.map(r=>r[3]),[20,20,20,30,30]);
-  assert.equal(table('opponent-decisions','Decision rules').rows.reduce((n,r)=>n+r[1],0),30);
+  assert.match(codex.find(s=>s.id==='opponent-decisions').paragraphs.join(' '),/committed before you select/);
   const prose=codex.flatMap(s=>s.paragraphs).join(' ');
   assert.match(prose,/balancing candidates/);
   assert.match(prose,/no drawn or holstered/i);
