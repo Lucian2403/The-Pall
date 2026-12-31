@@ -196,7 +196,7 @@ test('NPCs follow the same ability prerequisites: Momentum alone does not unlock
   const s=make({distance:'close',enemyWeapons:[weapon('d',dagger)],enemyDef:{skills:{Melee:0}},playerWeapons:[]});
   s.enemy.momentum=100;
   assert.equal(C.legality(s,'enemy',{type:'ability',ability:'quick_cut',zone:'arms'}).code,'not_learned');
-  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.action.type==='ability'));
+  assert.ok(!C.enumerateCandidates(s,'enemy').some(c=>c.type==='ability'));
 });
 
 test('ability effects: Quick Cut and Steady Shot accuracy, Heavy Blow damage, Thrust speed, Crushing Blow Guard bypass',()=>{
@@ -432,7 +432,7 @@ test('fatigue gating is shared: at 70 only Reposition and Recover; at 100 only R
   assert.equal(C.legality(s,'player',{type:'recover',mode:'breath'}).ok,true);
   const npc=make({playerWeapons:[],enemyWeapons:[weapon('d',dagger)]});
   npc.enemy.fatigue=100;
-  assert.ok(C.enumerateCandidates(npc,'enemy').every(c=>c.action.type==='recover'||c.action.type==='yield'));
+  assert.ok(C.enumerateCandidates(npc,'enemy').every(c=>c.type==='recover'||c.action.type==='yield'));
 });
 
 test('yielding ends the encounter as a defeat; withdrawal rules are covered in the corrections tests',()=>{
