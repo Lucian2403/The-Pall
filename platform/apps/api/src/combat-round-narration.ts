@@ -12,6 +12,8 @@ import type {StoryCombatEvent,NarrationFacts} from './combat-narration.js';
 type NarratedActor={hp:number;weapon:{label?:string;unarmed?:boolean}};
 export type NarrationState={
   id:string;outcome:CombatState['outcome'];
+  /** Foundation opponents can repeat defence across non-consecutive rounds. */
+  foundation?:true;
   player:NarratedActor;enemy:NarratedActor&{name:string};
 };
 export type RoundStoryEvent=StoryCombatEvent&{roundStory?:CombatRoundStory};
@@ -227,8 +229,15 @@ function actionLine(s:NarrationState,e:CombatEvent,recent?:RecentCombat):string|
     case 'weapon':return weaponLine(s,e,recent);
     case 'damage':return hitLine(s,e,recent);
     case 'miss':return missLine(s,e,recent);
-    case 'guard':return period(from+(from==='You'?' guard':' guards')+
-      ((recent?.guards.get(actorId(e))??0)>0?' again':''));
+    case 'guard':{
+      if(s.foundation){
+        const count=repeatCount(recent,e);
+        if(count%3===2)return period(from+(from==='You'?' take':' takes')+' up a guard once more');
+        if(count%3===1)return period(from+(from==='You'?' guard':' guards')+' again');
+      }
+      return period(from+(from==='You'?' guard':' guards')+
+        ((recent?.guards.get(actorId(e))??0)>0?' again':''));
+    }
     case 'move':return moveLine(s,e,recent);
     case 'focus':return period(from+(from==='You'?' focus':' focuses')+' on the next attack');
     case 'recovery':
