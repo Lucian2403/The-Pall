@@ -583,7 +583,7 @@ const framedStyles=read('apps/web/src/lib/pall-owner-ui.css');
 const wageScene=read('apps/web/src/lib/MillhandWageClaimScene.svelte');
 assert.ok(
   sceneStyles.includes('.stage-scenery{position:absolute;inset:0;pointer-events:none}') &&
-  scene.includes('pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)') &&
+  sceneStyles.includes('pointer-events:auto;filter:drop-shadow(0 6px 10px #0008)') &&
   scene.includes('<CombatClinicContinuation {characterId} {origin}/>') &&
   read('apps/web/src/lib/CombatClinicContinuation.svelte').includes(
     'href={clinicHref(characterId,origin)}') &&
