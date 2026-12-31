@@ -40,6 +40,7 @@
       character=(await person.json() as {character:Character}).character;
       health=healthEligibility(character.health.current,character.health.maximum);
     }
+    return person.ok;
   }
 
   async function reloadEncounter(onlyNewer=false){
@@ -81,6 +82,17 @@
     void refresh();
     return ()=>{releaseCombatSfx();window.removeEventListener('pall-inventory-changed',syncAfterInventory);};
   });
+
+  async function restartPractice(){
+    if(pending||battle?.status!=='finished'||battle.recovery.state==='pending')return;
+    pending=true;errorMessage='';
+    try{
+      if(!await refreshCharacter())throw Error('The character could not be refreshed. Try again.');
+      feedback=[];retryId=null;retrySignature=null;
+      battle=null;status='idle';
+    }catch(error){errorMessage=error instanceof Error?error.message:'The character could not be refreshed.';}
+    finally{pending=false;}
+  }
 
   async function startPractice(){
     pending=true;errorMessage='';
@@ -132,7 +144,9 @@
         // Feedback and sound react only to this one newly saved turn.
         const previous=battle;
         feedback=previous?floatingForSavedTurn(previous,result):[];
-        if(previous)playCues(cuesForSavedTurn(previous,result,character?.sex),playCombatSfx);
+        if(previous)playCues(cuesForSavedTurn(previous,result,character?.sex),cue=>{
+          if(battle?.id===previous.id)playCombatSfx(cue);
+        });
         battle=result;retryId=null;retrySignature=null;
         if(character)character={...character,health:{...character.health,current:result.player.hp}};
       }else{
@@ -154,8 +168,9 @@
   <TutorialShell {character} sceneLocation="Combat" alleyBackdrop={true} travelLocked={battle.status==='active'}
     combatStamina={{current:battle.player.stamina,maximum:battle.player.staminaMax}}>
     <UniversalCombatScene view={battle} characterId={id} {pending} {errorMessage} {perform} {recover} {feedback} coins={character.coins}/>
-    {#if dev&&battle.status==='finished'}
-      <p class="again"><button type="button" data-testid="new-practice" onclick={async()=>{await loadHealth();battle=null;status='idle';}}>New practice encounter</button></p>
+    {#if dev&&battle.status==='finished'&&battle.recovery.state!=='pending'}
+      <p class="again"><button type="button" data-testid="new-practice" disabled={pending} onclick={restartPractice}>New practice encounter</button></p>
+      {#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
     {/if}
   </TutorialShell>
 {:else if status==='idle'&&character}
