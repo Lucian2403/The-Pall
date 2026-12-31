@@ -34,7 +34,7 @@ export function buildCodex():CodexSection[]{
       tables:[]},
     {id:'actions',title:'Combat, Actions and Initiative',
       paragraphs:[
-        'Each round every combatant takes one action. The opponent commits to its action before you choose, and the committed action is shown honestly. The opponent cannot see your choice.',
+        'Each round every combatant takes one action. The opponent commits to its action before you choose, and the visible observation offers a clue, not a disclosure of the action. The opponent cannot see your choice.',
         'Standard actions: Attack, Guard, Move or Reposition, Use, Recover and Withdraw. They cost no Momentum; their other costs still apply.',
         'Guard is established before attacks resolve, whatever the action speed. Every other action resolves from the highest effective action speed to the lowest. Equal speeds are decided at random with equal probability.',
         'An action resolves against the state at the moment it executes. Damage alone does not cancel a pending action. A committed attack still executes when its target has moved out of reach: it misses automatically but spends its Stamina, Momentum, ammunition and durability, and the mover gains Momentum. An incapacitated combatant does not act and spends nothing.',
