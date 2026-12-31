@@ -14,11 +14,11 @@ export type FixtureItem={
   stackable:boolean;maxStack:number;weightKg:number;volumeL:number;durability:number|null;
   combatProfile:ItemCombatProfile|null;damageRating?:number;armourRating?:number;
 };
-const DESIGN_NOTE='Foundation development fixture. Provisional balancing candidate, not catalogue data.';
+const DESIGN_NOTE='Foundation development fixture. Development fixture, not catalogue data.';
 
 export const FIXTURE_WEAPONS:Readonly<Record<string,WeaponProfile>>=Object.freeze({
   fixture_dagger:{kind:'weapon',family:'dagger',label:'Fixture Dagger',specialization:'Melee',
-    damageType:'sharp',attackProfile:'melee',damageMin:8,damageMax:12,accuracyPp:60,baseStamina:10,
+    damageType:'sharp',attackProfile:'melee',damageMin:8,damageMax:12,accuracyPp:70,baseStamina:10,
     baseSpeed:8,handling:'DEX',strengthDamage:false,wear:'melee'},
   // No baton reach row is approved; this fixture row is a labelled candidate.
   fixture_baton:{kind:'weapon',family:'baton',label:'Fixture Baton',specialization:'Melee',
@@ -26,23 +26,23 @@ export const FIXTURE_WEAPONS:Readonly<Record<string,WeaponProfile>>=Object.freez
     baseSpeed:5,handling:'STR',strengthDamage:true,wear:'melee',
     reach:reachRow('best','optimal','none','none')},
   fixture_hammer:{kind:'weapon',family:'axe_hammer',label:'Fixture Hammer',specialization:'Melee',
-    damageType:'blunt',attackProfile:'melee',damageMin:18,damageMax:22,accuracyPp:58,baseStamina:12,
+    damageType:'blunt',attackProfile:'melee',damageMin:14,damageMax:18,accuracyPp:60,baseStamina:12,
     baseSpeed:2,handling:'STR',strengthDamage:true,heavy:true,wear:'melee'},
   fixture_revolver:{kind:'weapon',family:'revolver',label:'Fixture Revolver',specialization:'Pistols',
-    damageType:'ballistic',attackProfile:'ballistic',damageMin:18,damageMax:24,accuracyPp:65,baseStamina:5,
+    damageType:'ballistic',attackProfile:'ballistic',damageMin:12,damageMax:16,accuracyPp:60,baseStamina:5,
     baseSpeed:9,handling:'DEX',strengthDamage:false,wear:'firearm',
     ranged:{ammoType:'fixture_cartridge',capacity:6,baseMalfunctionPp:0}},
 });
 
 export const FIXTURE_ITEMS:readonly FixtureItem[]=Object.freeze([
   {code:'fixture_dagger',name:'Fixture Dagger',category:'weapon',equipSlot:'primary_weapon',stackable:false,maxStack:1,
-    weightKg:.4,volumeL:.6,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_dagger,damageRating:10,
+    weightKg:.4,volumeL:.6,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_dagger,damageRating:(FIXTURE_WEAPONS.fixture_dagger.damageMin+FIXTURE_WEAPONS.fixture_dagger.damageMax)/2,
     description:`A plain steel dagger. ${DESIGN_NOTE}`},
   {code:'fixture_baton',name:'Fixture Baton',category:'weapon',equipSlot:'primary_weapon',stackable:false,maxStack:1,
-    weightKg:.9,volumeL:1.2,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_baton,damageRating:12,
+    weightKg:.9,volumeL:1.2,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_baton,damageRating:(FIXTURE_WEAPONS.fixture_baton.damageMin+FIXTURE_WEAPONS.fixture_baton.damageMax)/2,
     description:`A weighted wooden baton. ${DESIGN_NOTE}`},
   {code:'fixture_revolver',name:'Fixture Revolver',category:'weapon',equipSlot:'primary_weapon',stackable:false,maxStack:1,
-    weightKg:1.1,volumeL:1,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_revolver,damageRating:21,
+    weightKg:1.1,volumeL:1,durability:100,combatProfile:FIXTURE_WEAPONS.fixture_revolver,damageRating:(FIXTURE_WEAPONS.fixture_revolver.damageMin+FIXTURE_WEAPONS.fixture_revolver.damageMax)/2,
     description:`A six-chamber revolver. ${DESIGN_NOTE}`},
   {code:'fixture_cartridge',name:'Fixture Cartridge',category:'ammunition',equipSlot:null,stackable:true,maxStack:100,
     weightKg:.03,volumeL:.02,durability:null,combatProfile:{kind:'ammunition',ammoType:'fixture_cartridge'},
