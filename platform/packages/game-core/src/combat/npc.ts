@@ -2,7 +2,7 @@
 import {ABILITIES,DISTANCES} from './definitions.js';
 import type {AbilityId} from './definitions.js';
 import {clamp,reachGradeAt} from './formulas.js';
-import {legality,previewAttack,previewMitigation,weaponOf} from './rules.js';
+import {legality,previewAttack,previewMitigation,weaponOf,weaponUsable} from './rules.js';
 import {other} from './types.js';
 import type {Action,EncounterState,NpcBehaviour,Side} from './types.js';
 
@@ -79,8 +79,14 @@ export function decideNpcAction(s:EncounterState,who:Side):Action{
   // Repair the ability to attack before considering ordinary defensive preferences.
   const switchTo=legal.filter((a):a is Extract<Action,{type:'switch'}>=>a.type==='switch')
     .map(a=>({a,state:{...s,[who]:{...me,activeWeapon:a.weapon}} as EncounterState}))
-    .filter(({state})=>Object.keys(foe.definition.anatomy.zones).some(zone=>legality(state,who,{type:'attack',zone}).ok))
-    .sort((a,b)=>expectedDamage(b.state,who,{type:'attack',zone:'torso'})-expectedDamage(a.state,who,{type:'attack',zone:'torso'}))[0];
+    .map(({a,state})=>{
+      const targets=Object.keys(foe.definition.anatomy.zones)
+        .map(zone=>({type:'attack' as const,zone}))
+        .filter(action=>legality(state,who,action).ok);
+      return {a,score:targets.length?Math.max(...targets.map(action=>expectedDamage(state,who,action))):-1};
+    })
+    .filter(option=>option.score>=0)
+    .sort((a,b)=>b.score-a.score)[0];
   if(!strikes.length){
     if(switchTo&&(threat||!find('clear_malfunction')))return switchTo.a;
     const service=find('clear_malfunction')??find('reload');
@@ -92,7 +98,8 @@ export function decideNpcAction(s:EncounterState,who:Side):Action{
   const reach=(i:number)=>grade[reachGradeAt(weapon.profile,DISTANCES[i])];
   const positions=[move('closer'),move('farther')].filter((a):a is Extract<Action,{type:'reposition'}>=>!!a);
   const bestPosition=positions.sort((a,b)=>reach(here+(b.to==='closer'?-1:1))-reach(here+(a.to==='closer'?-1:1)))[0];
-  if(!strikes.length&&bestPosition){
+  const canRestoreReach=weaponUsable(weapon)&&(!weapon.profile.ranged||(weapon.loaded>0&&!weapon.malfunction));
+  if(!strikes.length&&bestPosition&&canRestoreReach){
     if(reach(here+(bestPosition.to==='closer'?-1:1))>reach(here))return bestPosition;
     // Cross an unreachable intermediate distance towards the nearest reachable band.
     const bands=DISTANCES.map((_,i)=>i).filter(i=>reach(i)>0).sort((a,b)=>Math.abs(a-here)-Math.abs(b-here));
@@ -110,6 +117,7 @@ export function decideNpcAction(s:EncounterState,who:Side):Action{
     if(!technique&&threat&&find('guard')&&chance('guard',Math.min(.85,defensive)))return find('guard')!;
     if(!technique&&bestPosition&&reach(here+(bestPosition.to==='closer'?-1:1))>reach(here)&&
       chance('position',weapon.profile.ranged?.45:.15))return bestPosition;
+    if(!technique&&!threat&&weapon.profile.ranged&&move('leave_cover'))return move('leave_cover')!;
     if(!technique&&threat&&weaponOf(foe).profile.ranged&&move('cover')&&chance('cover',.2*(1-style.riskTolerance)))return move('cover')!;
     if(pool.length){
       // Sample zones in proportion to real damage potential, retaining the older preference for torso.
@@ -119,7 +127,18 @@ export function decideNpcAction(s:EncounterState,who:Side):Action{
       return pool[pool.length-1];
     }
   }
-  if(rest&&(!threat||stamina<.35))return rest;
-  if(threat&&find('guard'))return find('guard')!;
-  return bestPosition??rest??legal[0]??{type:'yield'};
+  // An unusable weapon is not a reason to stand still behind Guard indefinitely.
+  // Seek usable equipment, cover or escape; recover only when resources need it.
+  if(!strikes.length&&!canRestoreReach){
+    const alternative=legal.find(a=>a.type==='switch'&&me.weapons.some(w=>w.instanceId===a.weapon&&
+      (!w.profile.ranged||(w.loaded>0&&!w.malfunction)||(me.ammunition[w.profile.ranged.ammoType]?.count??0)>0)));
+    if(alternative)return alternative;
+    if(threat&&move('cover'))return move('cover')!;
+    const escape=find('withdraw')??move('farther');
+    if(escape)return escape;
+  }
+  if(rest&&(stamina<1||nerves<1||me.fatigue>0)&&(!threat||stamina<.35))return rest;
+  if(threat&&!resting&&find('guard')&&chance('defensive-fallback',style.guardPreference))return find('guard')!;
+  return find('yield')??rest??legal[0]!;
+
 }
