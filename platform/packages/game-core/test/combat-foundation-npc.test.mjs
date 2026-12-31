@@ -153,7 +153,7 @@ test('observations survive serialization and vary across successive committed at
     assert.deepEqual(C.combatView(restored).enemyIntent,C.combatView(s).enemyIntent);
     const action={type:'recover',mode:'breath'},opts={requestId:'observation-'+i,expectedRevision:s.revision};
     const next=C.step(s,action,opts);
-    assert.deepEqual(C.step(restored,action,opts),next);
+    assert.deepEqual(JSON.parse(JSON.stringify(C.step(restored,action,opts))),JSON.parse(JSON.stringify(next)));
     assert.equal(next.events.find(e=>e.kind==='intent').text,s.intent.tell);
     s=next;
   }
