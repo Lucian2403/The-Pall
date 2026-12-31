@@ -203,3 +203,17 @@ test('the combat page claims SFX once, plays only saved turns and never submits 
   assert.match(scene,/if\(selectedCode==='empty'\)playCombatSfx\('emptyFirearm'\);\s*return;/);
   assert.ok(scene.indexOf("playCombatSfx('emptyFirearm')")<scene.indexOf('void perform(selectedAction)'));
 });
+
+test('practice restart refreshes Health, preserves pending recovery and discards previous encounter presentation',()=>{
+  const page=read('apps/web/src/routes/characters/[id]/combat/+page.svelte');
+  assert.doesNotMatch(page,/\bloadHealth\s*\(/);
+  const restart=page.slice(page.indexOf('async function restartPractice()'),page.indexOf('async function startPractice()'));
+  assert.match(restart,/battle\?\.status!=='finished'\|\|battle\.recovery\.state==='pending'/);
+  assert.ok(restart.indexOf('await refreshCharacter()')<restart.indexOf("status='idle'"));
+  assert.match(restart,/feedback=\[\];retryId=null;retrySignature=null/);
+  assert.match(restart,/battle=null;status='idle'/);
+  assert.match(page,/dev&&battle\.status==='finished'&&battle\.recovery\.state!=='pending'/);
+  assert.match(page,/onclick=\{restartPractice\}/);
+  assert.match(page,/disabled=\{pending\|\|health\?\.ok===false\}/);
+  assert.match(page,/if\(battle\?\.id===previous\.id\)playCombatSfx\(cue\)/);
+});
