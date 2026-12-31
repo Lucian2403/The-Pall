@@ -135,7 +135,8 @@ jobs:
           cache: npm
           cache-dependency-path: platform/package-lock.json
       - run: npm ci
-      - run: npm run build:packages
+      - id: combat_build
+        run: npm run build:packages
       - name: Contract and game-core unit tests (including J1.2, J2.1 and J3.1)
         run: npm run test:unit
       - name: Seeded whole-encounter comparison against the pre-restoration commit
@@ -146,11 +147,13 @@ jobs:
           npm ci --prefix "$baseline/platform"
           npm run build:packages --prefix "$baseline/platform"
           node scripts/verify-combat-calibration.mjs "$baseline/platform/packages/game-core/dist/combat/index.js"
-      - name: Universal combat presentation and Clinic regression tests
-        run: |
-          npm run verify:combat-presentation
-          npm run verify:clinic-assessment
+      - name: Universal combat presentation regression tests
+        run: npm run verify:combat-presentation
+      - name: Clinic regression tests
+        if: ${{ !cancelled() && steps.combat_build.outcome == 'success' }}
+        run: npm run verify:clinic-assessment
       - name: Universal Combat real PostgreSQL and Chromium regression
+        if: ${{ !cancelled() && steps.combat_build.outcome == 'success' }}
         env:
           STAGE6_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pall_stage6_test
