@@ -8,7 +8,9 @@ import {resolve} from 'node:path';
 import Fastify from 'fastify';
 import pg from 'pg';
 import {CONDITION_UNITS_PER_POINT as U,exactXp} from '@the-pall/game-core';
-import {FIXTURE_ITEMS} from '@the-pall/game-core/combat-foundation';
+import {FIXTURE_ITEMS,step as combatStep,legality,actionSpeedFor,type EncounterState,type Action} from '@the-pall/game-core/combat-foundation';
+import {registerCharacterRoutes} from '../apps/api/src/character-routes.ts';
+import {runUniversalCombatBrowser} from './verify-universal-combat-browser.mjs';
 import {migrateConditionRuntime} from '../apps/api/src/character-condition-runtime-migration.ts';
 import {migrateProgression} from '../apps/api/src/character-progression-migration.ts';
 import {insertProgression,loadActiveProgression} from '../apps/api/src/character-progression-store.ts';
@@ -44,6 +46,7 @@ registerUniversalCombatRoutes(app,{pool,resolveSession,seed:()=>nextSeed,devTool
 registerInventoryRoutes(app,{pool,resolveSession});
 registerTutorialHomeRoutes(app,{pool,resolveSession});
 registerFreePlayRoutes(app,{pool,resolveSession});
+if(process.env.UCF_BROWSER==='1')registerCharacterRoutes(app,{pool,resolveSession});
 
 async function call(method:'GET'|'POST',url:string,body?:unknown,principal=owner){
   const response=await app.inject({method,url,payload:body as never,
@@ -88,6 +91,10 @@ before(async()=>{
     for(const name of ['0002_characters.sql','0010_tutorial_home.sql','0011_inventory_foundation.sql','0012_equipment_slots.sql',
       '0013_equipment_stats_and_clothing.sql','0023_inventory_storage_context.sql','0024_free_play_entry.sql','0025_city_travel.sql','0027_activity_engine.sql',
       '0028_character_notifications.sql','0029_character_condition.sql'])await db.query(sql(name));
+    if(process.env.UCF_BROWSER==='1'){
+      await db.query(sql('0006_character_portraits.sql'));
+      await db.query(sql('0009_character_welcome.sql').replace("table_schema='public'","table_schema=current_schema()"));
+    }
     await db.query(sql('0030_character_condition_runtime.sql'));
     await migrateConditionRuntime(db as never,sql('0029_character_condition.sql'),sql('0030_character_condition_runtime.sql'));
     await db.query(sql('0033_authoritative_progression.sql'));
@@ -998,4 +1005,35 @@ test('starting a fight reads the combatant once and reuses the condition the act
   assert.equal(result.state.status,'active');
   assert.equal(counts.condition,settled.condition,'the condition is reconciled once, by the activity settlement');
   assert.equal(counts.health,settled.health+1,'one more Health read: the combatant row, which also decides eligibility');
+});
+test('real browser: consecutive encounters, observations, Inspector resolution and defeat recovery',{skip:process.env.UCF_BROWSER!=='1'},async()=>{
+  const id=await newCharacter();
+  await pool.query('UPDATE player_characters SET welcome_seen_at=NOW() WHERE id=$1',[id]);
+  await app.listen({host:'127.0.0.1',port:8788});
+  try{
+    await runUniversalCombatBrowser(id,owner,async(outcome:'victory'|'defeat')=>{
+      const saved=(await state(id)).state as EncounterState;
+      // A controlled boundary fixture in the isolated database, not a fabricated result.
+      // Search the real engine for a seed resolving the expected terminal hit.
+      // Chromium submits the actual action and the API persists that result.
+      const action:Action=outcome==='victory'?{type:'attack',zone:'head'}:{type:'recover',mode:'breath'};
+      if(outcome==='victory')saved.enemy.hp=1;
+      else{
+        saved.player.hp=1;
+        const attack:Action={type:'attack',zone:'torso'};
+        assert.equal(legality(saved,'enemy',attack).ok,true);
+        saved.intent={action:attack,signal:'watchful',tell:saved.enemy.definition.name+' watches your feet before shifting their own.',
+          actionSpeed:actionSpeedFor(saved,'enemy',attack)};
+      }
+      let found=false;
+      for(let i=1;i<=1000;i++){
+        saved.rng=Math.imul(i,2654435761)>>>0;
+        const next=combatStep(saved,action,{requestId:'fixture-check',expectedRevision:saved.revision});
+        if(next.outcome===outcome&&(outcome==='defeat'||next.player.hp>=8)){found=true;break;}
+      }
+      assert.ok(found,'real terminal combat fixture '+outcome);
+      await pool.query('UPDATE player_character_universal_combat SET state=$2::jsonb WHERE character_id=$1',[id,JSON.stringify(saved)]);
+      if(outcome==='defeat')await pool.query('UPDATE player_characters SET current_health=1 WHERE id=$1',[id]);
+    });
+  }finally{await app.close();}
 });
